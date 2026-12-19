@@ -3,5 +3,8 @@
     <!-- Reproducible managed assemblies; combined with pinned SDK in global.json. -->
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+    <!-- Do not embed the local git commit hash in AssemblyInformationalVersion;
+         otherwise the same source would produce a different exe hash after cloning. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 </Project>
