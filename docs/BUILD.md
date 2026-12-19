@@ -84,12 +84,13 @@ Length  63136838
 Hash    81A169939B3A9AA4219F9810266557E7AFFC05D37DAA2A43C1849511E5C024BA
 ```
 
-这个结果已经实测验证：把仓库（不含 `bin/obj`、不含旧 exe）复制到另一个完全不同的临时路径，清理后运行同一脚本，得到相同文件大小与相同 SHA-256（字节级一致）。
+这个结果已经实测验证：把仓库（不含 `bin/obj`、不含旧 exe）复制到另一个完全不同的临时路径，清理后运行同一脚本，得到相同文件大小与相同 SHA-256（字节级一致）；并从已上传的 GitHub 仓库重新 `git clone`，运行 `build.ps1`（含 42 项测试）后同样得到这份完全一致的 exe。
 
 ### 保证可复现的关键点（请勿随意修改）
 
 - `global.json`：固定 SDK 9.0.302。
 - `Directory.Build.props`：`Deterministic=true`、`ContinuousIntegrationBuild=true`。
+- `Directory.Build.props`：`IncludeSourceRevisionInInformationalVersion=false`，不把本地 Git 提交号嵌入程序集；否则同一份源码在克隆仓库后构建会得到不同哈希。
 - 项目文件的版本号固定为 `1.8.0` / `1.8.0.0`。
 - 发布参数固定：`Release`、`win-x64`、`self-contained`、单文件、包含原生库自解压、压缩、`DebugType=None`、`DebugSymbols=false`。
 - `BondWeather.Core` 中 `ChinaMoneyClient` 的期限匹配正则使用普通 `static readonly Regex`，**不使用** `[GeneratedRegex]` 源生成器（后者的生成类型名会让不同构建的二进制不一致）。
