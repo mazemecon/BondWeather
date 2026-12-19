@@ -1,0 +1,479 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using BondWeather.App.Ui;
+
+namespace BondWeather.App.Controls;
+
+/// <summary>
+/// Lightweight, dependency-free line/area chart for up to several thousand points.
+/// Supports cumulative-return, index-level and drawdown modes with an interactive
+/// crosshair and tooltip. It deliberately uses no third-party chart package.
+/// </summary>
+public sealed class TimeSeriesChart : FrameworkElement
+{
+    private const double LeftMargin = 62;
+    private const double RightMargin = 20;
+    private const double TopMargin = 22;
+    private const double BottomMargin = 42;
+
+    private static readonly Typeface Regular =
+        new(new FontFamily("Microsoft YaHei UI, Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+    private static readonly Typeface SemiBold =
+        new(new FontFamily("Microsoft YaHei UI, Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
+    private static readonly Pen GridPen = FreezePen("#E8EEEA", 1.0);
+    private static readonly Pen AxisPen = FreezePen("#B7C5C0", 1.0);
+    private static readonly Pen ZeroPen = FreezePen("#AEBDB7", 1.2);
+    private static readonly Pen CrosshairPen = FreezeDashedPen("#91A6A0", 1.0);
+    private static readonly Pen ThresholdPen = FreezeDashedPen("#D85742", 1.4);
+    private static readonly Brush TooltipFill = UiPalette.Freeze("#F3142B37");
+    private static readonly Brush TooltipStroke = UiPalette.Freeze("#445E68");
+    private static readonly CultureInfo Chinese = CultureInfo.GetCultureInfo("zh-CN");
+
+    private int _hoverIndex = -1;
+    private bool IsCompact => ActualWidth < 360;
+
+    public static readonly DependencyProperty PointsProperty = DependencyProperty.Register(
+        nameof(Points), typeof(IReadOnlyList<ChartPoint>), typeof(TimeSeriesChart),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender, OnPointsChanged));
+
+    public static readonly DependencyProperty KindProperty = DependencyProperty.Register(
+        nameof(Kind), typeof(ChartKind), typeof(TimeSeriesChart),
+        new FrameworkPropertyMetadata(ChartKind.Cumulative, FrameworkPropertyMetadataOptions.AffectsRender, OnPointsChanged));
+
+    public static readonly DependencyProperty AccentBrushProperty = DependencyProperty.Register(
+        nameof(AccentBrush), typeof(Brush), typeof(TimeSeriesChart),
+        new FrameworkPropertyMetadata(UiPalette.Accent, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty ThresholdPctProperty = DependencyProperty.Register(
+        nameof(ThresholdPct), typeof(double), typeof(TimeSeriesChart),
+        new FrameworkPropertyMetadata(1.0, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public IReadOnlyList<ChartPoint>? Points
+    {
+        get => (IReadOnlyList<ChartPoint>?)GetValue(PointsProperty);
+        set => SetValue(PointsProperty, value);
+    }
+
+    public ChartKind Kind
+    {
+        get => (ChartKind)GetValue(KindProperty);
+        set => SetValue(KindProperty, value);
+    }
+
+    public Brush AccentBrush
+    {
+        get => (Brush)GetValue(AccentBrushProperty);
+        set => SetValue(AccentBrushProperty, value);
+    }
+
+    public double ThresholdPct
+    {
+        get => (double)GetValue(ThresholdPctProperty);
+        set => SetValue(ThresholdPctProperty, value);
+    }
+
+    public TimeSeriesChart()
+    {
+        ClipToBounds = true;
+        SnapsToDevicePixels = true;
+        Focusable = false;
+        Cursor = Cursors.Cross;
+    }
+
+    private static void OnPointsChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is TimeSeriesChart chart) chart._hoverIndex = -1;
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        var points = Points;
+        if (points is null || points.Count == 0) return;
+        var plot = PlotRect();
+        var pos = e.GetPosition(this);
+        if (pos.X < plot.Left - 8 || pos.X > plot.Right + 8 || pos.Y < plot.Top - 8 || pos.Y > plot.Bottom + 12)
+        {
+            if (_hoverIndex != -1)
+            {
+                _hoverIndex = -1;
+                InvalidateVisual();
+            }
+            return;
+        }
+        var ratio = Math.Clamp((pos.X - plot.Left) / Math.Max(1, plot.Width), 0, 1);
+        var index = points.Count == 1 ? 0 : (int)Math.Round(ratio * (points.Count - 1));
+        if (index != _hoverIndex)
+        {
+            _hoverIndex = index;
+            InvalidateVisual();
+        }
+    }
+
+    protected override void OnMouseLeave(MouseEventArgs e)
+    {
+        base.OnMouseLeave(e);
+        if (_hoverIndex != -1)
+        {
+            _hoverIndex = -1;
+            InvalidateVisual();
+        }
+    }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        var width = ActualWidth;
+        var height = ActualHeight;
+        if (width <= 0 || height <= 0) return;
+        dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, width, height));
+        var points = Points;
+        if (points is null || points.Count == 0)
+        {
+            var msg = Text("暂无图表数据", 13, UiPalette.Subtle, false);
+            dc.DrawText(msg, new Point((width - msg.Width) / 2, (height - msg.Height) / 2));
+            return;
+        }
+
+        var plot = PlotRect();
+        if (plot.Width < 10 || plot.Height < 10) return;
+        var accent = AccentBrush ?? UiPalette.Accent;
+        var (axisMin, axisMax, step) = ComputeAxis(points);
+        double Y(double value) => plot.Top + (axisMax - value) / (axisMax - axisMin) * plot.Height;
+        double X(int index) => points.Count == 1
+            ? plot.Left + plot.Width / 2
+            : plot.Left + plot.Width * index / (points.Count - 1.0);
+
+        DrawYAxis(dc, plot, axisMin, axisMax, step, Y);
+        DrawXAxis(dc, plot, points, X);
+
+        if (Kind == ChartKind.Cumulative && axisMin < 0 && axisMax > 0)
+            dc.DrawLine(ZeroPen, new Point(plot.Left, Y(0)), new Point(plot.Right, Y(0)));
+
+        var baseline = Kind is ChartKind.Index or ChartKind.Yield ? plot.Bottom : Y(0);
+        baseline = Math.Clamp(baseline, plot.Top, plot.Bottom);
+        if (points.Count > 1)
+        {
+            var area = BuildArea(points, X, Y, baseline);
+            var color = (accent as SolidColorBrush)?.Color ?? Color.FromRgb(24, 122, 115);
+            var fill = new LinearGradientBrush(
+                Color.FromArgb(72, color.R, color.G, color.B),
+                Color.FromArgb(4, color.R, color.G, color.B), 90);
+            fill.Freeze();
+            dc.DrawGeometry(fill, null, area);
+        }
+
+        if (Kind == ChartKind.Drawdown)
+        {
+            DrawDrawdownHighlight(dc, points, X, Y, plot);
+            var threshold = -Math.Abs(ThresholdPct);
+            if (threshold > axisMin && threshold < axisMax)
+            {
+                var y = Y(threshold);
+                dc.DrawLine(ThresholdPen, new Point(plot.Left, y), new Point(plot.Right, y));
+                var label = Text($"回撤阈值 -{Math.Abs(ThresholdPct):0.##}%", 10.5, UiPalette.Danger, true);
+                var rect = new Rect(plot.Left + 7, y - label.Height - 3, label.Width + 10, label.Height + 2);
+                dc.DrawRectangle(UiPalette.Freeze("#EFFFFFFF"), null, rect);
+                dc.DrawText(label, new Point(rect.Left + 5, rect.Top + 1));
+            }
+        }
+
+        var linePen = new Pen(accent, 2.25)
+        {
+            LineJoin = PenLineJoin.Round,
+            StartLineCap = PenLineCap.Round,
+            EndLineCap = PenLineCap.Round,
+        };
+        linePen.Freeze();
+        if (points.Count == 1)
+            dc.DrawEllipse(accent, new Pen(Brushes.White, 1.5), new Point(X(0), Y(points[0].Value)), 4, 4);
+        else
+            dc.DrawGeometry(null, linePen, BuildLine(points, X, Y));
+
+        var lastX = X(points.Count - 1);
+        var lastY = Y(points[^1].Value);
+        dc.DrawEllipse(Brushes.White, null, new Point(lastX, lastY), 5.2, 5.2);
+        dc.DrawEllipse(accent, null, new Point(lastX, lastY), 3.4, 3.4);
+
+        if (_hoverIndex >= 0 && _hoverIndex < points.Count)
+            DrawHover(dc, plot, points, _hoverIndex, X, Y, accent);
+    }
+
+    private void DrawYAxis(DrawingContext dc, Rect plot, double axisMin, double axisMax, double step, Func<double, double> y)
+    {
+        var decimals = AxisDecimals(step);
+        var tickCount = (int)Math.Round((axisMax - axisMin) / step);
+        if (tickCount > 20) tickCount = 20;
+        for (var i = 0; i <= tickCount; i++)
+        {
+            var value = axisMin + i * step;
+            if (value > axisMax + step * 0.4) break;
+            var py = y(value);
+            dc.DrawLine(GridPen, new Point(plot.Left, py), new Point(plot.Right, py));
+            var axisFont = IsCompact ? 9.5 : 10.5;
+            var label = Kind == ChartKind.Yield
+                ? Text(value.ToString("F" + Math.Max(2, decimals), CultureInfo.InvariantCulture) + "%", axisFont, UiPalette.Muted, false)
+                : Kind == ChartKind.Index
+                    ? Text(value.ToString("F" + Math.Max(2, decimals), CultureInfo.InvariantCulture), axisFont, UiPalette.Muted, false)
+                    : Text(value.ToString("F" + decimals, CultureInfo.InvariantCulture) + "%", axisFont, UiPalette.Muted, false);
+            dc.DrawText(label, new Point(plot.Left - label.Width - 9, py - label.Height / 2));
+        }
+        dc.DrawLine(AxisPen, new Point(plot.Left, plot.Bottom), new Point(plot.Right, plot.Bottom));
+    }
+
+    private void DrawXAxis(DrawingContext dc, Rect plot, IReadOnlyList<ChartPoint> points, Func<int, double> x)
+    {
+        var span = points[^1].Date - points[0].Date;
+        var compact = IsCompact;
+        var format = span.TotalDays <= 140
+            ? "MM-dd"
+            : span.TotalDays <= 1000 ? (compact ? "yy-MM" : "yyyy-MM") : (compact ? "yy" : "yyyy");
+        var tickCount = compact ? 3 : 5;
+        var indices = new List<int>();
+        for (var i = 0; i < tickCount; i++)
+        {
+            var index = points.Count == 1 ? 0 : (int)Math.Round(i * (points.Count - 1) / (double)(tickCount - 1));
+            if (!indices.Contains(index)) indices.Add(index);
+        }
+        foreach (var index in indices)
+        {
+            var label = Text(points[index].Date.ToString(format, CultureInfo.InvariantCulture), compact ? 9.5 : 10.5, UiPalette.Muted, false);
+            var left = Math.Clamp(x(index) - label.Width / 2, plot.Left, plot.Right - label.Width);
+            dc.DrawText(label, new Point(left, plot.Bottom + 10));
+        }
+    }
+
+    private void DrawDrawdownHighlight(DrawingContext dc, IReadOnlyList<ChartPoint> points, Func<int, double> x, Func<double, double> y, Rect plot)
+    {
+        var threshold = -Math.Abs(ThresholdPct);
+        var pen = FreezePen("#D5533F", 2.8);
+        var geometry = new StreamGeometry();
+        var drawing = false;
+        using (var g = geometry.Open())
+        {
+            for (var i = 0; i < points.Count; i++)
+            {
+                var below = points[i].Value <= threshold + 1e-9;
+                if (below)
+                {
+                    if (!drawing)
+                    {
+                        g.BeginFigure(new Point(x(i), y(points[i].Value)), false, false);
+                        drawing = true;
+                    }
+                    else
+                    {
+                        g.LineTo(new Point(x(i), y(points[i].Value)), true, true);
+                    }
+                }
+                else
+                {
+                    drawing = false;
+                }
+            }
+        }
+        geometry.Freeze();
+        dc.DrawGeometry(null, pen, geometry);
+    }
+
+    private static StreamGeometry BuildLine(IReadOnlyList<ChartPoint> points, Func<int, double> x, Func<double, double> y)
+    {
+        var geometry = new StreamGeometry();
+        using (var g = geometry.Open())
+        {
+            g.BeginFigure(new Point(x(0), y(points[0].Value)), false, false);
+            for (var i = 1; i < points.Count; i++)
+                g.LineTo(new Point(x(i), y(points[i].Value)), true, true);
+        }
+        geometry.Freeze();
+        return geometry;
+    }
+
+    private static StreamGeometry BuildArea(IReadOnlyList<ChartPoint> points, Func<int, double> x, Func<double, double> y, double baseline)
+    {
+        var geometry = new StreamGeometry();
+        using (var g = geometry.Open())
+        {
+            g.BeginFigure(new Point(x(0), baseline), true, true);
+            g.LineTo(new Point(x(0), y(points[0].Value)), true, true);
+            for (var i = 1; i < points.Count; i++)
+                g.LineTo(new Point(x(i), y(points[i].Value)), true, true);
+            g.LineTo(new Point(x(points.Count - 1), baseline), true, true);
+        }
+        geometry.Freeze();
+        return geometry;
+    }
+
+    private void DrawHover(DrawingContext dc, Rect plot, IReadOnlyList<ChartPoint> points, int index,
+        Func<int, double> x, Func<double, double> y, Brush accent)
+    {
+        var px = x(index);
+        var py = y(points[index].Value);
+        dc.DrawLine(CrosshairPen, new Point(px, plot.Top), new Point(px, plot.Bottom));
+        dc.DrawEllipse(Brushes.White, null, new Point(px, py), 6.2, 6.2);
+        dc.DrawEllipse(accent, null, new Point(px, py), 4.2, 4.2);
+
+        var p = points[index];
+        var lines = new List<(string Label, string Value)>();
+        if (Kind == ChartKind.Yield)
+        {
+            lines.Add(("10年国债收益率", p.Value.ToString("F3", CultureInfo.InvariantCulture) + "%"));
+            if (p.DailyReturnPct is not null)
+                lines.Add(("较前日", FormatSigned(p.DailyReturnPct.Value, 1) + "BP"));
+        }
+        else if (Kind == ChartKind.Drawdown)
+        {
+            lines.Add(("回撤", FormatSigned(p.DrawdownPct ?? p.Value, 2) + "%"));
+            lines.Add(("指数", p.Close.ToString("F4", CultureInfo.InvariantCulture)));
+            lines.Add(("前高", (p.RunningPeak ?? 0).ToString("F4", CultureInfo.InvariantCulture)));
+        }
+        else
+        {
+            lines.Add(("指数", p.Close.ToString("F4", CultureInfo.InvariantCulture)));
+            lines.Add(("当日", p.DailyReturnPct is null ? "--" : FormatSigned(p.DailyReturnPct.Value, 2) + "%"));
+            lines.Add(("区间累计", p.CumulativeReturnPct is null ? "--" : FormatSigned(p.CumulativeReturnPct.Value, 2) + "%"));
+        }
+
+        var dateText = p.Date.ToString("yyyy-MM-dd ddd", Chinese);
+        var dateFormatted = Text(dateText, 10.5, UiPalette.Gold, true);
+        var formatted = lines.Select(l => (Label: Text(l.Label, 10.5, UiPalette.Freeze("#B7C8CC"), false),
+            Value: Text(l.Value, 10.5, Brushes.White, true))).ToList();
+        var contentWidth = Math.Max(dateFormatted.Width, formatted.Max(l => l.Label.Width + l.Value.Width + 16));
+        var boxWidth = contentWidth + 22;
+        var boxHeight = 12 + dateFormatted.Height + 3 + formatted.Count * 20;
+        var left = px + 14;
+        if (left + boxWidth > plot.Right) left = px - 14 - boxWidth;
+        left = Math.Clamp(left, plot.Left + 2, Math.Max(plot.Left + 2, plot.Right - boxWidth - 2));
+        var top = Math.Clamp(py - boxHeight / 2, plot.Top + 2, Math.Max(plot.Top + 2, plot.Bottom - boxHeight - 2));
+        var box = new Rect(left, top, boxWidth, boxHeight);
+        dc.DrawRoundedRectangle(TooltipFill, new Pen(TooltipStroke, 1), box, 9, 9);
+        dc.DrawText(dateFormatted, new Point(left + 11, top + 8));
+        var cy = top + 8 + dateFormatted.Height + 3;
+        foreach (var (label, value) in formatted)
+        {
+            dc.DrawText(label, new Point(left + 11, cy));
+            dc.DrawText(value, new Point(left + boxWidth - value.Width - 11, cy));
+            cy += 20;
+        }
+    }
+
+    private (double Min, double Max, double Step) ComputeAxis(IReadOnlyList<ChartPoint> points)
+    {
+        var min = double.PositiveInfinity;
+        var max = double.NegativeInfinity;
+        foreach (var point in points)
+        {
+            if (double.IsNaN(point.Value) || double.IsInfinity(point.Value)) continue;
+            if (point.Value < min) min = point.Value;
+            if (point.Value > max) max = point.Value;
+        }
+        if (double.IsInfinity(min)) { min = 0; max = 1; }
+        var originalMin = min;
+        var originalMax = max;
+        if (Kind == ChartKind.Drawdown)
+        {
+            max = Math.Max(0, max);
+            if (min > -0.01) min = -0.05;
+        }
+        if (Kind == ChartKind.Cumulative)
+        {
+            min = Math.Min(0, min);
+            max = Math.Max(0, max);
+        }
+        if (Math.Abs(max - min) < 1e-12) { min -= 1; max += 1; }
+        var padding = (max - min) * 0.07;
+        min -= padding;
+        max += padding;
+        if (Kind is ChartKind.Cumulative or ChartKind.Drawdown) min = Math.Min(min, -0.01);
+        var step = NiceNumber((max - min) / 4, true);
+        var axisMin = Math.Floor(min / step) * step;
+        var axisMax = Math.Ceiling(max / step) * step;
+        // For cumulative returns and drawdowns, keep zero as a clean boundary
+        // instead of padding into an entire unused negative / positive band.
+        if (Kind is ChartKind.Cumulative or ChartKind.Drawdown)
+        {
+            var dataRange = Math.Max(1e-9, originalMax - originalMin);
+            if (originalMin >= -1e-12 || (Kind == ChartKind.Cumulative && originalMin >= -0.02 * dataRange))
+                axisMin = 0;
+            if (originalMax <= 1e-12 || (Kind == ChartKind.Cumulative && originalMax <= 0.02 * dataRange))
+                axisMax = 0;
+        }
+        if (axisMax - axisMin < step) axisMax = axisMin + step;
+        return (axisMin, axisMax, step);
+    }
+
+    private static double NiceNumber(double range, bool round)
+    {
+        if (range <= 0 || double.IsNaN(range) || double.IsInfinity(range)) return 1;
+        var exponent = Math.Floor(Math.Log10(range));
+        var fraction = range / Math.Pow(10, exponent);
+        double nice;
+        if (round)
+        {
+            nice = fraction < 1.5 ? 1 : fraction < 3 ? 2 : fraction < 4.5 ? 2.5 : fraction < 7 ? 5 : 10;
+        }
+        else
+        {
+            nice = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 2.5 ? 2.5 : fraction <= 5 ? 5 : 10;
+        }
+        return nice * Math.Pow(10, exponent);
+    }
+
+    private static int AxisDecimals(double step)
+    {
+        if (step >= 1) return 0;
+        if (step >= 0.1) return 1;
+        if (step >= 0.01) return 2;
+        if (step >= 0.001) return 3;
+        return 4;
+    }
+
+    private Rect PlotRect()
+    {
+        var compact = IsCompact;
+        var left = compact ? 48.0 : LeftMargin;
+        var right = compact ? 11.0 : RightMargin;
+        var top = compact ? 13.0 : TopMargin;
+        var bottom = compact ? 32.0 : BottomMargin;
+        return new Rect(left, top,
+            Math.Max(1, ActualWidth - left - right),
+            Math.Max(1, ActualHeight - top - bottom));
+    }
+
+    private FormattedText Text(string text, double size, Brush brush, bool bold)
+    {
+        var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        var formatted = new FormattedText(text, Chinese, FlowDirection.LeftToRight,
+            bold ? SemiBold : Regular, size, brush, dpi);
+        return formatted;
+    }
+
+    private static string FormatSigned(double value, int decimals)
+    {
+        if (Math.Abs(value) < Math.Pow(10, -decimals) / 2) return (0).ToString("F" + decimals, CultureInfo.InvariantCulture);
+        return (value > 0 ? "+" : "") + value.ToString("F" + decimals, CultureInfo.InvariantCulture);
+    }
+
+    private static Pen FreezePen(string hex, double thickness)
+    {
+        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+        brush.Freeze();
+        var pen = new Pen(brush, thickness) { LineJoin = PenLineJoin.Round, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+        pen.Freeze();
+        return pen;
+    }
+
+    private static Pen FreezeDashedPen(string hex, double thickness)
+    {
+        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+        brush.Freeze();
+        var pen = new Pen(brush, thickness)
+        {
+            DashStyle = new DashStyle([4.0, 3.0], 0),
+            LineJoin = PenLineJoin.Round,
+        };
+        pen.Freeze();
+        return pen;
+    }
+}

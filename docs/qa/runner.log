@@ -1,0 +1,65 @@
+[17:50:01.190] startup args=[--screenshots | D:\Documents\deepseek-harness\default-workspace\docs\screenshots] screenshot=D:\Documents\deepseek-harness\default-workspace\docs\screenshots
+[17:50:01.313] clock tick 17:50:01
+[17:50:01.911] Loaded
+[17:50:33.139] InitializeAsync completed
+[17:50:33.142] ScreenshotRunner entered
+[17:50:34.140] clock tick 17:50:34
+[17:50:35.155] clock tick 17:50:35
+[17:50:36.176] clock tick 17:50:36
+[17:50:36.659] clock after initial settle=17:50:36
+[17:50:36.763] selected page 0
+[17:50:37.189] clock tick 17:50:37
+[17:50:37.927] capturing 01-market actual=1480x980 clock=17:50:37
+[17:50:37.991] captured 01-market
+[17:50:38.192] clock tick 17:50:38
+[17:50:38.800] QA interactions start
+[17:50:39.200] clock tick 17:50:39
+[17:50:39.626] QA indexCards count=3; chartPoints='249,249,249'; noteLength=152
+[17:50:40.094] QA indexDetail open=True; title=中债-新综合指数; chart=249; period='+4.18%'; upDays='185 / 249（74%）'; range='2025-12-18 → 2026-12-18 · 249 个交易日'; legacyModeWords=0
+[17:50:40.213] clock tick 17:50:40
+[17:50:40.660] QA indexDetailRange all chart=6243; moreThanOneYear=True; range='2002-01-04 → 2026-12-18 · 6,243 个交易日'
+[17:50:41.221] clock tick 17:50:41
+[17:50:41.252] QA indexDetail closed=True
+[17:50:41.258] QA market compactDefault=True; popup=False; compactCellButtons=0
+[17:50:41.259] QA weatherCardButtons visible=3
+[17:50:42.227] clock tick 17:50:42
+[17:50:43.018] QA monthWeather open=True; title=利率债; period=2026年12月; cells=35; tradingDays=14; kinds='晴/阴/雨'; canNext=False; error=False
+[17:50:43.024] QA monthWeatherLabels legacy='none'; dailyPercentLabels=0
+[17:50:43.238] clock tick 17:50:43
+[17:50:44.253] clock tick 17:50:44
+[17:50:45.269] clock tick 17:50:45
+[17:50:45.426] QA monthWeatherPrev period=2026年11月; cells=42; tradingDays=21; canNext=True; error=False
+[17:50:45.805] QA monthWeatherBack period=2026年12月; cells=35; tradingDays=14; canNext=False
+[17:50:46.067] QA monthWeather closed=True
+[17:50:46.282] clock tick 17:50:46
+[17:50:46.580] QA monthWeather open=True; title=信用债; period=2026年12月; cells=35; tradingDays=14; kinds='晴/多云/阴/雨'; canNext=False; error=False
+[17:50:46.836] QA monthWeather closed=True
+[17:50:47.296] clock tick 17:50:47
+[17:50:47.344] QA monthWeather open=True; title=同业存单; period=2026年12月; cells=35; tradingDays=14; kinds='晴/多云/阴/雨'; canNext=False; error=False
+[17:50:47.606] QA monthWeather closed=True
+[17:50:48.301] clock tick 17:50:48
+[17:50:48.373] QA buttons=111; cellButtons=81; targetVisible=yes
+[17:50:48.983] QA popup open=True; title=利率债 / 国债 / 5–7年; rows=17; allMatch=True; hScroll=Visible; vScroll=Visible
+[17:50:49.308] clock tick 17:50:49
+[17:50:49.310] QA popupSearch term=24 rows=1; narrower=True; allContain=True
+[17:50:49.924] QA compactRestored=True; popupClosed=True
+[17:50:50.326] clock tick 17:50:50
+[17:50:50.698] QA estimates embedded=True; rateCards=4; creditCards=2; cdCards=1; quote='实时行情：2026-12-18 17:00'; eggRanges='碎蛋2~5个 | 碎蛋8~14个 | 碎蛋15~29个 | 碎蛋31~64个 | 碎蛋1~11个 | 碎蛋13~25个 | 碎蛋1~收蛋1个'
+[17:50:50.698] QA fundModel benchmarkSource='curve'; integerEggs=True; allRangesPresent=True
+[17:50:50.699] QA estimateLabels legacy='none'; realtimeLines=1; quote24h=True
+[17:50:51.340] clock tick 17:50:51
+[17:50:51.769] QA drawdownSection visible=True; yieldPoints=5203; yieldLatest='1.505%'; yieldChange='日变动 +1.5BP'; yieldSource='中债国债收益率曲线（10年）  ·  2006-03-01 至 2026-12-18  ·  5,203 个交易日'
+[17:50:52.263] QA drawdown threshold=2; episodes 14->6; validation=''
+[17:50:52.349] clock tick 17:50:52
+[17:50:52.893] QA combinedChart drawdownPoints=6243; yieldPoints=5203; sharedDateAxis=True; height=430
+[17:50:52.895] QA drawdownCsv rows=6; fileLines=7; bytes=855
+[17:50:53.108] QA drawdown invalid applied=2; hasValidation=True; message=请输入大于 0 且不超过 50 的数值，例如 1 或 1.5%。
+[17:50:53.352] clock tick 17:50:53
+[17:50:53.649] QA interactions completed; restored threshold=1; page0=0
+[17:50:54.346] narrow requested=1240x820 actual=1240x820 state=Normal
+[17:50:54.361] clock tick 17:50:54
+[17:50:55.373] clock tick 17:50:55
+[17:50:56.382] clock tick 17:50:56
+[17:50:57.409] clock tick 17:50:57
+[17:50:58.112] QA narrow layouts captured at 1240x820
+[17:50:58.114] ScreenshotRunner completed

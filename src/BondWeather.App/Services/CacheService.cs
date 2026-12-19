@@ -1,0 +1,105 @@
+using System.IO;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using BondWeather.Core.Models;
+
+namespace BondWeather.App.Services;
+
+public sealed class CacheService
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        WriteIndented = false,
+    };
+
+    public CacheService()
+    {
+        AppPaths.Ensure();
+    }
+
+    public MarketSnapshot? LoadMarketSnapshot()
+    {
+        var value = Load<MarketSnapshot>(Path.Combine(AppPaths.CacheDirectory, "market-latest.json"));
+        return value is null ? null : value with { IsFromCache = true };
+    }
+
+    public void SaveMarketSnapshot(MarketSnapshot snapshot)
+    {
+        Save(Path.Combine(AppPaths.CacheDirectory, "market-latest.json"), snapshot);
+    }
+
+    public EstimateState? LoadEstimateState()
+    {
+        var value = Load<EstimateState>(Path.Combine(AppPaths.CacheDirectory, "estimate-state.json"));
+        return value is null
+            ? null
+            : value with { Snapshot = value.Snapshot with { IsFromCache = true } };
+    }
+
+    public void SaveEstimateState(EstimateState state)
+    {
+        Save(Path.Combine(AppPaths.CacheDirectory, "estimate-state.json"), state);
+    }
+
+    public YieldCurveShiftSet? LoadYieldCurves()
+    {
+        return Load<YieldCurveShiftSet>(Path.Combine(AppPaths.CacheDirectory, "yield-curves.json"));
+    }
+
+    public void SaveYieldCurves(YieldCurveShiftSet curves)
+    {
+        Save(Path.Combine(AppPaths.CacheDirectory, "yield-curves.json"), curves);
+    }
+
+    public List<GovernmentYieldPoint>? LoadTenYearYields()
+    {
+        return Load<List<GovernmentYieldPoint>>(Path.Combine(AppPaths.CacheDirectory, "ten-year-yield.json"));
+    }
+
+    public void SaveTenYearYields(IReadOnlyList<GovernmentYieldPoint> points)
+    {
+        Save(Path.Combine(AppPaths.CacheDirectory, "ten-year-yield.json"), points);
+    }
+
+    public IndexSeries? LoadHistory(string benchmarkId)
+    {
+        var value = Load<IndexSeries>(Path.Combine(AppPaths.CacheDirectory, $"history-{benchmarkId}.json"));
+        return value is null ? null : value with { IsFromCache = true };
+    }
+
+    public void SaveHistory(IndexSeries series)
+    {
+        Save(Path.Combine(AppPaths.CacheDirectory, $"history-{series.BenchmarkId}.json"), series);
+    }
+
+    private static T? Load<T>(string path) where T : class
+    {
+        if (!File.Exists(path)) return null;
+        try
+        {
+            using var stream = File.OpenRead(path);
+            return JsonSerializer.Deserialize<T>(stream, JsonOptions);
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static void Save<T>(string path, T value)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var temp = path + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(value, JsonOptions));
+            File.Move(temp, path, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A cache write failure must not break the live view.
+        }
+    }
+}

@@ -1,0 +1,714 @@
+<UserControl x:Class="BondWeather.App.Views.MarketView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:BondWeather.App.Controls"
+             xmlns:views="clr-namespace:BondWeather.App.Views"
+             Background="Transparent" Focusable="False">
+    <Grid>
+        <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="32,16,26,28">
+                <!-- Heading -->
+                <Grid Margin="0,0,0,11">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="300" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="{Binding Eyebrow}" FontSize="10.5" FontWeight="SemiBold" Foreground="#187A73" />
+                        <TextBlock Text="{Binding Title}" FontSize="27" FontWeight="Bold" Foreground="#132D38" Margin="0,2,0,0" />
+                        <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="#6B7D7D" Margin="0,5,0,0"
+                                   TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left" LineHeight="18" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Top" Margin="20,8,0,0">
+                        <Border Background="#E5F2ED" CornerRadius="13" Padding="11,5" HorizontalAlignment="Right">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="6" Height="6" Fill="#187A73" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <TextBlock Text="{Binding BadgeText}" FontSize="11" FontWeight="SemiBold" Foreground="#145F59" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="{Binding SnapshotLine}" FontSize="11" Foreground="#536A6C" HorizontalAlignment="Right" Margin="0,7,0,0" />
+                        <TextBlock Text="{Binding FetchedLine}" FontSize="10" Foreground="#8A9997" HorizontalAlignment="Right" Margin="0,2,0,0" />
+                        <TextBlock Text="{Binding CoverageText}" FontSize="10" Foreground="#6D807E" HorizontalAlignment="Right" Margin="0,2,0,0" />
+                    </StackPanel>
+                </Grid>
+
+                <Border Background="#FDEDE9" BorderBrush="#F2CFC7" BorderThickness="1" CornerRadius="12"
+                        Padding="14,9" Margin="0,0,0,9"
+                        Visibility="{Binding HasError, Converter={StaticResource VisibleWhenTrue}}">
+                    <TextBlock Text="{Binding Error}" Foreground="#9A3D2E" FontSize="12.5" TextWrapping="Wrap" />
+                </Border>
+                <Border Background="#FFF6E3" BorderBrush="#F0DFC0" BorderThickness="1" CornerRadius="12"
+                        Padding="14,9" Margin="0,0,0,9"
+                        Visibility="{Binding HasNotice, Converter={StaticResource VisibleWhenTrue}}">
+                    <TextBlock Text="{Binding Notice}" Foreground="#876120" FontSize="12.5" TextWrapping="Wrap" />
+                </Border>
+
+                <!-- Merged official index history: three one-year index-level cards + grey note. -->
+                <views:HistoryView x:Name="HistorySection" DataContext="{Binding History}" Margin="0,0,0,12" />
+
+                <!-- ============ Default compact table ============ -->
+                <StackPanel Visibility="{Binding IsCompact, Converter={StaticResource VisibleWhenTrue}}">
+                    <ItemsControl ItemsSource="{Binding Categories}" Margin="0,0,-10,0"
+                                  ItemContainerStyle="{StaticResource MatrixCardItemStyle}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource ClickableCardButtonStyle}"
+                                        Command="{Binding DataContext.OpenMonthCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                        CommandParameter="{Binding}" ToolTip="点击查看各月晴雨">
+                                <Border Background="{Binding Background}" BorderBrush="{Binding Border}" BorderThickness="1"
+                                        CornerRadius="13" Padding="12,8,12,7">
+                                    <StackPanel>
+                                        <Grid>
+                                            <StackPanel Orientation="Horizontal">
+                                                <controls:WeatherIcon Kind="{Binding Weather}" Width="32" Height="32" VerticalAlignment="Center" />
+                                                <StackPanel Margin="8,0,0,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{Binding Subtitle}" FontSize="9" Foreground="#6C8180"
+                                                               Margin="0,2,0,0" TextTrimming="CharacterEllipsis" MaxWidth="205" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Background="{Binding BadgeBackground}"
+                                                    CornerRadius="11" Padding="9,3">
+                                                <TextBlock Text="{Binding WeatherLabel}" Foreground="{Binding BadgeForeground}"
+                                                           FontSize="11.5" FontWeight="SemiBold" />
+                                            </Border>
+                                        </Grid>
+                                        <ItemsControl ItemsSource="{Binding Counts}" Margin="2,5,0,0">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock FontSize="10.5" Foreground="#6F8381">
+                                                        <Run Text="{Binding Label}" /><Run Text=" " /><Run Text="{Binding Value}"
+                                                                                                  Foreground="{Binding Brush}" FontWeight="SemiBold" />
+                                                    </TextBlock>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <Grid Margin="3,10,1,7">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border Width="9" Height="9" CornerRadius="2" Background="#DF6857" VerticalAlignment="Center" />
+                            <TextBlock Text="红 = 估算价格上涨" FontSize="10.5" Foreground="#6A7B7A" Margin="5,0,13,0" />
+                            <Border Width="9" Height="9" CornerRadius="2" Background="#2E9A7D" Margin="0,0,5,0" />
+                            <TextBlock Text="绿 = 估算价格下跌" FontSize="10.5" Foreground="#6A7B7A" Margin="0,0,13,0" />
+                            <Border Width="9" Height="9" CornerRadius="2" Background="#F0F4F2" BorderBrush="#D5E0DB" BorderThickness="1" Margin="0,0,5,0" />
+                            <TextBlock Text="灰 = 平 / 无昨收" FontSize="10.5" Foreground="#6A7B7A" Margin="0,0,16,0" />
+                            <TextBlock Text="{Binding ModeDescription}" FontSize="10" Foreground="#8D9C99" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Button Content="{Binding ModeButtonText}" Style="{StaticResource OutlineButtonStyle}"
+                                Command="{Binding ToggleModeCommand}" HorizontalAlignment="Right" Padding="12,6" FontSize="11.5" />
+                    </Grid>
+
+                    <ItemsControl ItemsSource="{Binding Sections}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="White" BorderBrush="#E5ECE8" BorderThickness="1" CornerRadius="12"
+                                        Padding="12,7,10,7" Margin="0,0,0,7">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold" Foreground="#16323D" />
+                                        <Grid Margin="0,4,3,1">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="160" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="类型 / 细项" FontSize="9.5" Foreground="#8B9B98" FontWeight="SemiBold"
+                                                       Margin="3,0,0,0" VerticalAlignment="Center" />
+                                            <ItemsControl Grid.Column="1" ItemsSource="{Binding Columns}" Margin="2,0">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate><UniformGrid Columns="{Binding ColumnCount}" /></ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding}" FontSize="9.5" Foreground="#7D8E8B"
+                                                                   FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </Grid>
+                                        <ItemsControl ItemsSource="{Binding Rows}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Height="25">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="160" />
+                                                            <ColumnDefinition Width="*" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding Label}" FontSize="11.5" FontWeight="SemiBold"
+                                                                   Foreground="#29434D" VerticalAlignment="Center" Margin="3,0,8,0"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                        <ItemsControl Grid.Column="1" ItemsSource="{Binding Cells}">
+                                                            <ItemsControl.ItemsPanel>
+                                                                <ItemsPanelTemplate><UniformGrid Columns="{Binding ColumnCount}" /></ItemsPanelTemplate>
+                                                            </ItemsControl.ItemsPanel>
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Border Background="{Binding Background}" BorderBrush="{Binding Border}"
+                                                                            BorderThickness="0.8" CornerRadius="5" Height="23" Margin="2,1" />
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock FontSize="10" Foreground="#879794" Margin="2,3,0,0" TextWrapping="Wrap"
+                               Text="缩略表仅显示红绿方向，不显示百分比、不弹出样本；点右上角“展开明细视图”可查看数值并点击格子。" />
+                </StackPanel>
+
+                <!-- ============ Expanded full table ============ -->
+                <StackPanel Visibility="{Binding IsCompact, Converter={StaticResource VisibleWhenFalse}}">
+                    <ItemsControl ItemsSource="{Binding Categories}" Margin="0,0,-14,0"
+                                  ItemContainerStyle="{StaticResource MatrixCardItemStyle}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource ClickableCardButtonStyle}"
+                                        Command="{Binding DataContext.OpenMonthCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                        CommandParameter="{Binding}" ToolTip="点击查看各月晴雨">
+                                <Border Background="{Binding Background}" BorderBrush="{Binding Border}" BorderThickness="1"
+                                        CornerRadius="18" Padding="18,14,18,12">
+                                    <StackPanel>
+                                        <Grid>
+                                            <StackPanel Orientation="Horizontal">
+                                                <controls:WeatherIcon Kind="{Binding Weather}" Width="45" Height="45" VerticalAlignment="Center" />
+                                                <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Name}" FontSize="18" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{Binding Subtitle}" FontSize="10" Foreground="#6C8180"
+                                                               Margin="0,3,0,0" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Background="{Binding BadgeBackground}"
+                                                    CornerRadius="13" Padding="11,4">
+                                                <TextBlock Text="{Binding WeatherLabel}" Foreground="{Binding BadgeForeground}"
+                                                           FontSize="12.5" FontWeight="SemiBold" />
+                                            </Border>
+                                        </Grid>
+                                        <StackPanel Orientation="Horizontal" Margin="2,6,0,0">
+                                            <TextBlock Text="{Binding PriceText}" FontSize="23" FontWeight="Bold"
+                                                       Foreground="{Binding PriceBrush}" />
+                                            <TextBlock Text="估算价格变动" FontSize="10.5" Foreground="#768785"
+                                                       VerticalAlignment="Bottom" Margin="7,0,0,3" />
+                                        </StackPanel>
+                                        <controls:DirectionRatioBar Stats="{Binding Stats}" Height="5" Margin="2,7,2,7" />
+                                        <ItemsControl ItemsSource="{Binding Counts}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Value}" FontSize="14.5" FontWeight="SemiBold"
+                                                                   Foreground="{Binding Brush}" />
+                                                        <TextBlock Text="{Binding Label}" FontSize="10" Foreground="#7B8D8C" Margin="0,1,0,0" />
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBlock Text="{Binding StatsLine}" FontSize="10" Foreground="#718482"
+                                                   Margin="2,6,0,0" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </Border>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <Grid Margin="3,13,1,8">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border Width="10" Height="10" CornerRadius="3" Background="#DF6857" VerticalAlignment="Center" />
+                            <TextBlock Text="红 = 估算价格上涨" FontSize="11" Foreground="#6A7B7A" Margin="5,0,14,0" />
+                            <Border Width="10" Height="10" CornerRadius="3" Background="#2E9A7D" Margin="0,0,5,0" />
+                            <TextBlock Text="绿 = 估算价格下跌" FontSize="11" Foreground="#6A7B7A" Margin="0,0,14,0" />
+                            <Border Width="10" Height="10" CornerRadius="3" Background="#F0F4F2" BorderBrush="#D5E0DB" BorderThickness="1" Margin="0,0,5,0" />
+                            <TextBlock Text="灰 = 平 / 无昨收" FontSize="11" Foreground="#6A7B7A" Margin="0,0,16,0" />
+                            <TextBlock Text="{Binding ModeDescription}" FontSize="10.5" Foreground="#7C908C" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Button Content="{Binding ModeButtonText}" Style="{StaticResource OutlineButtonStyle}"
+                                Command="{Binding ToggleModeCommand}" HorizontalAlignment="Right" Padding="13,7" FontSize="12" />
+                    </Grid>
+
+                    <ItemsControl ItemsSource="{Binding Sections}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="White" BorderBrush="#E5ECE8" BorderThickness="1" CornerRadius="18"
+                                        Padding="19,14,17,12" Margin="0,0,0,13">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" Foreground="#16323D" />
+                                        <Grid Margin="0,9,6,4">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="170" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="类型 / 细项" FontSize="10.5" Foreground="#8B9B98" FontWeight="SemiBold"
+                                                       Margin="4,0,0,0" VerticalAlignment="Center" />
+                                            <ItemsControl Grid.Column="1" ItemsSource="{Binding Columns}" Margin="3,0">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate><UniformGrid Columns="{Binding ColumnCount}" /></ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding}" FontSize="10.5" Foreground="#7D8E8B"
+                                                                   FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </Grid>
+                                        <ItemsControl ItemsSource="{Binding Rows}" ItemContainerStyle="{StaticResource MatrixRowItemStyle}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="170" />
+                                                            <ColumnDefinition Width="*" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <StackPanel Margin="4,0,12,0" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Label}" FontSize="12.5" FontWeight="SemiBold"
+                                                                       TextWrapping="Wrap" Foreground="#263F49" />
+                                                            <TextBlock Text="{Binding Hint}" FontSize="9.5" Foreground="#91A09D"
+                                                                       TextWrapping="Wrap" Margin="0,2,0,0" LineHeight="13" />
+                                                        </StackPanel>
+                                                        <ItemsControl Grid.Column="1" ItemsSource="{Binding Cells}"
+                                                                      ItemContainerStyle="{StaticResource MatrixCellItemStyle}">
+                                                            <ItemsControl.ItemsPanel>
+                                                                <ItemsPanelTemplate><UniformGrid Columns="{Binding ColumnCount}" /></ItemsPanelTemplate>
+                                                            </ItemsControl.ItemsPanel>
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Button Height="55" IsEnabled="{Binding IsEnabled}" Cursor="Hand"
+                                                                            Click="Cell_Click">
+                                                                        <Button.Template>
+                                                                            <ControlTemplate TargetType="Button">
+                                                                                <Border x:Name="Shell" Background="{Binding Background}"
+                                                                                        BorderBrush="{Binding Border}" BorderThickness="1"
+                                                                                        CornerRadius="11">
+                                                                                    <StackPanel VerticalAlignment="Center" Margin="4,0">
+                                                                                        <TextBlock HorizontalAlignment="Center" FontSize="13"
+                                                                                                   FontWeight="SemiBold" Foreground="{Binding Foreground}"
+                                                                                                   TextTrimming="CharacterEllipsis">
+                                                                                            <Run Text="{Binding Glyph}" /><Run Text=" " /><Run Text="{Binding PriceText}" />
+                                                                                        </TextBlock>
+                                                                                        <TextBlock Text="{Binding SubText}" HorizontalAlignment="Center"
+                                                                                                   FontSize="9.5" Foreground="{Binding Foreground}" Opacity="0.78"
+                                                                                                   Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
+                                                                                    </StackPanel>
+                                                                                </Border>
+                                                                                <ControlTemplate.Triggers>
+                                                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                                                        <Setter TargetName="Shell" Property="Opacity" Value="0.86" />
+                                                                                    </Trigger>
+                                                                                    <Trigger Property="IsPressed" Value="True">
+                                                                                        <Setter TargetName="Shell" Property="Opacity" Value="0.7" />
+                                                                                    </Trigger>
+                                                                                    <Trigger Property="IsEnabled" Value="False">
+                                                                                        <Setter TargetName="Shell" Property="Opacity" Value="0.8" />
+                                                                                    </Trigger>
+                                                                                </ControlTemplate.Triggers>
+                                                                            </ControlTemplate>
+                                                                        </Button.Template>
+                                                                    </Button>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <Border Background="#EAF1ED" CornerRadius="15" Padding="17,12" Margin="0,0,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.1*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,22,0">
+                                <TextBlock Text="口径说明" FontSize="12" FontWeight="SemiBold" Foreground="#25484E" />
+                                <TextBlock FontSize="10.5" Foreground="#607675" TextWrapping="Wrap" LineHeight="17" Margin="0,5,0,0"
+                                           Text="天气按有效样本中估算价格上涨只数占比划分：≥80% 晴，50%–80% 多云，30%–50% 阴，&lt;30% 雨。红涨绿跌为中国市场习惯；无昨收样本不进入分母。只展示主要品种矩阵，其他利率债、其他信用债不单独列示。" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="数据来源" FontSize="12" FontWeight="SemiBold" Foreground="#25484E" />
+                                <TextBlock FontSize="10.5" Foreground="#607675" TextWrapping="Wrap" LineHeight="17" Margin="0,5,0,0"
+                                           Text="行情：中国货币网银行间现券成交快照；类型、发行人与票息来自中国货币网债券详情。估算为逐券修正久期折算、未含票息，不代表具体基金或投资建议。" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+
+                <!-- Merged: today's egg estimate is part of the market weather page. -->
+                <views:EstimateView x:Name="EstimateSection" DataContext="{Binding Estimate}" Margin="0,14,0,0" />
+
+                <!-- Merged: drawdown statistics and the 10-year CGB yield curve. -->
+                <views:DrawdownView x:Name="DrawdownSection" DataContext="{Binding Drawdown}" Margin="0,18,0,4" />
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ============ Bond sample popup (expanded view only) ============ -->
+        <Grid Panel.ZIndex="20" Background="#99112632"
+              Visibility="{Binding IsPopupOpen, Converter={StaticResource VisibleWhenTrue}}">
+            <Border Background="White" BorderBrush="#D7E3DE" BorderThickness="1" CornerRadius="18"
+                    MaxWidth="1180" Margin="44,34,44,34" Padding="20,15,18,13"
+                    HorizontalAlignment="Stretch" VerticalAlignment="Center">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="396" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="债券样本明细" FontSize="18" FontWeight="SemiBold" />
+                            <Border Background="#EDF5F1" CornerRadius="10" Padding="11,4" Margin="12,0,0,0">
+                                <TextBlock Text="{Binding PopupTitle}" FontSize="12" Foreground="#1C695F" FontWeight="Medium" />
+                            </Border>
+                        </StackPanel>
+                        <Button Content="关闭" Style="{StaticResource OutlineButtonStyle}" HorizontalAlignment="Right"
+                                Command="{Binding ClosePopupCommand}" Padding="15,7" />
+                    </Grid>
+                    <Grid Grid.Row="1" Margin="0,10,0,9">
+                        <Border Width="330" Height="37" HorizontalAlignment="Left" Background="#F9FBF9"
+                                BorderBrush="#D9E4DE" BorderThickness="1" CornerRadius="10">
+                            <Grid>
+                                <TextBox Style="{StaticResource SearchBoxStyle}" Text="{Binding PopupSearchText, UpdateSourceTrigger=PropertyChanged}"
+                                         BorderThickness="0" Background="Transparent" Padding="33,0,36,0" Height="35"
+                                         VerticalContentAlignment="Center" />
+                                <TextBlock Text="⌕" FontSize="20" Foreground="#7B8E8B" Margin="12,0,0,2"
+                                           VerticalAlignment="Center" IsHitTestVisible="False" />
+                                <TextBlock Text="在弹窗内搜索名称 / 代码 / 分类" Foreground="#9AA9A6" FontSize="11.5"
+                                           Margin="34,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Setter Property="Foreground" Value="#9AA9A6" />
+                                            <Setter Property="FontSize" Value="11.5" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding PopupSearchText}" Value="">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <Button Content="×" Style="{StaticResource SubtleButtonStyle}" Command="{Binding ClearPopupSearchCommand}"
+                                        HorizontalAlignment="Right" Width="30" Height="28" Padding="0" FontSize="16"
+                                        Foreground="#8A9B98" ToolTip="清除搜索" />
+                            </Grid>
+                        </Border>
+                        <TextBlock Text="{Binding PopupResultText}" FontSize="11.5" Foreground="#82928F"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                    <Grid Grid.Row="2">
+                        <DataGrid x:Name="PopupGrid" Style="{StaticResource ModernDataGrid}" ItemsSource="{Binding PopupBonds}"
+                                  RowHeight="37" ColumnHeaderHeight="37"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                  ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                  ScrollViewer.CanContentScroll="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="债券名称" Binding="{Binding Name}" Width="205">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
+                                            <Setter Property="FontWeight" Value="Medium" />
+                                            <Setter Property="Foreground" Value="#193540" />
+                                            <Setter Property="ToolTip" Value="{Binding Name}" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="代码" Binding="{Binding Code}" Width="78">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
+                                            <Setter Property="Foreground" Value="#7B8D8B" />
+                                            <Setter Property="FontSize" Value="11.5" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="分类 / 期限" Binding="{Binding Classification}" Width="225">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
+                                            <Setter Property="Foreground" Value="#657977" />
+                                            <Setter Property="FontSize" Value="11.5" />
+                                            <Setter Property="ToolTip" Value="{Binding Classification}" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="债券类型" Binding="{Binding BondType}" Width="106">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
+                                            <Setter Property="Foreground" Value="#657977" />
+                                            <Setter Property="FontSize" Value="11.5" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="评级" Binding="{Binding Rating}" Width="66">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
+                                            <Setter Property="Foreground" Value="#657977" />
+                                            <Setter Property="FontSize" Value="11.5" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="剩余期限" Binding="{Binding Term}" Width="88">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
+                                            <Setter Property="Foreground" Value="#657977" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="最新收益率" Binding="{Binding Yield}" Width="90">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
+                                            <Setter Property="TextAlignment" Value="Right" />
+                                            <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="收益率变动" Binding="{Binding YieldChange}" Width="94">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
+                                            <Setter Property="Foreground" Value="{Binding DirectionBrush}" />
+                                            <Setter Property="TextAlignment" Value="Right" />
+                                            <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="修正久期" Binding="{Binding Duration}" Width="76">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
+                                            <Setter Property="TextAlignment" Value="Right" />
+                                            <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="估算价格" Binding="{Binding PriceReturn}" Width="86">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
+                                            <Setter Property="Foreground" Value="{Binding DirectionBrush}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                            <Setter Property="TextAlignment" Value="Right" />
+                                            <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="估算票息" Binding="{Binding Carry}" Width="84">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
+                                            <Setter Property="TextAlignment" Value="Right" />
+                                            <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="方向" Binding="{Binding Direction}" Width="52">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
+                                            <Setter Property="Foreground" Value="{Binding DirectionBrush}" />
+                                            <Setter Property="HorizontalAlignment" Value="Center" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="行情时间" Binding="{Binding Time}" Width="76">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
+                                            <Setter Property="Foreground" Value="#869693" />
+                                            <Setter Property="FontSize" Value="11.5" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Text="没有匹配的债券，请修改搜索词或清除搜索。" FontSize="13" Foreground="#80918E"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Visibility="{Binding HasPopupNoMatches, Converter={StaticResource VisibleWhenTrue}}" />
+                    </Grid>
+                    <TextBlock Grid.Row="3" Margin="2,9,0,0" FontSize="10.5" Foreground="#899996" TextWrapping="Wrap"
+                               Text="估算价格 = −修正久期 × 收益率变动（未含票息）；弹窗内表格底部有左右滚动条，右侧有上下滚动条。" />
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ============ Monthly weather popup (click a category weather card) ============ -->
+        <Grid Panel.ZIndex="22" Background="#99112632"
+              Visibility="{Binding IsMonthPopupOpen, Converter={StaticResource VisibleWhenTrue}}">
+            <Border Background="White" BorderBrush="#D7E3DE" BorderThickness="1" CornerRadius="18"
+                    MaxWidth="900" Margin="42,28,42,28" Padding="20,14,18,12"
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid>
+                        <TextBlock Text="{Binding MonthTitle}" FontSize="20" FontWeight="Bold" Foreground="#17343F"
+                                   VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Button Content="‹ 上月" Style="{StaticResource OutlineButtonStyle}" Padding="11,7" FontSize="11.5"
+                                    Command="{Binding PreviousMonthCommand}" Margin="0,0,8,0" />
+                            <TextBlock Text="{Binding MonthPeriodText}" FontSize="15" FontWeight="SemiBold" Foreground="#203E48"
+                                       VerticalAlignment="Center" Margin="2,0,8,0" MinWidth="88" TextAlignment="Center" />
+                            <Button Content="下月 ›" Style="{StaticResource OutlineButtonStyle}" Padding="11,7" FontSize="11.5"
+                                    Command="{Binding NextMonthCommand}" IsEnabled="{Binding CanGoNextMonth}" Margin="0,0,10,0" />
+                            <Button Content="关闭" Style="{StaticResource OutlineButtonStyle}"
+                                    Command="{Binding CloseMonthCommand}" Padding="15,7" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Grid.Row="1" Text="{Binding MonthSubtitle}" FontSize="11.5" Foreground="#697E7C" Margin="1,7,0,9" />
+                    <UniformGrid Grid.Row="2" Columns="7" Margin="0,0,0,2">
+                        <TextBlock Text="一" FontSize="10.5" Foreground="#8B9B98" HorizontalAlignment="Center" />
+                        <TextBlock Text="二" FontSize="10.5" Foreground="#8B9B98" HorizontalAlignment="Center" />
+                        <TextBlock Text="三" FontSize="10.5" Foreground="#8B9B98" HorizontalAlignment="Center" />
+                        <TextBlock Text="四" FontSize="10.5" Foreground="#8B9B98" HorizontalAlignment="Center" />
+                        <TextBlock Text="五" FontSize="10.5" Foreground="#8B9B98" HorizontalAlignment="Center" />
+                        <TextBlock Text="六" FontSize="10.5" Foreground="#8B9B98" HorizontalAlignment="Center" />
+                        <TextBlock Text="日" FontSize="10.5" Foreground="#8B9B98" HorizontalAlignment="Center" />
+                    </UniformGrid>
+                    <Grid Grid.Row="3" MinHeight="390">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="520">
+                            <ItemsControl ItemsSource="{Binding MonthCells}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{Binding Background}" BorderBrush="{Binding Border}" BorderThickness="1"
+                                                CornerRadius="10" Height="76" Margin="3,2" Padding="8,5">
+                                            <Grid>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="*" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+                                                <TextBlock Text="{Binding DateLabel}" FontSize="10.5" Foreground="#758A87" />
+                                                <controls:WeatherIcon Grid.Row="1" Kind="{Binding Weather}" Width="30" Height="30"
+                                                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                      Visibility="{Binding HasWeather, Converter={StaticResource VisibleWhenTrue}}" />
+                                                <Grid Grid.Row="2">
+                                                    <TextBlock Text="{Binding WeatherLabel}" FontSize="10.5" FontWeight="SemiBold"
+                                                               Foreground="{Binding Foreground}" HorizontalAlignment="Center" />
+                                                </Grid>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <TextBlock Text="正在读取中债官方收益率曲线…" FontSize="12.5" Foreground="#6E8380"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Visibility="{Binding IsMonthLoading, Converter={StaticResource VisibleWhenTrue}}" />
+                        <TextBlock Text="{Binding MonthError}" FontSize="12.5" Foreground="#9A3D2E"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="20"
+                                   Visibility="{Binding HasMonthError, Converter={StaticResource VisibleWhenTrue}}" />
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ============ Enlarged official-index detail popup (click an index card) ============ -->
+        <Grid Panel.ZIndex="24" Background="#99112632" DataContext="{Binding History}"
+              Visibility="{Binding IsDetailOpen, Converter={StaticResource VisibleWhenTrue}}">
+            <Border Background="White" BorderBrush="#D7E3DE" BorderThickness="1" CornerRadius="18"
+                    MaxWidth="1120" Margin="40,30,40,30" Padding="22,15,20,13"
+                    HorizontalAlignment="Stretch" VerticalAlignment="Center">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding DetailTitle}" FontSize="21" FontWeight="Bold" Foreground="#17343F" />
+                            <Border Background="#E5F2ED" CornerRadius="10" Padding="10,4" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding DetailBadgeText}" FontSize="10.5" FontWeight="SemiBold" Foreground="#1C695F" />
+                            </Border>
+                        </StackPanel>
+                        <Button Content="关闭" Style="{StaticResource OutlineButtonStyle}" HorizontalAlignment="Right"
+                                Command="{Binding CloseDetailCommand}" Padding="15,7" />
+                    </Grid>
+                    <Grid Grid.Row="1" Margin="0,9,0,10">
+                        <TextBlock Text="{Binding DetailRangeText}" FontSize="11" Foreground="#7B8D8A" VerticalAlignment="Center" />
+                        <ItemsControl ItemsSource="{Binding DetailRangeOptions}" HorizontalAlignment="Right">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <RadioButton Style="{StaticResource ChipRadioStyle}" GroupName="HistoryDetailRange"
+                                                 Content="{Binding Label}" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                 Command="{Binding DataContext.SelectDetailRangeCommand, RelativeSource={RelativeSource AncestorType={x:Type ItemsControl}}}"
+                                                 CommandParameter="{Binding Key}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                    <UniformGrid Grid.Row="2" Columns="4" Margin="0,0,-12,0">
+                        <Border Background="#F7FAF8" BorderBrush="#E5ECE8" BorderThickness="1" CornerRadius="13" Padding="14,10" Margin="0,0,12,0">
+                            <StackPanel>
+                                <TextBlock Text="区间累计涨跌" FontSize="10.5" Foreground="#788B88" />
+                                <TextBlock Text="{Binding DetailPeriodReturnText}" FontSize="23" FontWeight="Bold"
+                                           Foreground="{Binding DetailPeriodReturnBrush}" Margin="0,4,0,0" />
+                                <TextBlock Text="按所选区间首尾收盘计算" FontSize="9.5" Foreground="#8F9F9C" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border Background="#F7FAF8" BorderBrush="#E5ECE8" BorderThickness="1" CornerRadius="13" Padding="14,10" Margin="0,0,12,0">
+                            <StackPanel>
+                                <TextBlock Text="最新一日涨跌" FontSize="10.5" Foreground="#788B88" />
+                                <TextBlock Text="{Binding DetailLatestDailyText}" FontSize="23" FontWeight="Bold"
+                                           Foreground="{Binding DetailLatestDailyBrush}" Margin="0,4,0,0" />
+                                <TextBlock FontSize="9.5" Foreground="#8F9F9C" Margin="0,2,0,0">
+                                    <Run Text="折合估算 " /><Run Text="{Binding DetailLatestEggsText, Mode=OneWay}" />
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+                        <Border Background="#F7FAF8" BorderBrush="#E5ECE8" BorderThickness="1" CornerRadius="13" Padding="14,10" Margin="0,0,12,0">
+                            <StackPanel>
+                                <TextBlock Text="区间最高 / 最低" FontSize="10.5" Foreground="#788B88" />
+                                <TextBlock Text="{Binding DetailHighText}" FontSize="20" FontWeight="SemiBold" Foreground="#203E48" Margin="0,5,0,0" />
+                                <TextBlock FontSize="9.5" Foreground="#8F9F9C" Margin="0,2,0,0">
+                                    <Run Text="最低  " /><Run Text="{Binding DetailLowText, Mode=OneWay}" />
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+                        <Border Background="#F7FAF8" BorderBrush="#E5ECE8" BorderThickness="1" CornerRadius="13" Padding="14,10" Margin="0,0,12,0">
+                            <StackPanel>
+                                <TextBlock Text="上涨交易日" FontSize="10.5" Foreground="#788B88" />
+                                <TextBlock Text="{Binding DetailUpDaysText}" FontSize="18" FontWeight="SemiBold" Foreground="#D35F4E" Margin="0,8,0,0" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="上涨日 / 有涨跌的交易日" FontSize="9.5" Foreground="#8F9F9C" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+                    <controls:TimeSeriesChart Grid.Row="3" Points="{Binding DetailChartPoints}" Kind="Index"
+                                              AccentBrush="{Binding DetailChartAccent}" Height="318" Margin="0,10,0,0" />
+                    <Grid Grid.Row="4" Margin="2,5,2,0">
+                        <TextBlock Text="{Binding DetailSourceLine}" FontSize="10.5" Foreground="#7D8F8C" TextWrapping="Wrap" />
+                        <TextBlock Text="悬停曲线查看当日与区间数据" FontSize="10" Foreground="#97A5A2"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

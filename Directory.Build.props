@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <!-- Reproducible managed assemblies; combined with pinned SDK in global.json. -->
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+</Project>

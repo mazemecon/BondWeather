@@ -1,0 +1,22 @@
+<Application x:Class="BondWeather.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:BondWeather.App"
+             xmlns:vm="clr-namespace:BondWeather.App.ViewModels"
+             xmlns:views="clr-namespace:BondWeather.App.Views">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/Styles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <conv:BoolToVisibilityConverter x:Key="VisibleWhenTrue" />
+            <conv:BoolToVisibilityConverter x:Key="VisibleWhenFalse" Invert="True" />
+            <DataTemplate DataType="{x:Type vm:MarketViewModel}">
+                <views:MarketView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:DrawdownViewModel}">
+                <views:DrawdownView />
+            </DataTemplate>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>
