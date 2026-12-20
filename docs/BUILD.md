@@ -8,8 +8,8 @@
 | --- | --- |
 | 输出文件 | `dist\BondWeather.exe` |
 | 版本 | 1.8.0（FileVersion 1.8.0.0） |
-| 大小 | **63,136,838 字节** |
-| SHA-256 | `81A169939B3A9AA4219F9810266557E7AFFC05D37DAA2A43C1849511E5C024BA` |
+| 大小 | **63,171,514 字节** |
+| SHA-256 | `F5F0C76D1FA7451B8722C75CB159C26266E0CD662E36572B03BB17859823D02E` |
 | 运行环境 | Windows 10/11 x64；自包含，目标电脑无需安装 .NET |
 
 > 仓库不提交 63 MB 的编译产物 exe；它由源码按固定 SDK 与固定发布参数可复现地生成。
@@ -39,7 +39,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 脚本会依次：
 
 1. 打印并使用由 `global.json` 固定的 SDK 9.0.302；
-2. 运行 `tests\BondWeather.Core.Tests`（42 项测试）；
+2. 运行 `tests\BondWeather.Core.Tests`（54 项测试）；
 3. 以固定参数 `dotnet publish` 到 `dist\BondWeather.exe`；
 4. 输出文件大小和 SHA-256。
 
@@ -80,11 +80,11 @@ Get-FileHash .\dist\BondWeather.exe -Algorithm SHA256
 应得到：
 
 ```text
-Length  63136838
-Hash    81A169939B3A9AA4219F9810266557E7AFFC05D37DAA2A43C1849511E5C024BA
+Length  63171514
+Hash    F5F0C76D1FA7451B8722C75CB159C26266E0CD662E36572B03BB17859823D02E
 ```
 
-这个结果已经实测验证：把仓库（不含 `bin/obj`、不含旧 exe）复制到另一个完全不同的临时路径，清理后运行同一脚本，得到相同文件大小与相同 SHA-256（字节级一致）；并从已上传的 GitHub 仓库重新 `git clone`，运行 `build.ps1`（含 42 项测试）后同样得到这份完全一致的 exe。
+这个结果已经实测验证：在 2026-12-20 的当前源码上，用 `git archive HEAD` 导出干净源码到另一个完全不同的临时路径，运行同一脚本（`-SkipTests`）重建，得到相同文件大小与相同 SHA-256（字节级一致）；同版本源码运行 54 项核心测试全部通过。
 
 ### 保证可复现的关键点（请勿随意修改）
 

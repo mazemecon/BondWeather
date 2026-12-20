@@ -156,7 +156,7 @@
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-脚本会运行 42 项测试并使用固定参数发布单文件 exe。v1.8.0 可复现构建的产物大小 **63,136,838 字节**、SHA-256 `81A169939B3A9AA4219F9810266557E7AFFC05D37DAA2A43C1849511E5C024BA`；已用另一个路径的全新副本重新构建验证，字节完全一致。完整环境、逐条命令、NuGet 说明与常见问题见 **[docs/BUILD.md](docs/BUILD.md)**。
+脚本会运行 54 项测试并使用固定参数发布单文件 exe。v1.8.0 可复现构建的产物大小 **63,171,514 字节**、SHA-256 `F5F0C76D1FA7451B8722C75CB159C26266E0CD662E36572B03BB17859823D02E`；已用另一个路径的全新副本重新构建验证，字节完全一致。完整环境、逐条命令、NuGet 说明与常见问题见 **[docs/BUILD.md](docs/BUILD.md)**。
 
 项目结构：
 
@@ -169,7 +169,7 @@ src/
   BondWeather.Core/          纯 .NET 核心：数据模型、接口客户端、分类、久期/收蛋、指数与回撤算法、内置元数据快照
   BondWeather.App/           WPF 桌面界面：自绘天气图标、蛋形图标、矢量走势图、MVVM、缓存与服务
 tests/
-  BondWeather.Core.Tests/    xUnit 测试（42 个用例）
+  BondWeather.Core.Tests/    xUnit 测试（54 个用例）
 tools/
   refresh_seed.py            发布前刷新内置债券基础资料的开发脚本（Python 3，仅开发时需要）
 docs/
