@@ -32,7 +32,8 @@ public partial class App : Application
             };
             var http = new HttpClient(handler)
             {
-                Timeout = TimeSpan.FromSeconds(22),
+                // The CSIndex valuation endpoint can take ~20s on a cold cache.
+                Timeout = TimeSpan.FromSeconds(45),
             };
             http.DefaultRequestHeaders.UserAgent.ParseAdd(
                 "Mozilla/5.0 (Windows NT 10.0; Win64; x64) BondWeather/1.0 (desktop research tool)");
@@ -44,7 +45,9 @@ public partial class App : Application
             var bondClient = new ChinaBondClient(http);
             var marketSession = new MarketSession(marketService, cache, bondClient);
             var historySession = new HistorySession(bondClient, cache, settings);
-            var viewModel = new MainViewModel(marketSession, historySession, settings);
+            var csIndexClient = new CsIndexClient(http);
+            var valuationSession = new ValuationSession(bondClient, csIndexClient, cache, historySession);
+            var viewModel = new MainViewModel(marketSession, historySession, valuationSession, settings);
             var window = new MainWindow { DataContext = viewModel };
             MainWindow = window;
             window.Show();

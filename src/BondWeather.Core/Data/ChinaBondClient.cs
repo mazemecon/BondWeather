@@ -28,9 +28,111 @@ public sealed class ChinaBondClient
             [YieldCurveKeys.Ncd] = "8308218D1D030E0DE0540010E03EE6DA",
         };
 
+    // Curve ids accepted by the pbc/historyQuery page ("qxId" query parameter).
+    private static readonly IReadOnlyDictionary<string, string> HistoryCurveIds =
+        new Dictionary<string, string>
+        {
+            [YieldCurveKeys.Treasury] = "hzsylqx",
+            [YieldCurveKeys.MtnAaa] = "zdqpjsylqx",
+        };
+
     private readonly HttpClient _http;
 
     public ChinaBondClient(HttpClient http) => _http = http;
+
+    /// <summary>
+    /// Fetch daily yields (percent) for one curve and tenor from the ChinaBond
+    /// history page. Curve keys are <see cref="YieldCurveKeys.Treasury"/> (中债国债收益率曲线)
+    /// and <see cref="YieldCurveKeys.MtnAaa"/> (中债中短期票据收益率曲线 AAA); supported tenors
+    /// are 0.25, 0.5, 1, 3, 5, 7, 10 and 30 years. The page accepts at most about one
+    /// year per query, so the range is requested in annual chunks.
+    /// </summary>
+    public async Task<IReadOnlyList<CurveYieldPoint>> GetYieldHistoryAsync(
+        string curveKey, double tenorYears, DateTime startDate, DateTime endDate, CancellationToken ct = default)
+    {
+        if (!HistoryCurveIds.TryGetValue(curveKey, out var curveId))
+            throw new ArgumentException($"Unknown yield curve: {curveKey}", nameof(curveKey));
+        var start = startDate.Date;
+        var end = endDate.Date;
+        if (end < start) return [];
+        var chunks = new List<(DateTime Start, DateTime End)>();
+        for (var cursor = start; cursor <= end;)
+        {
+            var chunkEnd = cursor.AddYears(1).AddDays(-1);
+            if (chunkEnd > end) chunkEnd = end;
+            chunks.Add((cursor, chunkEnd));
+            cursor = chunkEnd.AddDays(1);
+        }
+
+        // Parallel annual chunks (the endpoint is latency-bound at a few seconds per
+        // request): four at a time per series keeps the total burst modest across the
+        // three curve series the valuation page requests together.
+        using var gate = new SemaphoreSlim(4, 4);
+        var tasks = chunks.Select(async chunk =>
+        {
+            await gate.WaitAsync(ct);
+            try
+            {
+                return await FetchYieldHistoryChunkAsync(curveId, tenorYears, chunk.Start, chunk.End, ct);
+            }
+            finally
+            {
+                gate.Release();
+            }
+        });
+        var results = await Task.WhenAll(tasks);
+        return results
+            .SelectMany(x => x)
+            .GroupBy(x => x.Date.Date)
+            .Select(g => g.OrderBy(x => x.Date).Last())
+            .OrderBy(x => x.Date)
+            .ToList();
+    }
+
+    private async Task<List<CurveYieldPoint>> FetchYieldHistoryChunkAsync(
+        string curveId, double tenorYears, DateTime start, DateTime end, CancellationToken ct)
+    {
+        var tenor = tenorYears.ToString("0.##", CultureInfo.InvariantCulture);
+        var url = $"{YieldHistoryUrl}?startDate={start:yyyy-MM-dd}&endDate={end:yyyy-MM-dd}&gjqx={tenor}&qxId={curveId}&locale=zh_CN";
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Referrer = new Uri("https://yield.chinabond.com.cn/cbweb-pbc-web/pbc/historyQuery?locale=zh_CN");
+        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        response.EnsureSuccessStatusCode();
+        var html = await response.Content.ReadAsStringAsync(ct);
+        return ParseYieldHistoryHtml(html);
+    }
+
+    /// <summary>
+    /// Parse a ChinaBond history table where one tenor column is filled per row
+    /// (columns: curve name, date, 3M, 6M, 1Y, 3Y, 5Y, 7Y, 10Y, 30Y).
+    /// </summary>
+    public static List<CurveYieldPoint> ParseYieldHistoryHtml(string html)
+    {
+        var points = new List<CurveYieldPoint>();
+        if (string.IsNullOrEmpty(html)) return points;
+        foreach (Match row in Regex.Matches(html, @"<tr[\s\S]*?</tr>", RegexOptions.IgnoreCase))
+        {
+            var cells = Regex.Matches(row.Value, @"<td[^>]*>([\s\S]*?)</td>", RegexOptions.IgnoreCase);
+            if (cells.Count < 3) continue;
+            var dateText = Regex.Replace(cells[1].Groups[1].Value, "<[^>]+>", "").Trim();
+            if (!DateTime.TryParseExact(dateText, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out var date)) continue;
+            double? yieldPct = null;
+            for (var i = 2; i < cells.Count && i <= 9; i++)
+            {
+                var text = Regex.Replace(cells[i].Groups[1].Value, "<[^>]+>", "").Trim();
+                if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) &&
+                    value > 0 && value <= 30)
+                {
+                    yieldPct = value;
+                    break;
+                }
+            }
+            if (yieldPct is null) continue;
+            points.Add(new CurveYieldPoint(date, yieldPct.Value));
+        }
+        return points.OrderBy(x => x.Date).ToList();
+    }
 
     /// <summary>
     /// Fetch the official ChinaBond 10-year government yield history from 2006-03-01
@@ -86,24 +188,12 @@ public sealed class ChinaBondClient
         return ParseTenYearYieldHistory(html);
     }
 
-    /// <summary>Parse the 10Y yield table returned by the ChinaBond history page.</summary>
+    /// <summary>Parse the 10Y treasury table returned by the ChinaBond history page.</summary>
     public static List<GovernmentYieldPoint> ParseTenYearYieldHistory(string html)
     {
-        var points = new List<GovernmentYieldPoint>();
-        if (string.IsNullOrEmpty(html)) return points;
-        foreach (Match row in Regex.Matches(html, @"<tr[\s\S]*?</tr>", RegexOptions.IgnoreCase))
-        {
-            var cells = Regex.Matches(row.Value, @"<td[^>]*>([\s\S]*?)</td>", RegexOptions.IgnoreCase);
-            if (cells.Count < 10) continue;
-            var dateText = Regex.Replace(cells[1].Groups[1].Value, "<[^>]+>", "").Trim();
-            if (!DateTime.TryParseExact(dateText, "yyyy-MM-dd", CultureInfo.InvariantCulture,
-                    DateTimeStyles.None, out var date)) continue;
-            var yieldText = Regex.Replace(cells[8].Groups[1].Value, "<[^>]+>", "").Trim();
-            if (!double.TryParse(yieldText, NumberStyles.Float, CultureInfo.InvariantCulture, out var yieldPct)) continue;
-            if (yieldPct <= 0 || yieldPct > 30) continue;
-            points.Add(new GovernmentYieldPoint(date, yieldPct));
-        }
-        return points.OrderBy(x => x.Date).ToList();
+        return ParseYieldHistoryHtml(html)
+            .Select(x => new GovernmentYieldPoint(x.Date, x.YieldPct))
+            .ToList();
     }
 
     /// <summary>
@@ -254,6 +344,11 @@ public sealed class ChinaBondClient
         return days;
     }
 
+    // The searchYc endpoint resets connections when hit with a large burst (monthly
+    // calendars request several chunks x three curves at once), so cap concurrency
+    // and retry a transient network failure once.
+    private static readonly SemaphoreSlim CurveHistoryGate = new(4, 4);
+
     private async Task<Dictionary<DateTime, List<CurvePoint>>> FetchCurveHistoryAsync(
         string curveKey, DateTime from, DateTime to, CancellationToken ct)
     {
@@ -266,19 +361,15 @@ public sealed class ChinaBondClient
         var chunks = dates.Chunk(6).ToList();
         var tasks = chunks.Select(async chunk =>
         {
-            var times = string.Join(",", chunk.Select(d => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
-            times += new string(',', 6 - chunk.Length);
-            var url = $"{YieldCurveUrl}?xyzSelect=txy&&workTimes={times}&&dxbj=0&&qxll=0,&&yqqxN=N&&yqqxK=K&&ycDefIds={curveId}&&locale=zh_CN";
-            using var request = new HttpRequestMessage(HttpMethod.Post, url)
+            await CurveHistoryGate.WaitAsync(ct);
+            try
             {
-                Content = new StringContent("", Encoding.UTF8, "application/x-www-form-urlencoded"),
-            };
-            request.Headers.Referrer = new Uri("https://yield.chinabond.com.cn/cbweb-mn/yield_main?locale=zh_CN");
-            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
-            response.EnsureSuccessStatusCode();
-            await using var stream = await response.Content.ReadAsStreamAsync(ct);
-            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
-            return ParseCurveHistory(document.RootElement);
+                return await FetchCurveHistoryChunkAsync(curveId, chunk, ct);
+            }
+            finally
+            {
+                CurveHistoryGate.Release();
+            }
         });
         var results = await Task.WhenAll(tasks);
         var history = new Dictionary<DateTime, List<CurvePoint>>();
@@ -286,6 +377,35 @@ public sealed class ChinaBondClient
             foreach (var item in batch)
                 history[item.Date] = item.Points.ToList();
         return history;
+    }
+
+    private async Task<List<CurveHistoryPoint>> FetchCurveHistoryChunkAsync(
+        string curveId, DateTime[] chunk, CancellationToken ct)
+    {
+        var times = string.Join(",", chunk.Select(d => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+        times += new string(',', 6 - chunk.Length);
+        var url = $"{YieldCurveUrl}?xyzSelect=txy&&workTimes={times}&&dxbj=0&&qxll=0,&&yqqxN=N&&yqqxK=K&&ycDefIds={curveId}&&locale=zh_CN";
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Post, url)
+                {
+                    Content = new StringContent("", Encoding.UTF8, "application/x-www-form-urlencoded"),
+                };
+                request.Headers.Referrer = new Uri("https://yield.chinabond.com.cn/cbweb-mn/yield_main?locale=zh_CN");
+                using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+                response.EnsureSuccessStatusCode();
+                await using var stream = await response.Content.ReadAsStreamAsync(ct);
+                using var document = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
+                return ParseCurveHistory(document.RootElement);
+            }
+            catch (Exception ex) when (attempt == 0 && !ct.IsCancellationRequested &&
+                                       ex is HttpRequestException or IOException or TaskCanceledException)
+            {
+                await Task.Delay(350, ct);
+            }
+        }
     }
 
     /// <summary>Parse a multi-date searchYc response into date + curve points.</summary>

@@ -6,6 +6,8 @@ public enum ChartKind
     Index,
     Yield,
     Drawdown,
+    Spread,
+    Temperature,
 }
 
 public sealed record ChartPoint(

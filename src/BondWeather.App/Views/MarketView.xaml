@@ -362,6 +362,34 @@
 
                 <!-- Merged: drawdown statistics and the 10-year CGB yield curve. -->
                 <views:DrawdownView x:Name="DrawdownSection" DataContext="{Binding Drawdown}" Margin="0,18,0,4" />
+
+                <!-- Merged: bond valuation (temperature gauge + equity-bond ratio). -->
+                <views:ValuationView x:Name="ValuationSection" DataContext="{Binding Valuation}" />
+
+                <!-- Data source footer (moved here from the sidebar bottom; replaces the old drawdown notes). -->
+                <Border Background="#EAF1ED" CornerRadius="15" Padding="18,13" Margin="0,14,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Background="#14313C" CornerRadius="11" Padding="12,9" VerticalAlignment="Center">
+                            <StackPanel>
+                                <TextBlock Text="数据源" FontSize="9.5" FontWeight="SemiBold" Foreground="#8FB2BA" />
+                                <TextBlock Text="中国货币网  ·  中债  ·  中证指数" FontSize="12.5" FontWeight="SemiBold" Foreground="#E5EEF0"
+                                           Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="16,0,16,0" VerticalAlignment="Center">
+                            <TextBlock Text="银行间现券成交  /  官方财富指数  /  收益率曲线与估值" FontSize="12" FontWeight="SemiBold" Foreground="#25484E" />
+                            <TextBlock FontSize="10.5" Foreground="#607675" Margin="0,4,0,0" TextWrapping="Wrap"
+                                       Text="行情：中国货币网银行间现券成交快照与债券详情；指数、收益率曲线：中债金融估值中心；沪深300市盈率：中证指数有限公司。数据均为公开接口，仅供研究参考。" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="2" Text="BondWeather" FontSize="10" FontWeight="SemiBold" Foreground="#8AA09C"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
             </StackPanel>
         </ScrollViewer>
 
@@ -707,6 +735,116 @@
                         <TextBlock Text="悬停曲线查看当日与区间数据" FontSize="10" Foreground="#97A5A2"
                                    HorizontalAlignment="Right" VerticalAlignment="Center" />
                     </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ============ Drawdown episodes popup (click the summary card) ============ -->
+        <Grid Panel.ZIndex="26" Background="#99112632" DataContext="{Binding Drawdown}"
+              Visibility="{Binding IsEpisodesPopupOpen, Converter={StaticResource VisibleWhenTrue}}">
+            <Border Background="White" BorderBrush="#D7E3DE" BorderThickness="1" CornerRadius="18"
+                    MaxWidth="1240" Margin="24,34,24,34" Padding="18,16,18,14"
+                    HorizontalAlignment="Stretch" VerticalAlignment="Center">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="超过阈值的日期段" FontSize="20" FontWeight="Bold" Foreground="#17343F" />
+                            <Border Background="#E5F2ED" CornerRadius="10" Padding="10,4" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding EpisodesPopupBadge}" FontSize="11" FontWeight="SemiBold" Foreground="#1C695F" />
+                            </Border>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Button Content="导出回撤区间 CSV" Style="{StaticResource OutlineButtonStyle}" Padding="13,7"
+                                    Margin="0,0,8,0" Click="ExportEpisodesPopup_Click" />
+                            <Button Content="关闭" Style="{StaticResource OutlineButtonStyle}" Padding="15,7"
+                                    Command="{Binding CloseEpisodesCommand}" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Grid.Row="1" Text="{Binding EpisodesPopupSubtitle}" FontSize="11.5" Foreground="#6E827F"
+                               Margin="1,8,0,10" TextWrapping="Wrap" />
+                    <Grid Grid.Row="2" Height="492">
+                        <DataGrid x:Name="EpisodesPopupGrid" Style="{StaticResource ModernDataGrid}" ItemsSource="{Binding Episodes}"
+                                  RowHeight="40" ColumnHeaderHeight="40"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                  ScrollViewer.VerticalScrollBarVisibility="Auto">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="#" Binding="{Binding Number}" Width="46">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
+                                            <Setter Property="Foreground" Value="#92A19E" />
+                                            <Setter Property="FontSize" Value="11" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="超限日期段（回撤 ≥ 阈值）" Binding="{Binding BelowPeriod}" Width="2.3*" MinWidth="250">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
+                                            <Setter Property="FontWeight" Value="Medium" />
+                                            <Setter Property="Foreground" Value="#1C3B46" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="峰值日 → 谷底日" Binding="{Binding PeakToTrough}" Width="1.8*" MinWidth="190">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
+                                            <Setter Property="Foreground" Value="#637875" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="恢复日" Binding="{Binding Recovery}" Width="0.9*" MinWidth="96">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
+                                            <Setter Property="Foreground" Value="#526B68" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="最大回撤" Binding="{Binding Depth}" Width="0.85*" MinWidth="84">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
+                                            <Setter Property="TextAlignment" Value="Right" />
+                                            <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                            <Setter Property="Foreground" Value="#B54837" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="持续交易日" Binding="{Binding Duration}" Width="1*" MinWidth="100">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
+                                            <Setter Property="TextAlignment" Value="Right" />
+                                            <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="状态" Binding="{Binding Status}" Width="0.65*" MinWidth="70">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
+                                            <Setter Property="Foreground" Value="{Binding StatusBrush}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <Border Background="#FDFEFD" Visibility="{Binding ShowEmptyMessage, Converter={StaticResource VisibleWhenTrue}}">
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Border Width="42" Height="42" CornerRadius="14" Background="#EDF5F1" HorizontalAlignment="Center">
+                                    <TextBlock Text="✓" FontSize="19" FontWeight="SemiBold" Foreground="#438475"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <TextBlock Text="{Binding EmptyMessage}" FontSize="12.5" Foreground="#6E8380" Margin="0,11,0,0"
+                                           MaxWidth="450" TextWrapping="Wrap" TextAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                    <TextBlock Grid.Row="3" Text="{Binding EpisodesPopupHint}" FontSize="10.5" Foreground="#899996"
+                               Margin="2,10,0,0" TextWrapping="Wrap" />
                 </Grid>
             </Border>
         </Grid>

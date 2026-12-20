@@ -74,6 +74,18 @@ public sealed class CacheService
         Save(Path.Combine(AppPaths.CacheDirectory, $"history-{series.BenchmarkId}.json"), series);
     }
 
+    public ValuationInputs? LoadValuationInputs()
+    {
+        var value = Load<ValuationInputs>(Path.Combine(AppPaths.CacheDirectory, "valuation-inputs.json"));
+        if (value is not null) value.IsFromCache = true;
+        return value;
+    }
+
+    public void SaveValuationInputs(ValuationInputs inputs)
+    {
+        Save(Path.Combine(AppPaths.CacheDirectory, "valuation-inputs.json"), inputs);
+    }
+
     private static T? Load<T>(string path) where T : class
     {
         if (!File.Exists(path)) return null;

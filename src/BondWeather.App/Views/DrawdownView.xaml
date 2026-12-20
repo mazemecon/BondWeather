@@ -122,16 +122,26 @@
 
             <!-- Summary cards -->
             <UniformGrid Columns="4" Margin="0,0,-14,0">
-                <Border Background="White" BorderBrush="#E5ECE8" BorderThickness="1" CornerRadius="16"
-                        Padding="16,13" Height="108" Margin="0,0,14,0">
-                    <StackPanel>
-                        <TextBlock Text="符合条件的历史区间" FontSize="11" Foreground="#788B88" />
-                        <TextBlock Text="{Binding EpisodeCountText}" FontSize="25" FontWeight="Bold" Foreground="#173541"
-                                   Margin="0,5,0,0" />
-                        <TextBlock Text="{Binding EpisodeCountSub}" FontSize="9.5" Foreground="#8F9F9C" Margin="0,4,0,0"
-                                   TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-                </Border>
+                <Button Style="{StaticResource ClickableCardButtonStyle}" Command="{Binding OpenEpisodesCommand}"
+                        Margin="0,0,14,0" ToolTip="点击查看全部超过阈值的日期段"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                    <Border Background="White" BorderBrush="#D9E7E1" BorderThickness="1" CornerRadius="16"
+                            Padding="16,13" Height="108">
+                        <Grid>
+                            <StackPanel>
+                                <TextBlock Text="符合条件的历史区间" FontSize="11" Foreground="#788B88" />
+                                <TextBlock Text="{Binding EpisodeCountText}" FontSize="25" FontWeight="Bold" Foreground="#173541"
+                                           Margin="0,5,0,0" />
+                                <TextBlock Text="{Binding EpisodeCountSub}" FontSize="9.5" Foreground="#8F9F9C" Margin="0,4,0,0"
+                                           TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Background="#EAF4F0" CornerRadius="9"
+                                    Padding="8,3">
+                                <TextBlock Text="查看明细 →" FontSize="9.5" FontWeight="SemiBold" Foreground="#187A73" />
+                            </Border>
+                        </Grid>
+                    </Border>
+                </Button>
                 <Border Background="White" BorderBrush="#E5ECE8" BorderThickness="1" CornerRadius="16"
                         Padding="16,13" Height="108" Margin="0,0,14,0">
                     <StackPanel>
@@ -204,111 +214,5 @@
                 </StackPanel>
             </Border>
 
-            <!-- Episodes table -->
-            <Border Background="White" BorderBrush="#E5ECE8" BorderThickness="1" CornerRadius="18"
-                    Padding="19,16,17,12" Margin="0,15,0,0">
-                <StackPanel>
-                    <Grid>
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="超过阈值的日期段" FontSize="16.5" FontWeight="SemiBold" />
-                            <TextBlock FontSize="11" Foreground="#81918F" VerticalAlignment="Bottom" Margin="12,0,0,2">
-                                <Run Text="回撤 ≥ " /><Run Text="{Binding AppliedThreshold, Mode=OneWay, StringFormat={}{0:0.###}}" /><Run Text="%  ·  按峰值日倒序" />
-                            </TextBlock>
-                        </StackPanel>
-                        <Button Content="导出回撤区间 CSV" Style="{StaticResource OutlineButtonStyle}" HorizontalAlignment="Right"
-                                VerticalAlignment="Center" Click="ExportEpisodes_Click" Padding="13,7" />
-                    </Grid>
-                    <Grid Height="303" Margin="0,11,0,0">
-                        <DataGrid Style="{StaticResource ModernDataGrid}" ItemsSource="{Binding Episodes}" RowHeight="39"
-                                  ui:DataGridColumnFitter.AutoFillFirstColumn="True" ui:DataGridColumnFitter.FillColumnIndex="1">
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="#" Binding="{Binding Number}" Width="42">
-                                    <DataGridTextColumn.ElementStyle>
-                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
-                                            <Setter Property="Foreground" Value="#92A19E" />
-                                            <Setter Property="FontSize" Value="11" />
-                                        </Style>
-                                    </DataGridTextColumn.ElementStyle>
-                                </DataGridTextColumn>
-                                <DataGridTextColumn Header="超限日期段（回撤 ≥ 阈值）" Binding="{Binding BelowPeriod}" Width="280">
-                                    <DataGridTextColumn.ElementStyle>
-                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
-                                            <Setter Property="FontWeight" Value="Medium" />
-                                            <Setter Property="Foreground" Value="#1C3B46" />
-                                        </Style>
-                                    </DataGridTextColumn.ElementStyle>
-                                </DataGridTextColumn>
-                                <DataGridTextColumn Header="峰值日 → 谷底日" Binding="{Binding PeakToTrough}" Width="208">
-                                    <DataGridTextColumn.ElementStyle>
-                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
-                                            <Setter Property="Foreground" Value="#637875" />
-                                        </Style>
-                                    </DataGridTextColumn.ElementStyle>
-                                </DataGridTextColumn>
-                                <DataGridTextColumn Header="恢复日" Binding="{Binding Recovery}" Width="102">
-                                    <DataGridTextColumn.ElementStyle>
-                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
-                                            <Setter Property="Foreground" Value="#526B68" />
-                                        </Style>
-                                    </DataGridTextColumn.ElementStyle>
-                                </DataGridTextColumn>
-                                <DataGridTextColumn Header="最大回撤" Binding="{Binding Depth}" Width="82">
-                                    <DataGridTextColumn.ElementStyle>
-                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
-                                            <Setter Property="TextAlignment" Value="Right" />
-                                            <Setter Property="Foreground" Value="#B54837" />
-                                            <Setter Property="FontWeight" Value="SemiBold" />
-                                        </Style>
-                                    </DataGridTextColumn.ElementStyle>
-                                </DataGridTextColumn>
-                                <DataGridTextColumn Header="持续交易日" Binding="{Binding Duration}" Width="94">
-                                    <DataGridTextColumn.ElementStyle>
-                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
-                                            <Setter Property="TextAlignment" Value="Right" />
-                                        </Style>
-                                    </DataGridTextColumn.ElementStyle>
-                                </DataGridTextColumn>
-                                <DataGridTextColumn Header="状态" Binding="{Binding Status}" Width="58">
-                                    <DataGridTextColumn.ElementStyle>
-                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
-                                            <Setter Property="Foreground" Value="{Binding StatusBrush}" />
-                                            <Setter Property="FontWeight" Value="SemiBold" />
-                                        </Style>
-                                    </DataGridTextColumn.ElementStyle>
-                                </DataGridTextColumn>
-                            </DataGrid.Columns>
-                        </DataGrid>
-                        <Border Background="#FDFEFD" Visibility="{Binding ShowEmptyMessage, Converter={StaticResource VisibleWhenTrue}}">
-                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <Border Width="42" Height="42" CornerRadius="14" Background="#EDF5F1" HorizontalAlignment="Center">
-                                    <TextBlock Text="✓" FontSize="19" FontWeight="SemiBold" Foreground="#438475"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Border>
-                                <TextBlock Text="{Binding EmptyMessage}" FontSize="12.5" Foreground="#6E8380" Margin="0,11,0,0"
-                                           MaxWidth="450" TextWrapping="Wrap" TextAlignment="Center" />
-                            </StackPanel>
-                        </Border>
-                    </Grid>
-                </StackPanel>
-            </Border>
-
-            <Border Background="#EAF1ED" CornerRadius="15" Padding="18,14" Margin="0,15,0,0">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1.15*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Margin="0,0,24,0">
-                        <TextBlock Text="日期段如何定义" FontSize="12.5" FontWeight="SemiBold" Foreground="#25484E" />
-                        <TextBlock FontSize="11" Foreground="#607675" TextWrapping="Wrap" LineHeight="18" Margin="0,6,0,0"
-                                   Text="以指数收盘创出新高作为峰值起点；当回撤首次达到或超过阈值时记为“超限开始”，最后一个仍处于阈值的交易日为“超限结束”；首次重新达到前高的交易日为“恢复日”，仍未收复则标为“进行中”。交易日均按指数有收盘的日期计数。" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="1">
-                        <TextBlock Text="统计范围与边界" FontSize="12.5" FontWeight="SemiBold" Foreground="#25484E" />
-                        <TextBlock FontSize="11" Foreground="#607675" TextWrapping="Wrap" LineHeight="18" Margin="0,6,0,0"
-                                   Text="统计使用当前观察基准的全部官方历史，切换观察基准会同步改变结果；阈值只改变筛选条件，不改动原始指数。最大回撤口径为“峰值到谷底”的收盘跌幅，未计入盘中波动。本工具仅供研究参考，不构成投资建议。" />
-                    </StackPanel>
-                </Grid>
-            </Border>
             </StackPanel>
 </UserControl>

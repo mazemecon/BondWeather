@@ -38,6 +38,7 @@ public sealed class DrawdownViewModel : PageViewModelBase
     private string _yieldLatestText = "--";
     private string _yieldLatestChangeText = "";
     private bool _hasEpisodes;
+    private bool _isEpisodesPopupOpen;
     private Brush _deepestBrush = UiPalette.Danger;
     private Brush _currentBrush = UiPalette.Muted;
 
@@ -65,9 +66,13 @@ public sealed class DrawdownViewModel : PageViewModelBase
             ApplyThreshold();
         });
         RefreshCommand = new AsyncRelayCommand(() => _session.RefreshAllAsync());
+        OpenEpisodesCommand = new RelayCommand(() => IsEpisodesPopupOpen = true);
+        CloseEpisodesCommand = new RelayCommand(() => IsEpisodesPopupOpen = false);
         OnHistoryChanged();
     }
 
+    public ICommand OpenEpisodesCommand { get; }
+    public ICommand CloseEpisodesCommand { get; }
     public ICommand ApplyThresholdCommand { get; }
     public ICommand QuickThresholdCommand { get; }
     public ICommand SelectBenchmarkCommand { get; }
@@ -117,7 +122,15 @@ public sealed class DrawdownViewModel : PageViewModelBase
     public string CurrentSub { get => _currentSub; private set => SetProperty(ref _currentSub, value); }
     public string MaxUnderwaterText { get => _maxUnderwaterText; private set => SetProperty(ref _maxUnderwaterText, value); }
     public string EmptyMessage { get => _emptyMessage; private set => SetProperty(ref _emptyMessage, value); }
-    public bool HasEpisodes { get => _hasEpisodes; private set { if (SetProperty(ref _hasEpisodes, value)) Raise(nameof(ShowEmptyMessage)); } }
+    public bool HasEpisodes { get => _hasEpisodes; private set { if (SetProperty(ref _hasEpisodes, value)) { Raise(nameof(ShowEmptyMessage)); Raise(nameof(EpisodesPopupBadge)); } } }
+    public bool IsEpisodesPopupOpen
+    {
+        get => _isEpisodesPopupOpen;
+        private set => SetProperty(ref _isEpisodesPopupOpen, value);
+    }
+    public string EpisodesPopupBadge => $"共 {Episodes.Count:N0} 段";
+    public string EpisodesPopupSubtitle => $"回撤 ≥ {AppliedThreshold:0.###}%  ·  按峰值日倒序  ·  观察基准：{BenchmarkName}";
+    public string EpisodesPopupHint => "按峰值日倒序排列；超出阈值的区间以“回撤首次达到阈值”到“最后一个仍处于阈值的交易日”为界。";
     public bool ShowEmptyMessage => !HasEpisodes && ChartPoints.Count > 0 && !IsBusy;
     public bool HasData => ChartPoints.Count > 0;
     public bool IsEmpty => !IsBusy && !HasData;
@@ -276,6 +289,8 @@ public sealed class DrawdownViewModel : PageViewModelBase
         Raise(nameof(IsEmpty));
         Raise(nameof(ShowEmptyMessage));
         Raise(nameof(BenchmarkDescription));
+        Raise(nameof(EpisodesPopupBadge));
+        Raise(nameof(EpisodesPopupSubtitle));
     }
 
     private static DrawdownEpisodeUi BuildEpisodeRow(DrawdownEpisode episode)

@@ -46,13 +46,14 @@ public sealed class MarketViewModel : PageViewModelBase
     private bool _canGoNextMonth;
 
     public MarketViewModel(MarketSession session, EstimateViewModel estimate, HistorySession historySession,
-        HistoryViewModel history, DrawdownViewModel drawdown)
+        HistoryViewModel history, DrawdownViewModel drawdown, ValuationViewModel valuation)
     {
         _session = session;
         _historySession = historySession;
         Estimate = estimate;
         History = history;
         Drawdown = drawdown;
+        Valuation = valuation;
         Eyebrow = "MARKET WEATHER  ·  实时";
         Title = "债市晴雨表";
         Subtitle = "上方是三大官方指数近一年走势，天气卡可点击回顾各月晴雨；下方默认缩略表快速看红绿，展开后可点击格子查看样本。";
@@ -77,6 +78,7 @@ public sealed class MarketViewModel : PageViewModelBase
     public EstimateViewModel Estimate { get; }
     public HistoryViewModel History { get; }
     public DrawdownViewModel Drawdown { get; }
+    public ValuationViewModel Valuation { get; }
     public ICommand ToggleModeCommand { get; }
     public ICommand ClosePopupCommand { get; }
     public ICommand ClearPopupSearchCommand { get; }

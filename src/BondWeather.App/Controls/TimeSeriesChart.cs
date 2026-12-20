@@ -29,6 +29,14 @@ public sealed class TimeSeriesChart : FrameworkElement
     private static readonly Pen ThresholdPen = FreezeDashedPen("#D85742", 1.4);
     private static readonly Brush TooltipFill = UiPalette.Freeze("#F3142B37");
     private static readonly Brush TooltipStroke = UiPalette.Freeze("#445E68");
+    private static readonly (double Low, double High, Brush Fill)[] TemperatureBands =
+    {
+        (0, 20, UiPalette.Freeze("#EAF3F9")),
+        (20, 40, UiPalette.Freeze("#EAF5F4")),
+        (40, 60, UiPalette.Freeze("#F8F5EB")),
+        (60, 80, UiPalette.Freeze("#FCF0E5")),
+        (80, 100, UiPalette.Freeze("#FBEAE5")),
+    };
     private static readonly CultureInfo Chinese = CultureInfo.GetCultureInfo("zh-CN");
 
     private int _hoverIndex = -1;
@@ -145,13 +153,16 @@ public sealed class TimeSeriesChart : FrameworkElement
             ? plot.Left + plot.Width / 2
             : plot.Left + plot.Width * index / (points.Count - 1.0);
 
+        if (Kind == ChartKind.Temperature) DrawTemperatureBands(dc, plot, Y);
         DrawYAxis(dc, plot, axisMin, axisMax, step, Y);
         DrawXAxis(dc, plot, points, X);
 
         if (Kind == ChartKind.Cumulative && axisMin < 0 && axisMax > 0)
             dc.DrawLine(ZeroPen, new Point(plot.Left, Y(0)), new Point(plot.Right, Y(0)));
 
-        var baseline = Kind is ChartKind.Index or ChartKind.Yield ? plot.Bottom : Y(0);
+        var baseline = Kind is ChartKind.Index or ChartKind.Yield or ChartKind.Spread or ChartKind.Temperature
+            ? plot.Bottom
+            : Y(0);
         baseline = Math.Clamp(baseline, plot.Top, plot.Bottom);
         if (points.Count > 1)
         {
@@ -212,11 +223,16 @@ public sealed class TimeSeriesChart : FrameworkElement
             var py = y(value);
             dc.DrawLine(GridPen, new Point(plot.Left, py), new Point(plot.Right, py));
             var axisFont = IsCompact ? 9.5 : 10.5;
-            var label = Kind == ChartKind.Yield
-                ? Text(value.ToString("F" + Math.Max(2, decimals), CultureInfo.InvariantCulture) + "%", axisFont, UiPalette.Muted, false)
-                : Kind == ChartKind.Index
-                    ? Text(value.ToString("F" + Math.Max(2, decimals), CultureInfo.InvariantCulture), axisFont, UiPalette.Muted, false)
-                    : Text(value.ToString("F" + decimals, CultureInfo.InvariantCulture) + "%", axisFont, UiPalette.Muted, false);
+            var label = Kind switch
+            {
+                ChartKind.Yield or ChartKind.Spread => Text(
+                    value.ToString("F" + Math.Max(2, decimals), CultureInfo.InvariantCulture) + "%", axisFont, UiPalette.Muted, false),
+                ChartKind.Index => Text(
+                    value.ToString("F" + Math.Max(2, decimals), CultureInfo.InvariantCulture), axisFont, UiPalette.Muted, false),
+                ChartKind.Temperature => Text(
+                    value.ToString("F0", CultureInfo.InvariantCulture) + "°", axisFont, UiPalette.Muted, false),
+                _ => Text(value.ToString("F" + decimals, CultureInfo.InvariantCulture) + "%", axisFont, UiPalette.Muted, false),
+            };
             dc.DrawText(label, new Point(plot.Left - label.Width - 9, py - label.Height / 2));
         }
         dc.DrawLine(AxisPen, new Point(plot.Left, plot.Bottom), new Point(plot.Right, plot.Bottom));
@@ -322,11 +338,27 @@ public sealed class TimeSeriesChart : FrameworkElement
             if (p.DailyReturnPct is not null)
                 lines.Add(("较前日", FormatSigned(p.DailyReturnPct.Value, 1) + "BP"));
         }
+        else if (Kind == ChartKind.Spread)
+        {
+            lines.Add(("股债利差", p.Value.ToString("F2", CultureInfo.InvariantCulture) + "%"));
+            lines.Add(("沪深300 PE", p.Close.ToString("F2", CultureInfo.InvariantCulture)));
+            lines.Add(("10年国债", p.DailyReturnPct is null
+                ? "--"
+                : p.DailyReturnPct.Value.ToString("F3", CultureInfo.InvariantCulture) + "%"));
+            lines.Add(("股债性价比", p.CumulativeReturnPct is null
+                ? "--"
+                : p.CumulativeReturnPct.Value.ToString("F2", CultureInfo.InvariantCulture) + " 倍"));
+        }
         else if (Kind == ChartKind.Drawdown)
         {
             lines.Add(("回撤", FormatSigned(p.DrawdownPct ?? p.Value, 2) + "%"));
             lines.Add(("指数", p.Close.ToString("F4", CultureInfo.InvariantCulture)));
             lines.Add(("前高", (p.RunningPeak ?? 0).ToString("F4", CultureInfo.InvariantCulture)));
+        }
+        else if (Kind == ChartKind.Temperature)
+        {
+            lines.Add(("债市温度", p.Value.ToString("F1", CultureInfo.InvariantCulture) + "°"));
+            lines.Add(("所处区间", TemperatureZone(p.Value)));
         }
         else
         {
@@ -360,6 +392,7 @@ public sealed class TimeSeriesChart : FrameworkElement
 
     private (double Min, double Max, double Step) ComputeAxis(IReadOnlyList<ChartPoint> points)
     {
+        if (Kind == ChartKind.Temperature) return (0, 100, 20);
         var min = double.PositiveInfinity;
         var max = double.NegativeInfinity;
         foreach (var point in points)
@@ -448,6 +481,26 @@ public sealed class TimeSeriesChart : FrameworkElement
             bold ? SemiBold : Regular, size, brush, dpi);
         return formatted;
     }
+
+    private static void DrawTemperatureBands(DrawingContext dc, Rect plot, Func<double, double> y)
+    {
+        // Zone tints: 冰点 0-20 / 偏冷 20-40 / 中性 40-60 / 偏热 60-80 / 过热 80-100.
+        foreach (var (low, high, fill) in TemperatureBands)
+        {
+            var top = y(high);
+            var bottom = y(low);
+            dc.DrawRectangle(fill, null, new Rect(plot.Left, top, plot.Width, Math.Max(0, bottom - top)));
+        }
+    }
+
+    private static string TemperatureZone(double score) => score switch
+    {
+        < 20 => "冰点 · 低估",
+        < 40 => "偏冷 · 偏低",
+        < 60 => "中性 · 均衡",
+        < 80 => "偏热 · 偏高",
+        _ => "过热 · 高估",
+    };
 
     private static string FormatSigned(double value, int decimals)
     {

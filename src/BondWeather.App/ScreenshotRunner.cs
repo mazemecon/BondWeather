@@ -30,31 +30,24 @@ public static class ScreenshotRunner
         window.Height = 980;
         window.Left = 40;
         window.Top = 30;
-        var names = new[] { "01-market" };
-        for (var i = 0; i < names.Length; i++)
+        await WaitUntilAsync(() => !vm.Valuation.IsBusy && (vm.Valuation.HasThermometer || vm.Valuation.HasError), 240000);
+        await Task.Delay(900);
+        window.UpdateLayout();
+        app?.TraceQa($"QA initial load marketBusy={vm.Market.IsBusy}; historyBusy={vm.History.IsBusy}; valuationBusy={vm.Valuation.IsBusy}; thermometer={vm.Valuation.HasThermometer}; score={vm.Valuation.ThermometerScore:F1}; zone='{vm.Valuation.ThermometerZoneLabel}'; verdict='{vm.Valuation.ThermometerVerdictText}'; components={vm.Valuation.ThermometerComponents.Count}; historyPoints={vm.Valuation.ThermometerHistoryPoints.Count}; historyRange='{vm.Valuation.ThermometerHistoryRangeText}'; historyStats='{vm.Valuation.ThermometerHistoryStats}'; equity={vm.Valuation.HasEquityBond}; spread='{vm.Valuation.SpreadText}'; spreadPct='{vm.Valuation.SpreadPercentileText}'; spreadZone='{vm.Valuation.SpreadZoneLabel}'; error='{vm.Valuation.Error}'");
+        var scroll = FindBestScrollViewer(window);
+        Capture(window, Path.Combine(directory, "01-market.png"));
+        if (scroll is not null && scroll.ScrollableHeight > 80)
         {
-            vm.SelectedPageIndex = i;
-            app?.TraceQa($"selected page {i}");
-            await Task.Delay(900);
-            window.UpdateLayout();
+            scroll.ScrollToVerticalOffset(scroll.ScrollableHeight * 0.5);
             await Task.Delay(250);
-            app?.TraceQa($"capturing {names[i]} actual={window.ActualWidth:F0}x{window.ActualHeight:F0} clock={vm.ClockText}");
-            Capture(window, Path.Combine(directory, names[i] + ".png"));
-            app?.TraceQa($"captured {names[i]}");
-            var scroll = FindBestScrollViewer(window);
-            if (scroll is not null && scroll.ScrollableHeight > 80)
-            {
-                scroll.ScrollToVerticalOffset(scroll.ScrollableHeight * 0.5);
-                await Task.Delay(250);
-                window.UpdateLayout();
-                Capture(window, Path.Combine(directory, names[i] + "-mid.png"));
-                scroll.ScrollToEnd();
-                await Task.Delay(250);
-                window.UpdateLayout();
-                Capture(window, Path.Combine(directory, names[i] + "-bottom.png"));
-                scroll.ScrollToTop();
-                await Task.Delay(150);
-            }
+            window.UpdateLayout();
+            Capture(window, Path.Combine(directory, "01-market-mid.png"));
+            scroll.ScrollToEnd();
+            await Task.Delay(250);
+            window.UpdateLayout();
+            Capture(window, Path.Combine(directory, "01-market-bottom.png"));
+            scroll.ScrollToTop();
+            await Task.Delay(150);
         }
         await RunInteractionsAsync(window, vm, directory, app);
         await CaptureNarrowLayoutsAsync(window, vm, directory, app);
@@ -70,7 +63,6 @@ public static class ScreenshotRunner
         app?.TraceQa($"narrow requested=1240x820 actual={window.ActualWidth:F0}x{window.ActualHeight:F0} state={window.WindowState}");
         for (var i = 0; i < 1; i++)
         {
-            vm.SelectedPageIndex = i;
             await Task.Delay(450);
             var scroll = FindBestScrollViewer(window);
             scroll?.ScrollToTop();
@@ -116,14 +108,37 @@ public static class ScreenshotRunner
                 await Task.Delay(150);
             }
         }
+        var narrowScroll = FindBestScrollViewer(window);
+        var narrowValuation = FindDescendant<ValuationView>(window);
+        if (narrowValuation is not null)
+        {
+            await ScrollElementIntoViewAsync(window, narrowValuation, 8);
+            Capture(window, Path.Combine(directory, "10-narrow-valuation-top.png"));
+            var narrowTemp = FindDescendants<TimeSeriesChart>(narrowValuation).FirstOrDefault(c => c.Kind == ChartKind.Temperature);
+            if (narrowTemp is not null)
+            {
+                await ScrollElementIntoViewAsync(window, narrowTemp, 70);
+                Capture(window, Path.Combine(directory, "10-narrow-valuation-history.png"));
+            }
+        }
+        // Re-open the episodes popup at the minimum supported width to verify all columns fit.
+        var narrowPopup = vm.Drawdown;
+        narrowPopup.OpenEpisodesCommand.Execute(null);
+        await Task.Delay(400);
+        window.UpdateLayout();
+        Capture(window, Path.Combine(directory, "11-narrow-episodes-popup.png"));
+        app?.TraceQa($"QA narrow episodesPopup open={narrowPopup.IsEpisodesPopupOpen}; rows={narrowPopup.Episodes.Count}; threshold={narrowPopup.AppliedThreshold}");
+        narrowPopup.CloseEpisodesCommand.Execute(null);
+        await Task.Delay(250);
+        narrowScroll?.ScrollToTop();
+        await Task.Delay(150);
         app?.TraceQa("QA narrow layouts captured at 1240x820");
     }
 
     private static async Task RunInteractionsAsync(MainWindow window, MainViewModel vm, string directory, App? app)
     {
         app?.TraceQa("QA interactions start");
-        vm.SelectedPageIndex = 0;
-        await Task.Delay(800);
+        await Task.Delay(500);
         window.UpdateLayout();
         var market = vm.Market;
         var history = vm.History;
@@ -161,7 +176,7 @@ public static class ScreenshotRunner
         var categoryButtons = FindAllButtons(window).Where(b => b.IsVisible && b.DataContext is CategoryCardUi).ToList();
         if (categoryButtons.Count > 0)
         {
-            foreach (var card in market.Categories)
+            foreach (var card in market.Categories.ToList())
             {
                 var categoryButton = categoryButtons.FirstOrDefault(b => ReferenceEquals(b.DataContext, card));
                 if (categoryButton is null) continue;
@@ -185,7 +200,7 @@ public static class ScreenshotRunner
                     await Task.Delay(300);
                     window.UpdateLayout();
                     var prevTrading = market.MonthCells.Count(c => c.HasWeather);
-                    app?.TraceQa($"QA monthWeatherPrev period={market.MonthPeriodText}; cells={market.MonthCells.Count}; tradingDays={prevTrading}; canNext={market.CanGoNextMonth}; error={market.HasMonthError}");
+                    app?.TraceQa($"QA monthWeatherPrev period={market.MonthPeriodText}; cells={market.MonthCells.Count}; tradingDays={prevTrading}; canNext={market.CanGoNextMonth}; error={market.HasMonthError}; message='{market.MonthError}'");
                     Capture(window, Path.Combine(directory, "07-month-weather-prev.png"));
                     market.NextMonthCommand.Execute(null);
                     await WaitUntilAsync(() => !market.IsMonthLoading && market.MonthPeriodText == "2026年12月", 30000);
@@ -271,12 +286,13 @@ public static class ScreenshotRunner
             Capture(window, Path.Combine(directory, "04-drawdown.png"));
             app?.TraceQa($"QA drawdownSection visible={drawdownView.IsVisible}; yieldPoints={drawdown.YieldPoints.Count}; yieldLatest='{drawdown.YieldLatestText}'; yieldChange='{drawdown.YieldLatestChangeText}'; yieldSource='{drawdown.YieldSourceLine}'");
         }
-        if (Math.Abs(drawdown.AppliedThreshold - 1.0) > 1e-9)
+        if (Math.Abs(drawdown.AppliedThreshold - 3.0) > 1e-9)
         {
-            drawdown.ThresholdText = "1";
+            drawdown.ThresholdText = "3";
             drawdown.ApplyThresholdCommand.Execute(null);
             await Task.Delay(300);
         }
+        app?.TraceQa($"QA drawdown defaultThreshold={drawdown.AppliedThreshold}; episodes={drawdown.Episodes.Count}");
         var before = drawdown.Episodes.Count;
         drawdown.ThresholdText = "2";
         drawdown.ApplyThresholdCommand.Execute(null);
@@ -284,6 +300,26 @@ public static class ScreenshotRunner
         app?.TraceQa($"QA drawdown threshold={drawdown.AppliedThreshold}; episodes {before}->{drawdown.Episodes.Count}; validation='{drawdown.ValidationMessage}'");
         window.UpdateLayout();
         Capture(window, Path.Combine(directory, "08-drawdown-2pct.png"));
+        // Click the "符合条件的历史区间" card to open the episodes popup.
+        var episodesButton = FindAllButtons(window).FirstOrDefault(b =>
+            b.IsVisible && ReferenceEquals(b.Command, drawdown.OpenEpisodesCommand));
+        if (episodesButton is not null)
+        {
+            await InvokeButtonAsync(episodesButton);
+            await Task.Delay(450);
+            window.UpdateLayout();
+            var popupGrid = FindDescendant<DataGrid>(window, g => g.Name == "EpisodesPopupGrid");
+            var popupScroll = popupGrid is null ? null : FindDataGridScrollViewer(popupGrid);
+            app?.TraceQa($"QA episodesPopup open={drawdown.IsEpisodesPopupOpen}; rows={drawdown.Episodes.Count}; columns={popupGrid?.Columns.Count}; gridWidth={popupGrid?.ActualWidth:F0}; columnsWidth={popupGrid?.Columns.Sum(c => c.ActualWidth):F0}; hScroll={popupScroll?.ComputedHorizontalScrollBarVisibility}; vScroll={popupScroll?.ComputedVerticalScrollBarVisibility}; badge='{drawdown.EpisodesPopupBadge}'");
+            Capture(window, Path.Combine(directory, "11-episodes-popup.png"));
+            drawdown.CloseEpisodesCommand.Execute(null);
+            await Task.Delay(300);
+            app?.TraceQa($"QA episodesPopup closed={!drawdown.IsEpisodesPopupOpen}");
+        }
+        else
+        {
+            app?.TraceQa("QA episodesPopup skipped: card button not found");
+        }
         var yieldChart = FindDescendant<DrawdownYieldChart>(window);
         if (yieldChart is not null)
         {
@@ -299,12 +335,58 @@ public static class ScreenshotRunner
         await Task.Delay(200);
         app?.TraceQa($"QA drawdown invalid applied={drawdown.AppliedThreshold}; hasValidation={drawdown.HasValidationMessage}; message={drawdown.ValidationMessage}");
 
-        drawdown.ThresholdText = "1";
+        drawdown.ThresholdText = "3";
         drawdown.ApplyThresholdCommand.Execute(null);
         await Task.Delay(250);
-        vm.SelectedPageIndex = 0;
-        await Task.Delay(250);
-        app?.TraceQa($"QA interactions completed; restored threshold={drawdown.AppliedThreshold}; page0={vm.SelectedPageIndex}");
+
+        // Valuation sections merged into the bond page: 债市温度计 + 股债性价比.
+        var valuation = vm.Valuation;
+        var componentSummary = string.Join(" | ", valuation.ThermometerComponents.Select(c =>
+            $"{c.Name}={c.ValueText}/{c.PercentileText}/{c.HeatText}/{c.ContributionText}"));
+        app?.TraceQa($"QA valuation thermometer has={valuation.HasThermometer}; score={valuation.ThermometerScore:F1}; zone='{valuation.ThermometerZoneLabel}'; verdict='{valuation.ThermometerVerdictText}'; components={valuation.ThermometerComponents.Count}; items='{componentSummary}'; historyPoints={valuation.ThermometerHistoryPoints.Count}; historyRange='{valuation.ThermometerHistoryRangeText}'; historyStats='{valuation.ThermometerHistoryStats}'; source='{valuation.ThermometerSourceLine}'");
+        app?.TraceQa($"QA valuation equity has={valuation.HasEquityBond}; spread='{valuation.SpreadText}'; pct='{valuation.SpreadPercentileText}'; zone='{valuation.SpreadZoneLabel}'; pe='{valuation.PeText}'; earnings='{valuation.EarningsYieldText}'; bond='{valuation.BondYieldText}'; ratio='{valuation.RatioText}'; points={valuation.SpreadChartPoints.Count}; range='{valuation.SpreadRangeText}'");
+        if (!valuation.HasThermometer || !valuation.HasEquityBond)
+            app?.TraceQa($"QA valuation debug error='{valuation.Error}'; notice='{valuation.Notice}'; emptyT='{valuation.ThermometerEmptyText}'; emptyE='{valuation.EquityEmptyText}'");
+        var valuationView = FindDescendant<ValuationView>(window);
+        if (valuationView is not null)
+        {
+            await ScrollElementIntoViewAsync(window, valuationView, 8);
+            await Task.Delay(200);
+            window.UpdateLayout();
+            Capture(window, Path.Combine(directory, "10-valuation-top.png"));
+            var tempChart = FindDescendants<TimeSeriesChart>(valuationView).FirstOrDefault(c => c.Kind == ChartKind.Temperature);
+            if (tempChart is not null)
+            {
+                await ScrollElementIntoViewAsync(window, tempChart, 62);
+                await Task.Delay(150);
+                window.UpdateLayout();
+                Capture(window, Path.Combine(directory, "10-valuation-history.png"));
+                app?.TraceQa($"QA temperatureChart visible={tempChart.IsVisible}; height={tempChart.ActualHeight:F0}; points={valuation.ThermometerHistoryPoints.Count}");
+            }
+            var spreadChart = FindDescendants<TimeSeriesChart>(valuationView).FirstOrDefault(c => c.Kind == ChartKind.Spread);
+            if (spreadChart is not null)
+            {
+                await ScrollElementIntoViewAsync(window, spreadChart, 420);
+                await Task.Delay(150);
+                window.UpdateLayout();
+                Capture(window, Path.Combine(directory, "10-valuation-equity.png"));
+            }
+        }
+        valuation.SelectWindowCommand.Execute("5y");
+        await Task.Delay(450);
+        window.UpdateLayout();
+        app?.TraceQa($"QA valuation window5='{valuation.WindowLabel}'; pct='{valuation.SpreadPercentileText}'; points={valuation.SpreadChartPoints.Count}; range='{valuation.SpreadRangeText}'");
+        valuation.SelectWindowCommand.Execute("all");
+        await Task.Delay(450);
+        window.UpdateLayout();
+        app?.TraceQa($"QA valuation windowAll='{valuation.WindowLabel}'; pct='{valuation.SpreadPercentileText}'; points={valuation.SpreadChartPoints.Count}");
+        valuation.SelectWindowCommand.Execute("10y");
+        await Task.Delay(350);
+        window.UpdateLayout();
+
+        FindBestScrollViewer(window)?.ScrollToTop();
+        await Task.Delay(200);
+        app?.TraceQa($"QA interactions completed; restored threshold={drawdown.AppliedThreshold}");
     }
 
     private static async Task InvokeButtonAsync(Button button)
@@ -383,6 +465,20 @@ public static class ScreenshotRunner
         {
             var node = queue.Dequeue();
             if (node is T match) return match;
+            var count = VisualTreeHelper.GetChildrenCount(node);
+            for (var i = 0; i < count; i++) queue.Enqueue(VisualTreeHelper.GetChild(node, i));
+        }
+        return null;
+    }
+
+    private static T? FindDescendant<T>(DependencyObject root, Func<T, bool> predicate) where T : DependencyObject
+    {
+        var queue = new Queue<DependencyObject>();
+        queue.Enqueue(root);
+        while (queue.Count > 0)
+        {
+            var node = queue.Dequeue();
+            if (node is T match && predicate(match)) return match;
             var count = VisualTreeHelper.GetChildrenCount(node);
             for (var i = 0; i < count; i++) queue.Enqueue(VisualTreeHelper.GetChild(node, i));
         }

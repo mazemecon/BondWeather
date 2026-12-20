@@ -560,3 +560,247 @@ public class IndexAnalyticsTests
         Assert.Equal(1.8442, points[1].YieldPct, 8);
     }
 }
+
+public class ValuationAnalyticsTests
+{
+    private static readonly DateTime Start = new(2020, 1, 1);
+
+    private static List<CurveYieldPoint> BuildSeries(int count, Func<double, double> value)
+    {
+        var list = new List<CurveYieldPoint>(count);
+        for (var i = 0; i < count; i++)
+            list.Add(new CurveYieldPoint(Start.AddDays(i), value(i / (double)(count - 1))));
+        return list;
+    }
+
+    [Fact]
+    public void Percentile_rank_uses_midrank_on_ties()
+    {
+        Assert.Equal(37.5, ValuationAnalytics.PercentileRank([1, 2, 3, 4], 2), 8);
+        Assert.Equal(87.5, ValuationAnalytics.PercentileRank([1, 2, 3, 4], 4), 8);
+        Assert.Equal(0, ValuationAnalytics.PercentileRank([1, 2, 3, 4], 0), 8);
+        Assert.Equal(50, ValuationAnalytics.PercentileRank([2, 2, 2, 2], 2), 8);
+        Assert.True(double.IsNaN(ValuationAnalytics.PercentileRank([], 1)));
+    }
+
+    [Fact]
+    public void Thermometer_is_hot_when_yields_fall_and_spreads_tighten()
+    {
+        const int count = 2200;
+        var y10 = BuildSeries(count, t => 3.4 - 1.8 * t);          // 3.4% -> 1.6%
+        var y1 = BuildSeries(count, t => 2.6 - 1.1 * t);           // spread 0.8% -> 0.1%
+        var y5 = BuildSeries(count, t => 3.1 - 1.5 * t);
+        var aaa5 = BuildSeries(count, t => 3.1 - 1.5 * t + (1.1 - 0.8 * t)); // credit 1.1% -> 0.3%
+        var result = ValuationAnalytics.AnalyzeThermometer(y10, y1, y5, aaa5);
+        Assert.True(result.HasScore);
+        Assert.Equal(Start.AddDays(count - 1), result.AsOfDate);
+        Assert.Equal(3, result.Components.Count);
+        Assert.InRange(result.Score!.Value, 88, 100);
+        Assert.Equal(ValuationZone.Overheated, ValuationAnalytics.ZoneForTemperature(result.Score.Value));
+        Assert.Equal(1.0, result.Components.Sum(x => x.EffectiveWeight), 8);
+        Assert.Equal(ValuationAnalytics.YieldLevelWeight / (1 - ValuationAnalytics.EquityBondWeight),
+            result.Find(ValuationKeys.YieldLevel)!.EffectiveWeight, 8);
+        Assert.Equal(1.6, result.Find(ValuationKeys.YieldLevel)!.Value, 6);
+        Assert.Equal(0.3, result.Find(ValuationKeys.CreditSpread)!.Value, 6);
+    }
+
+    [Fact]
+    public void Thermometer_adds_equity_bond_ratio_component_and_history()
+    {
+        const int count = 3000; // more than eight years of daily data
+        var y10 = BuildSeries(count, t => 3.4 - 1.4 * t);
+        var y1 = BuildSeries(count, t => 2.4 - 0.6 * t);
+        var y5 = BuildSeries(count, t => 3.0 - 0.9 * t);
+        var aaa5 = BuildSeries(count, t => 3.0 - 0.9 * t + (0.8 - 0.4 * t));
+        var equity = new List<EquityValuationPoint>(count);
+        for (var i = 0; i < count; i++)
+            equity.Add(new EquityValuationPoint(Start.AddDays(i), 4000, 14.0 - 4.0 * (i / (double)(count - 1))));
+
+        var result = ValuationAnalytics.AnalyzeThermometer(y10, y1, y5, aaa5, equity);
+        Assert.True(result.HasScore);
+        Assert.Equal(4, result.Components.Count);
+        var ratio = result.Find(ValuationKeys.EquityBondRatio);
+        Assert.NotNull(ratio);
+        Assert.Equal(ValuationAnalytics.EquityBondWeight, ratio!.EffectiveWeight, 8);
+        Assert.Equal(0.35, ValuationAnalytics.YieldLevelWeight, 8);
+        Assert.Equal(0.20, ValuationAnalytics.TermSpreadWeight, 8);
+        Assert.Equal(0.25, ValuationAnalytics.CreditSpreadWeight, 8);
+        Assert.True(ratio.HeatScore > 95); // ratio rose steadily -> equities cheap vs bonds -> bonds hot
+        Assert.Equal(100.0 / 10.0 / (3.4 - 1.4), ratio.Value, 6);
+
+        var history = ValuationAnalytics.AnalyzeThermometerHistory(y10, y1, y5, aaa5, equity);
+        Assert.True(history.Count > 500);
+        Assert.Equal(Start.AddDays(count - 1), history[^1].Date);
+        Assert.Equal(result.Score!.Value, history[^1].Score, 6);
+        // History only starts once every component has a full five-year look-back.
+        Assert.True((history[0].Date - Start).TotalDays >= 365 * 5 - 25);
+        Assert.InRange(history[0].Score, 85, 100);
+    }
+
+    [Fact]
+    public void Thermometer_history_is_empty_without_enough_overlap()
+    {
+        var y10 = BuildSeries(1500, t => 3.0 - 1.0 * t);
+        var equity = new List<EquityValuationPoint>();
+        for (var i = 0; i < 1500; i++) equity.Add(new EquityValuationPoint(Start.AddDays(i), 4000, 12));
+        Assert.Empty(ValuationAnalytics.AnalyzeThermometerHistory(y10, [], [], [], equity));
+    }
+
+    [Fact]
+    public void Thermometer_is_frozen_when_yields_rise_and_spreads_widen()
+    {
+        const int count = 2200;
+        var y10 = BuildSeries(count, t => 1.8 + 1.6 * t);
+        var y1 = BuildSeries(count, t => 1.5 + 0.9 * t);
+        var y5 = BuildSeries(count, t => 1.7 + 1.2 * t);
+        var aaa5 = BuildSeries(count, t => 1.7 + 1.2 * t + (0.3 + 0.7 * t));
+        var result = ValuationAnalytics.AnalyzeThermometer(y10, y1, y5, aaa5);
+        Assert.True(result.HasScore);
+        Assert.InRange(result.Score!.Value, 0, 12);
+        Assert.Equal(ValuationZone.Frozen, ValuationAnalytics.ZoneForTemperature(result.Score.Value));
+    }
+
+    [Fact]
+    public void Thermometer_renormalizes_weights_when_components_are_missing()
+    {
+        var y10 = BuildSeries(1500, t => 3.0 - 1.0 * t);
+        var onlyLevel = ValuationAnalytics.AnalyzeThermometer(y10, [], [], []);
+        Assert.True(onlyLevel.HasScore);
+        var component = Assert.Single(onlyLevel.Components);
+        Assert.Equal(ValuationKeys.YieldLevel, component.Key);
+        Assert.Equal(1.0, component.EffectiveWeight, 8);
+        Assert.Equal(component.HeatScore, onlyLevel.Score!.Value, 8);
+        Assert.True(component.HeatScore > 95);
+
+        var empty = ValuationAnalytics.AnalyzeThermometer([], [], [], []);
+        Assert.False(empty.HasScore);
+        Assert.Empty(empty.Components);
+    }
+
+    [Fact]
+    public void Thermometer_ignores_stale_component_series()
+    {
+        const int count = 1500;
+        var y10 = BuildSeries(count, t => 3.0 - 1.0 * t);
+        var staleY1 = BuildSeries(count, t => 2.0 - 0.5 * t);
+        var stale = staleY1.Select(p => p with { Date = p.Date.AddDays(-30) }).ToList();
+        var result = ValuationAnalytics.AnalyzeThermometer(y10, stale, [], []);
+        Assert.True(result.HasScore);
+        Assert.Null(result.Find(ValuationKeys.TermSpread));
+        Assert.Single(result.Components);
+    }
+
+    [Fact]
+    public void Equity_bond_spread_uses_earnings_yield_minus_ten_year_yield()
+    {
+        const int count = 2200;
+        var yields = BuildSeries(count, t => 3.2 - 1.7 * t); // latest 1.5%
+        var equity = new List<EquityValuationPoint>();
+        for (var i = 0; i < count; i++)
+        {
+            var pe = 10.0 + 2.5 * (i / (double)(count - 1)); // latest 12.5
+            equity.Add(new EquityValuationPoint(Start.AddDays(i), 4000 + i, pe));
+        }
+        var report = ValuationAnalytics.AnalyzeEquityBond(equity, yields);
+        Assert.True(report.HasData);
+        Assert.Equal(Start.AddDays(count - 1), report.AsOfDate);
+        Assert.Equal(12.5, report.Pe, 8);
+        Assert.Equal(8.0, report.EarningsYieldPct, 8);
+        Assert.Equal(1.5, report.BondYieldPct, 8);
+        Assert.Equal(6.5, report.SpreadPct, 8);
+        Assert.Equal(8.0 / 1.5, report.Ratio, 8);
+        Assert.Equal(count, report.Points.Count);
+        var expectedPct = ValuationAnalytics.PercentileRank(report.Points.Select(p => p.SpreadPct).ToList(), report.SpreadPct);
+        Assert.Equal(expectedPct, report.SpreadPercentile!.Value, 8);
+        Assert.Equal(report.Points.Min(p => p.SpreadPct), report.WindowMinSpread!.Value, 8);
+        Assert.Equal(report.Points.Max(p => p.SpreadPct), report.WindowMaxSpread!.Value, 8);
+        Assert.Equal(count, report.WindowSampleCount);
+
+        var shortWindow = ValuationAnalytics.AnalyzeEquityBond(equity, yields, 2);
+        Assert.True(shortWindow.WindowSampleCount < count);
+        Assert.True(shortWindow.WindowSampleCount > 365);
+        Assert.True(shortWindow.SpreadPercentile is not null);
+    }
+
+    [Fact]
+    public void Equity_bond_carries_yield_forward_and_skips_stale_rows()
+    {
+        var yields = new List<CurveYieldPoint>
+        {
+            new(new DateTime(2026, 1, 2), 1.80),
+            new(new DateTime(2026, 1, 5), 1.75),
+        };
+        var equity = new List<EquityValuationPoint>
+        {
+            new(new DateTime(2026, 1, 5), 4000, 12.0),
+            new(new DateTime(2026, 1, 9), 4010, 12.5),   // 4 days after last yield: carried forward
+            new(new DateTime(2026, 2, 10), 4020, 12.0),  // stale yield: skipped
+            new(new DateTime(2026, 2, 11), 4030, null),  // missing PE: skipped
+            new(new DateTime(2026, 2, 12), 4040, 0),     // invalid PE: skipped
+        };
+        var report = ValuationAnalytics.AnalyzeEquityBond(equity, yields);
+        Assert.Equal(2, report.Points.Count);
+        Assert.All(report.Points, p => Assert.Equal(1.75, p.BondYieldPct, 8));
+        Assert.Equal(new DateTime(2026, 1, 9), report.AsOfDate);
+        Assert.Null(report.SpreadPercentile); // too few samples
+
+        var empty = ValuationAnalytics.AnalyzeEquityBond([], yields);
+        Assert.False(empty.HasData);
+    }
+
+    [Fact]
+    public void Zone_boundaries_are_stable()
+    {
+        Assert.Equal(ValuationZone.Frozen, ValuationAnalytics.ZoneForTemperature(19.99));
+        Assert.Equal(ValuationZone.Cool, ValuationAnalytics.ZoneForTemperature(20));
+        Assert.Equal(ValuationZone.Neutral, ValuationAnalytics.ZoneForTemperature(40));
+        Assert.Equal(ValuationZone.Warm, ValuationAnalytics.ZoneForTemperature(60));
+        Assert.Equal(ValuationZone.Overheated, ValuationAnalytics.ZoneForTemperature(80));
+        Assert.Equal(EquityBondZone.EquityAttractive, ValuationAnalytics.ZoneForEquityBond(80));
+        Assert.Equal(EquityBondZone.EquityLean, ValuationAnalytics.ZoneForEquityBond(60));
+        Assert.Equal(EquityBondZone.Balanced, ValuationAnalytics.ZoneForEquityBond(40));
+        Assert.Equal(EquityBondZone.BondLean, ValuationAnalytics.ZoneForEquityBond(20));
+        Assert.Equal(EquityBondZone.BondAttractive, ValuationAnalytics.ZoneForEquityBond(19.99));
+    }
+
+    [Fact]
+    public void Curve_history_html_parses_any_filled_tenor_column()
+    {
+        const string html = """
+            <table>
+              <tr><td>曲线名称</td><td>日期</td><td>3月</td><td>6月</td><td>1年</td><td>3年</td><td>5年</td><td>7年</td><td>10年</td><td>30年</td></tr>
+              <tr><td>中债国债收益率曲线</td><td>2026-12-18</td><td></td><td></td><td>1.0444</td><td></td><td></td><td></td><td></td><td></td></tr>
+              <tr><td>中债中短期票据收益率曲线(AAA)</td><td>2026-12-17</td><td></td><td></td><td></td><td></td><td>1.7749</td><td></td><td></td><td></td></tr>
+              <tr><td>中债国债收益率曲线</td><td>2026-12-16</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+            </table>
+            """;
+        var points = ChinaBondClient.ParseYieldHistoryHtml(html);
+        Assert.Equal(2, points.Count);
+        Assert.Equal(new DateTime(2026, 12, 17), points[0].Date);
+        Assert.Equal(1.7749, points[0].YieldPct, 8);
+        Assert.Equal(new DateTime(2026, 12, 18), points[1].Date);
+        Assert.Equal(1.0444, points[1].YieldPct, 8);
+    }
+
+    [Fact]
+    public void Csindex_perf_json_parses_close_and_pe()
+    {
+        const string json = """
+            {"code":"200","msg":"Success","data":[
+              {"tradeDate":"20261218","close":3990.7,"peg":13.17},
+              {"tradeDate":"20261217","close":3992.1,"peg":null},
+              {"tradeDate":"20261216","close":3988.0,"peg":0},
+              {"tradeDate":"bad","close":3988.0,"peg":13.0},
+              {"tradeDate":"20261215","close":0,"peg":13.0}
+            ]}
+            """;
+        using var doc = JsonDocument.Parse(json);
+        var points = CsIndexClient.ParseIndexPerf(doc.RootElement);
+        Assert.Equal(3, points.Count);
+        Assert.Equal(new DateTime(2026, 12, 16), points[0].Date);
+        Assert.Null(points[0].Pe);
+        Assert.Equal(new DateTime(2026, 12, 18), points[2].Date);
+        Assert.Equal(13.17, points[2].Pe!.Value, 8);
+        Assert.Equal(3990.7, points[2].Close, 8);
+    }
+}

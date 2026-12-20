@@ -5,8 +5,7 @@ namespace BondWeather.App.Services;
 
 public sealed class AppSettings
 {
-    public double DrawdownThresholdPct { get; set; } = 1.0;
-    public bool AutoRefresh { get; set; } = true;
+    public double DrawdownThresholdPct { get; set; } = 3.0;
     public string SelectedBenchmarkId { get; set; } = "new_composite";
 
     public static AppSettings Load()

@@ -59,7 +59,7 @@
 
                 <!-- Navigation -->
                 <StackPanel Grid.Row="2" Margin="0,0,0,0">
-                    <RadioButton Style="{StaticResource NavButtonStyle}" IsChecked="{Binding IsMarketPage, Mode=TwoWay}">
+                    <RadioButton Style="{StaticResource NavButtonStyle}" IsChecked="True">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
@@ -70,38 +70,21 @@
                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                             <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="债市晴雨表" FontSize="14" FontWeight="SemiBold" Foreground="#F5F8F8" />
-                                <TextBlock Text="晴雨 · 指数 · 收蛋 · 回撤" FontSize="9.5" Foreground="#93ADB4" Margin="0,3,0,0" />
+                                <TextBlock Text="债券" FontSize="14" FontWeight="SemiBold" Foreground="#F5F8F8" />
+                                <TextBlock Text="晴雨 · 指数 · 收蛋 · 回撤 · 估值" FontSize="9.5" Foreground="#93ADB4" Margin="0,3,0,0" />
                             </StackPanel>
                         </Grid>
                     </RadioButton>
-                    <Border Height="1" Background="#23414D" Margin="24,24,22,0" />
+                    <Border Height="1" Background="#23414D" Margin="24,20,22,0" />
                     <TextBlock Text="红涨绿跌看清方向，久期票息估算净值。" FontSize="10" Foreground="#7F9BA3"
-                               TextWrapping="Wrap" Margin="24,17,24,0" LineHeight="17" />
+                               TextWrapping="Wrap" Margin="24,15,24,0" LineHeight="17" />
                 </StackPanel>
 
                 <!-- Bottom controls -->
                 <StackPanel Grid.Row="3" Margin="22,0,18,18">
                     <Border Height="1" Background="#23414D" Margin="0,0,4,15" />
-                    <StackPanel Orientation="Horizontal">
-                        <CheckBox Style="{StaticResource SwitchStyle}" IsChecked="{Binding AutoRefresh, Mode=TwoWay}"
-                                  VerticalAlignment="Center" ToolTip="在债市晴雨表页，每 60 秒自动同步一次行情" />
-                        <TextBlock Text="行情自动刷新" FontSize="12" Foreground="#D6E2E5" Margin="9,0,0,0"
-                                   VerticalAlignment="Center" />
-                        <TextBlock Text="60s" FontSize="10" Foreground="#84A2AA" Margin="5,0,0,0" VerticalAlignment="Center" />
-                    </StackPanel>
-                    <TextBlock Text="仅在债市晴雨表页生效" FontSize="9" Foreground="#708E99" Margin="0,6,0,0" />
-
-                    <Border Background="#14313C" CornerRadius="12" Padding="12,10" Margin="0,14,0,0">
-                        <StackPanel>
-                            <TextBlock Text="数据源" FontSize="9.5" FontWeight="SemiBold" Foreground="#8FB2BA" />
-                            <TextBlock Text="中国货币网  ·  中债" FontSize="11.5" FontWeight="SemiBold" Foreground="#E5EEF0"
-                                       Margin="0,5,0,0" />
-                            <TextBlock Text="银行间现券成交 / 官方财富指数" FontSize="9.5" Foreground="#8AA5AD"
-                                       Margin="0,4,0,0" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Border>
-                    <TextBlock Text="v1.8.0  债券模块  ·  仅供研究参考" FontSize="9" Foreground="#708D98" Margin="1,12,0,0" />
+                    <TextBlock Text="行情每 60 秒自动刷新一次" FontSize="10" Foreground="#84A2AA" />
+                    <TextBlock Text="v1.8.0  债券模块  ·  仅供研究参考" FontSize="9" Foreground="#708D98" Margin="1,10,0,0" />
                 </StackPanel>
             </Grid>
         </Border>
