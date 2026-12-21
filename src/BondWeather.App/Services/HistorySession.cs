@@ -82,7 +82,15 @@ public sealed class HistorySession : INotifyPropertyChanged
     public event EventHandler? Changed;
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public async Task RefreshAllAsync()
+    public Task RefreshAllAsync() => RefreshCoreAsync(includeTenYearYield: true);
+
+    /// <summary>
+    /// Refresh only the three official wealth indices (used by the 60-second
+    /// auto-refresh loop; the 10-year yield curve is refreshed on full refreshes).
+    /// </summary>
+    public Task RefreshIndicesAsync() => RefreshCoreAsync(includeTenYearYield: false);
+
+    private async Task RefreshCoreAsync(bool includeTenYearYield)
     {
         if (_isBusy) return;
         _isBusy = true;
@@ -104,7 +112,7 @@ public sealed class HistorySession : INotifyPropertyChanged
                     _series[benchmark.Id] = old with { IsFromCache = true };
             }
         });
-        await Task.WhenAll(tasks.Append(RefreshTenYearYieldAsync()));
+        await Task.WhenAll(includeTenYearYield ? tasks.Append(RefreshTenYearYieldAsync()) : tasks);
 
         if (failures > 0)
         {

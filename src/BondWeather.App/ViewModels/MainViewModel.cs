@@ -7,19 +7,30 @@ namespace BondWeather.App.ViewModels;
 
 public sealed class MainViewModel : ObservableObject, IDisposable
 {
+    public const string BondSectionKey = "bond";
+    public const string DividendSectionKey = "dividend";
+
+    private static readonly TimeSpan AutoRefreshInterval = TimeSpan.FromSeconds(60);
+    // Official bond wealth indices and dividend daily histories are published once
+    // a day; polling them every 3 hours is enough to pick up new values.
+    private static readonly TimeSpan HistoryRefreshInterval = TimeSpan.FromHours(3);
+
     private readonly MarketSession _marketSession;
     private readonly HistorySession _historySession;
     private readonly CancellationTokenSource _clockCts = new();
+    private PageViewModelBase _currentPage;
     private string _clockText = "";
     private string _dateText = "";
     private string _sessionLabel = "";
     private bool _isTradingSession;
     private DateTime _lastAutoRefreshUtc = DateTime.UtcNow;
+    private DateTime _lastBondHistoryUtc = DateTime.UtcNow;
+    private DateTime _lastDividendHistoryUtc = DateTime.UtcNow;
     private bool _initializing;
     private bool _clockStarted;
 
     public MainViewModel(MarketSession marketSession, HistorySession historySession,
-        ValuationSession valuationSession, AppSettings settings)
+        ValuationSession valuationSession, DividendSession dividendSession, AppSettings settings)
     {
         _marketSession = marketSession;
         _historySession = historySession;
@@ -27,11 +38,24 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         History = new HistoryViewModel(historySession);
         Drawdown = new DrawdownViewModel(historySession, settings);
         Valuation = new ValuationViewModel(valuationSession);
+        Dividend = new DividendViewModel(dividendSession);
         Market = new MarketViewModel(marketSession, Estimate, historySession, History, Drawdown, Valuation);
+        _currentPage = Market;
 
+        SelectSectionCommand = new RelayCommand(p =>
+        {
+            if (p is string key) _ = SelectSectionAsync(key);
+        });
         RefreshCommand = new AsyncRelayCommand(async () =>
         {
+            if (IsDividendSection)
+            {
+                await Dividend.RefreshAsync();
+                _lastDividendHistoryUtc = DateTime.UtcNow;
+                return;
+            }
             await Task.WhenAll(Market.RefreshAsync(), History.RefreshAsync(), Valuation.RefreshAsync());
+            _lastBondHistoryUtc = DateTime.UtcNow;
         });
         UpdateClock();
     }
@@ -41,14 +65,60 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public HistoryViewModel History { get; }
     public DrawdownViewModel Drawdown { get; }
     public ValuationViewModel Valuation { get; }
+    public DividendViewModel Dividend { get; }
+    public ICommand SelectSectionCommand { get; }
     public ICommand RefreshCommand { get; }
 
-    public PageViewModelBase CurrentPage => Market;
+    public PageViewModelBase CurrentPage
+    {
+        get => _currentPage;
+        private set
+        {
+            if (!SetProperty(ref _currentPage, value)) return;
+            Raise(nameof(IsBondSection));
+            Raise(nameof(IsDividendSection));
+            Raise(nameof(WorkspaceTitle));
+            Raise(nameof(WorkspaceTagline));
+            Raise(nameof(RefreshButtonText));
+            Raise(nameof(FooterHint));
+        }
+    }
+
+    public bool IsBondSection => ReferenceEquals(CurrentPage, Market);
+    public bool IsDividendSection => ReferenceEquals(CurrentPage, Dividend);
+    public string WorkspaceTitle => IsDividendSection ? "红利研究工作台" : "债券研究工作台";
+    public string WorkspaceTagline => IsDividendSection ? "红利低波 · 走势 · 估值 · 温度计" : "真实成交驱动";
+    public string RefreshButtonText => "↻  刷新行情";
+    public string FooterHint => "实时行情每 60 秒自动刷新一次";
 
     public string ClockText { get => _clockText; private set => SetProperty(ref _clockText, value); }
     public string DateText { get => _dateText; private set => SetProperty(ref _dateText, value); }
     public string SessionLabel { get => _sessionLabel; private set => SetProperty(ref _sessionLabel, value); }
     public bool IsTradingSession { get => _isTradingSession; private set => SetProperty(ref _isTradingSession, value); }
+
+    /// <summary>
+    /// Switch the main workspace between the bond page and the dividend page.
+    /// The dividend page loads its six index series the first time it is opened.
+    /// </summary>
+    public Task SelectSectionAsync(string key)
+    {
+        if (string.Equals(key, DividendSectionKey, StringComparison.OrdinalIgnoreCase))
+        {
+            if (!IsDividendSection)
+            {
+                CurrentPage = Dividend;
+                _lastAutoRefreshUtc = DateTime.UtcNow;
+            }
+            _lastDividendHistoryUtc = DateTime.UtcNow;
+            return Dividend.EnsureLoadedAsync();
+        }
+        if (!IsBondSection)
+        {
+            CurrentPage = Market;
+            _lastAutoRefreshUtc = DateTime.UtcNow;
+        }
+        return Task.CompletedTask;
+    }
 
     public async Task InitializeAsync()
     {
@@ -60,6 +130,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             // Load market + official index history first; the valuation series fetch a
             // separate set of curve histories and should not compete with the primary feed.
             await Task.WhenAll(_marketSession.RefreshAsync(false), _historySession.RefreshAllAsync());
+            _lastBondHistoryUtc = DateTime.UtcNow;
             await Valuation.RefreshAsync();
         }
         finally
@@ -86,9 +157,27 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 // so a refresh cannot replace bound collections mid-capture.
                 if (Application.Current is App { ScreenshotDirectory: not null }) continue;
                 if (CurrentPage.IsBusy || _initializing) continue;
-                if ((DateTime.UtcNow - _lastAutoRefreshUtc).TotalSeconds < 60) continue;
-                _lastAutoRefreshUtc = DateTime.UtcNow;
-                _ = CurrentPage.RefreshAsync();
+                if (!CurrentPage.SupportsAutoRefresh) continue;
+                var now = DateTime.UtcNow;
+
+                // The three official bond wealth indices are end-of-day data, so they
+                // are refreshed every 3 hours instead of on the 60-second quote loop.
+                if (IsBondSection && !_historySession.IsBusy && now - _lastBondHistoryUtc >= HistoryRefreshInterval)
+                {
+                    _lastBondHistoryUtc = now;
+                    _ = _historySession.RefreshIndicesAsync();
+                }
+                // Dividend daily histories follow the same 3-hour cadence; the
+                // real-time quotes below keep the cards moving every 60 seconds.
+                if (IsDividendSection && now - _lastDividendHistoryUtc >= HistoryRefreshInterval)
+                {
+                    _lastDividendHistoryUtc = now;
+                    _ = Dividend.RefreshHistoryAsync();
+                }
+
+                if (now - _lastAutoRefreshUtc < AutoRefreshInterval) continue;
+                _lastAutoRefreshUtc = now;
+                _ = AutoRefreshActivePageAsync();
             }
         }
         catch (OperationCanceledException)
@@ -96,6 +185,18 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             // Normal shutdown.
         }
         App.TraceDiag("clock loop ended");
+    }
+
+    /// <summary>
+    /// The 60-second loop refreshes live market data only: the real-time bond
+    /// snapshot on the bond page, and the six real-time dividend quotes (plus
+    /// minute bars when 分时 is selected) on the dividend page. Daily official
+    /// series are handled by the separate 3-hour cadence above.
+    /// </summary>
+    private Task AutoRefreshActivePageAsync()
+    {
+        if (IsDividendSection) return Dividend.AutoRefreshAsync();
+        return Market.RefreshAsync();
     }
 
     private void UpdateClock()

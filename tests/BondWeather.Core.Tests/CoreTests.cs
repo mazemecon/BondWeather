@@ -1,3 +1,5 @@
+using System.Net;
+using System.Text;
 using System.Text.Json;
 using BondWeather.Core;
 using BondWeather.Core.Analytics;
@@ -802,5 +804,656 @@ public class ValuationAnalyticsTests
         Assert.Equal(new DateTime(2026, 12, 18), points[2].Date);
         Assert.Equal(13.17, points[2].Pe!.Value, 8);
         Assert.Equal(3990.7, points[2].Close, 8);
+    }
+}
+
+public class DividendIndexTests
+{
+    [Fact]
+    public void Catalog_lists_the_six_dividend_indices_in_display_order()
+    {
+        Assert.Equal(
+            ["H30269", "931446", "930955", "SPCLLHCP", "932422", "HSSCSOY"],
+            DividendIndexCatalog.All.Select(x => x.Code).ToArray());
+        Assert.Equal(6, DividendIndexCatalog.All.Select(x => x.Id).Distinct().Count());
+        Assert.Equal("中证红利低波", DividendIndexCatalog.Get("h30269").Name);
+        Assert.Equal("标普红利低波50", DividendIndexCatalog.Get("spcllhcp").Name);
+        Assert.Equal(DividendIndexProvider.Cnbc, DividendIndexCatalog.Get("spcllhcp").Provider);
+        Assert.Equal(".HSSCSOY", DividendIndexCatalog.Get("hsscsoy").ProviderSymbol);
+        Assert.Equal(DividendIndexProvider.CsIndex, DividendIndexCatalog.Get("931446").Provider);
+        Assert.Throws<ArgumentException>(() => DividendIndexCatalog.Get("not_an_index"));
+        // Intraday quote routing: five indices via Xueqiu, SPCLLHCP via CNBC.
+        Assert.Equal(DividendQuoteProvider.Xueqiu, DividendIndexCatalog.Get("h30269").QuoteProvider);
+        Assert.Equal("CSIH30269", DividendIndexCatalog.Get("h30269").QuoteSymbol);
+        Assert.Equal("CSI932422", DividendIndexCatalog.Get("932422").QuoteSymbol);
+        Assert.Equal("HKHSSCSOY", DividendIndexCatalog.Get("hsscsoy").QuoteSymbol);
+        Assert.Equal(DividendQuoteProvider.CnbcQuote, DividendIndexCatalog.Get("spcllhcp").QuoteProvider);
+        Assert.Equal(".SPCLLHCP", DividendIndexCatalog.Get("spcllhcp").QuoteSymbol);
+        Assert.Equal(6, DividendIndexCatalog.All.Count(x => x.QuoteProvider != DividendQuoteProvider.None));
+        // A-share indices close at 15:00 Beijing time; the Hang Seng index at 16:00.
+        Assert.Equal(new TimeSpan(15, 0, 0), DividendIndexCatalog.Get("h30269").CloseTime);
+        Assert.Equal(new TimeSpan(15, 0, 0), DividendIndexCatalog.Get("spcllhcp").CloseTime);
+        Assert.Equal(new TimeSpan(15, 0, 0), DividendIndexCatalog.Get("932422").CloseTime);
+        Assert.Equal(new TimeSpan(16, 0, 0), DividendIndexCatalog.Get("hsscsoy").CloseTime);
+    }
+
+    [Fact]
+    public void Xueqiu_quote_json_parses_live_level_into_beijing_time()
+    {
+        const string json = """
+            {"data":{"market":{"status":"交易中"},"quote":{"symbol":"CSIH30269","current":11176.0039,
+             "percent":-0.91,"chg":-103.1661,"last_close":11279.17,"timestamp":1797833314000,
+             "name":"红利低波"}},"error_code":0}
+            """;
+        using var doc = JsonDocument.Parse(json);
+        var quote = DividendQuoteClient.ParseXueqiuQuote("h30269", doc.RootElement);
+        Assert.NotNull(quote);
+        Assert.Equal("h30269", quote!.IndexId);
+        Assert.Equal(11176.0039, quote.Current, 8);
+        Assert.Equal(11279.17, quote.PrevClose, 8);
+        Assert.Equal(-0.91, quote.ChangePct, 8);
+        Assert.Equal(new DateTime(2026, 12, 21, 14, 8, 34), quote.QuoteTime);
+        Assert.Equal("雪球行情", quote.Source);
+
+        // Missing percent falls back to current / previous close.
+        const string jsonNoPct = """
+            {"data":{"quote":{"current":"11000","last_close":"10000","timestamp":1797833314000}},"error_code":0}
+            """;
+        using var doc2 = JsonDocument.Parse(jsonNoPct);
+        var computed = DividendQuoteClient.ParseXueqiuQuote("h30269", doc2.RootElement);
+        Assert.NotNull(computed);
+        Assert.Equal(10.0, computed!.ChangePct, 8);
+
+        using var empty = JsonDocument.Parse("""{"data":{"quote":null},"error_code":0}""");
+        Assert.Null(DividendQuoteClient.ParseXueqiuQuote("h30269", empty.RootElement));
+        using var zero = JsonDocument.Parse("""{"data":{"quote":{"current":0,"last_close":100,"timestamp":1}}}""");
+        Assert.Null(DividendQuoteClient.ParseXueqiuQuote("h30269", zero.RootElement));
+    }
+
+    [Fact]
+    public void Cnbc_quote_json_parses_last_price_and_beijing_time()
+    {
+        const string json = """
+            {"FormattedQuoteResult":{"FormattedQuote":[
+              {"symbol":".SPCLLHCP","last":"--","previous_day_closing":"4,003.98","last_time":"2026-12-21T01:09:00.000-0500"},
+              {"symbol":".SPCLLHCP","last":"3,961.25","change":"-42.73","change_pct":"-1.07%",
+               "previous_day_closing":"4,003.98","last_time":"2026-12-21T01:09:00.000-0500","realTime":true}
+            ]}}
+            """;
+        using var doc = JsonDocument.Parse(json);
+        var quote = DividendQuoteClient.ParseCnbcQuote("spcllhcp", doc.RootElement);
+        Assert.NotNull(quote);
+        Assert.Equal(3961.25, quote!.Current, 8);
+        Assert.Equal(4003.98, quote.PrevClose, 8);
+        Assert.Equal(-1.07, quote.ChangePct, 8);
+        Assert.Equal(new DateTime(2026, 12, 21, 14, 9, 0), quote.QuoteTime);
+        Assert.Equal("CNBC 行情", quote.Source);
+
+        using var missing = JsonDocument.Parse("""{"FormattedQuoteResult":{"FormattedQuote":[]}}""");
+        Assert.Null(DividendQuoteClient.ParseCnbcQuote("spcllhcp", missing.RootElement));
+    }
+
+    [Fact]
+    public void Xueqiu_minute_json_parses_intraday_points_and_previous_close()
+    {
+        const string json = """
+            {"data":{"last_close":11279.17,"items":[
+              {"timestamp":1797816660000,"current":11200.5},
+              {"timestamp":1797816600000,"current":11190.0},
+              {"timestamp":1797816600000,"current":11191.0},
+              {"timestamp":1797816720000,"current":0},
+              {"timestamp":1797816780000,"current":11210.25}
+            ]}}
+            """;
+        using var doc = JsonDocument.Parse(json);
+        var series = DividendQuoteClient.ParseXueqiuMinute("h30269", doc.RootElement);
+        Assert.NotNull(series);
+        Assert.Equal(11279.17, series!.PrevClose, 8);
+        Assert.Equal(3, series.Points.Count);
+        Assert.Equal(new DateTime(2026, 12, 21, 9, 30, 0), series.Points[0].Time);
+        Assert.Equal(11191.0, series.Points[0].Value, 8);
+        Assert.Equal(new DateTime(2026, 12, 21, 9, 31, 0), series.Points[1].Time);
+        Assert.Equal(11200.5, series.Points[1].Value, 8);
+        Assert.Equal(new DateTime(2026, 12, 21, 9, 33, 0), series.Points[2].Time);
+        Assert.Equal(new DateTime(2026, 12, 21), series.TradingDate);
+
+        using var empty = JsonDocument.Parse("""{"data":{"last_close":100,"items":[]}}""");
+        Assert.Null(DividendQuoteClient.ParseXueqiuMinute("h30269", empty.RootElement));
+    }
+
+    [Fact]
+    public void Live_quote_overlays_the_last_daily_bar_or_appends_today()
+    {
+        var daily = new List<DividendIndexPoint>
+        {
+            new(new DateTime(2026, 12, 16), 11200),
+            new(new DateTime(2026, 12, 17), 11233.1),
+            new(new DateTime(2026, 12, 18), 11279.17),
+        };
+        var now = new DateTime(2026, 12, 21, 14, 10, 0);
+        var live = new DividendQuote("h30269", 11176.0, 11279.17, -0.91,
+            new DateTime(2026, 12, 21, 14, 8, 34), "雪球行情");
+
+        Assert.True(DividendAnalytics.IsLiveQuote(live, now));
+        var merged = DividendAnalytics.MergeLiveQuote(daily, live, now);
+        Assert.Equal(4, merged.Count);
+        Assert.Equal(new DateTime(2026, 12, 21), merged[^1].Date);
+        Assert.Equal(11176.0, merged[^1].Close, 8);
+        var summary = DividendAnalytics.Summarize(merged, "1y");
+        Assert.Equal((11176.0 / 11279.17 - 1) * 100, summary.LatestDailyPct!.Value, 8);
+        Assert.Equal(new DateTime(2026, 12, 21), summary.Bars[^1].Date);
+
+        // Same-date quote replaces the last close instead of adding a duplicate bar.
+        var sameDay = live with { QuoteTime = new DateTime(2026, 12, 18, 15, 0, 0) };
+        var replaced = DividendAnalytics.MergeLiveQuote(daily, sameDay, new DateTime(2026, 12, 18, 20, 0, 0));
+        Assert.Equal(3, replaced.Count);
+        Assert.Equal(11176.0, replaced[^1].Close, 8);
+
+        // Pre-open quote (today's date but before 09:30) and stale quotes are ignored.
+        var preOpen = live with { QuoteTime = new DateTime(2026, 12, 21, 9, 5, 0) };
+        Assert.False(DividendAnalytics.IsLiveQuote(preOpen, now));
+        Assert.Equal(3, DividendAnalytics.MergeLiveQuote(daily, preOpen, now).Count);
+        var stale = live with { QuoteTime = new DateTime(2026, 12, 17, 15, 0, 0) };
+        Assert.Equal(3, DividendAnalytics.MergeLiveQuote(daily, stale, now).Count);
+        Assert.False(DividendAnalytics.IsLiveQuote(live, new DateTime(2026, 12, 22, 10, 0, 0)));
+
+        Assert.Equal(3, DividendAnalytics.MergeLiveQuote(daily, null, now).Count);
+        Assert.Empty(DividendAnalytics.MergeLiveQuote([], live, now));
+    }
+
+    [Fact]
+    public void Post_close_quotes_freeze_on_the_1500_close_and_are_no_longer_live()
+    {
+        var daily = new List<DividendIndexPoint>
+        {
+            new(new DateTime(2026, 12, 17), 11233.1),
+            new(new DateTime(2026, 12, 18), 11279.17),
+        };
+        // After the close the source keeps stamping later times (15:27) on the quote
+        // while the value stays at the 15:00 closing level.
+        var afterClose = new DividendQuote("h30269", 11179.58, 11279.17, -0.88,
+            new DateTime(2026, 12, 21, 15, 27, 9), "雪球行情");
+        var now = new DateTime(2026, 12, 21, 15, 30, 0);
+
+        Assert.False(DividendAnalytics.IsLiveQuote(afterClose, now));
+        Assert.True(DividendAnalytics.IsCloseQuote(afterClose, now));
+        Assert.True(DividendAnalytics.IsSessionQuote(afterClose, now));
+        Assert.Equal(new DateTime(2026, 12, 21, 15, 0, 0), DividendAnalytics.QuoteStamp(afterClose));
+        var merged = DividendAnalytics.MergeLiveQuote(daily, afterClose, now);
+        Assert.Equal(3, merged.Count);
+        Assert.Equal(new DateTime(2026, 12, 21), merged[^1].Date);
+        Assert.Equal(11179.58, merged[^1].Close, 8);
+
+        // At exactly 15:00 the quote already is the close, not a live quote, and a
+        // stamp a few seconds past the close is clamped back to 15:00.
+        var atClose = new DateTime(2026, 12, 21, 15, 0, 0);
+        var stamped = afterClose with { QuoteTime = new DateTime(2026, 12, 21, 15, 0, 3) };
+        Assert.False(DividendAnalytics.IsLiveQuote(stamped, atClose));
+        Assert.True(DividendAnalytics.IsCloseQuote(stamped, atClose));
+        Assert.Equal(new DateTime(2026, 12, 21, 15, 0, 0), DividendAnalytics.QuoteStamp(stamped));
+
+        // One second before the close the quote is still live and keeps its own stamp.
+        var beforeClose = new DateTime(2026, 12, 21, 14, 59, 59);
+        var liveQuote = afterClose with { QuoteTime = new DateTime(2026, 12, 21, 14, 59, 30) };
+        Assert.True(DividendAnalytics.IsLiveQuote(liveQuote, beforeClose));
+        Assert.False(DividendAnalytics.IsCloseQuote(liveQuote, beforeClose));
+        Assert.Equal(new DateTime(2026, 12, 21, 14, 59, 30), DividendAnalytics.QuoteStamp(liveQuote));
+
+        // Pre-open and next-day quotes are neither live nor the close.
+        Assert.False(DividendAnalytics.IsSessionQuote(afterClose, new DateTime(2026, 12, 21, 9, 0, 0)));
+        Assert.False(DividendAnalytics.IsCloseQuote(afterClose, new DateTime(2026, 12, 22, 10, 0, 0)));
+
+        // The Hang Seng index trades on HKEX until 16:00 Beijing time.
+        var hk = DividendIndexCatalog.Get("hsscsoy");
+        var hkQuote = new DividendQuote("hsscsoy", 4067.76, 4071.32, -0.09,
+            new DateTime(2026, 12, 21, 15, 27, 18), "雪球行情");
+        Assert.True(DividendAnalytics.IsLiveQuote(hkQuote, now, hk.CloseTime));
+        Assert.False(DividendAnalytics.IsLiveQuote(hkQuote, now));
+        Assert.Equal(new DateTime(2026, 12, 21, 15, 27, 18), DividendAnalytics.QuoteStamp(hkQuote, hk.CloseTime));
+        var hkClosed = hkQuote with { QuoteTime = new DateTime(2026, 12, 21, 16, 5, 0) };
+        var hkAfter = new DateTime(2026, 12, 21, 16, 10, 0);
+        Assert.False(DividendAnalytics.IsLiveQuote(hkClosed, hkAfter, hk.CloseTime));
+        Assert.True(DividendAnalytics.IsCloseQuote(hkClosed, hkAfter, hk.CloseTime));
+        Assert.Equal(new DateTime(2026, 12, 21, 16, 0, 0), DividendAnalytics.QuoteStamp(hkClosed, hk.CloseTime));
+    }
+
+    [Fact]
+    public void Quote_refresh_window_ends_shortly_after_each_market_close()
+    {
+        var aShare = DividendIndexCatalog.Get("h30269");
+        var hk = DividendIndexCatalog.Get("hsscsoy");
+        Assert.False(DividendAnalytics.IsQuoteRefreshDue(aShare, new DateTime(2026, 12, 21, 9, 29, 0)));
+        Assert.True(DividendAnalytics.IsQuoteRefreshDue(aShare, new DateTime(2026, 12, 21, 9, 30, 0)));
+        Assert.True(DividendAnalytics.IsQuoteRefreshDue(aShare, new DateTime(2026, 12, 21, 14, 59, 0)));
+        // Two-minute settle window after 15:00 picks up the final closing print.
+        Assert.True(DividendAnalytics.IsQuoteRefreshDue(aShare, new DateTime(2026, 12, 21, 15, 1, 0)));
+        Assert.False(DividendAnalytics.IsQuoteRefreshDue(aShare, new DateTime(2026, 12, 21, 15, 2, 0)));
+        Assert.False(DividendAnalytics.IsQuoteRefreshDue(aShare, new DateTime(2026, 12, 21, 20, 0, 0)));
+        // The Hang Seng index keeps polling while HKEX is open (until 16:02).
+        Assert.True(DividendAnalytics.IsQuoteRefreshDue(hk, new DateTime(2026, 12, 21, 15, 30, 0)));
+        Assert.True(DividendAnalytics.IsQuoteRefreshDue(hk, new DateTime(2026, 12, 21, 16, 1, 0)));
+        Assert.False(DividendAnalytics.IsQuoteRefreshDue(hk, new DateTime(2026, 12, 21, 16, 2, 0)));
+    }
+
+    [Fact]
+    public void Cnbc_chart_json_parses_daily_closes_in_date_order()
+    {
+        const string json = """
+            {"barData":{"companyName":"Hang Seng SCHK China Central SOEs High Dividend Yield Index",
+             "priceBars":[
+               {"close":"4071.3200","tradeTime":"20261218000000"},
+               {"close":"4035.9700","tradeTime":"20261217000000"},
+               {"close":"4035.9700","tradeTime":"20261217000000"},
+               {"close":3995.14,"tradeTime":"20261216000000"},
+               {"close":"0","tradeTime":"20261215000000"},
+               {"close":"4000.00","tradeTime":"bad"},
+               {"tradeTime":"20261214000000"},
+               {"close":"4100.5000","tradeTime":"20261219000000"}
+             ]},"requestDetails":{"symbol":".HSSCSOY"}}
+            """;
+        using var doc = JsonDocument.Parse(json);
+        var points = DividendIndexClient.ParseCnbcChart(doc.RootElement);
+        Assert.Equal(4, points.Count);
+        Assert.Equal(new DateTime(2026, 12, 16), points[0].Date);
+        Assert.Equal(3995.14, points[0].Close, 8);
+        Assert.Equal(new DateTime(2026, 12, 17), points[1].Date);
+        Assert.Equal(4035.97, points[1].Close, 8);
+        Assert.Equal(new DateTime(2026, 12, 18), points[2].Date);
+        Assert.Equal(4071.32, points[2].Close, 8);
+        Assert.Equal(new DateTime(2026, 12, 19), points[3].Date);
+        Assert.Equal(4100.50, points[3].Close, 8);
+    }
+
+    [Fact]
+    public void Dividend_analytics_builds_daily_series_and_rebased_range_summary()
+    {
+        var points = new List<DividendIndexPoint>
+        {
+            new(new DateTime(2024, 1, 2), 100),
+            new(new DateTime(2025, 1, 2), 110),
+            new(new DateTime(2025, 6, 2), 121),
+            new(new DateTime(2025, 6, 3), 0),          // invalid close ignored
+            new(new DateTime(2026, 1, 5), 121),
+            new(new DateTime(2026, 6, 1), 133.1),
+        };
+        var daily = DividendAnalytics.BuildDailySeries(points);
+        Assert.Equal(5, daily.Count);
+        Assert.Null(daily[0].DailyPct);
+        Assert.Equal(10.0, daily[1].DailyPct!.Value, 8);
+        Assert.Equal(33.1, daily[^1].CumulativePct!.Value, 8);
+
+        var summary = DividendAnalytics.Summarize(points, "1y");
+        Assert.True(summary.HasData);
+        Assert.Equal(3, summary.TradingDays);
+        Assert.Equal(new DateTime(2025, 6, 2), summary.Bars[0].Date);
+        Assert.Equal(new DateTime(2026, 6, 1), summary.Bars[^1].Date);
+        // Daily change of the first visible bar is still anchored to the prior close.
+        Assert.Equal(10.0, summary.Bars[0].DailyPct!.Value, 8);
+        Assert.Equal(0.0, summary.Bars[0].CumulativePct!.Value, 8);
+        Assert.Equal(10.0, summary.PeriodReturnPct!.Value, 8);
+        Assert.Equal(133.1, summary.PeriodHigh!.Value, 8);
+        Assert.Equal(121.0, summary.PeriodLow!.Value, 8);
+        Assert.Equal(2, summary.UpDays);
+        Assert.Equal(0, summary.DownDays);
+        Assert.Equal(10.0, summary.LatestDailyPct!.Value, 8);
+
+        var all = DividendAnalytics.Summarize(points, "all");
+        Assert.Equal(5, all.TradingDays);
+        Assert.Equal(33.1, all.PeriodReturnPct!.Value, 8);
+        var empty = DividendAnalytics.Summarize([], "1y");
+        Assert.False(empty.HasData);
+        Assert.Equal(0, empty.TradingDays);
+        Assert.Null(empty.PeriodReturnPct);
+        Assert.Equal(new DateTime(2025, 6, 1), DividendAnalytics.StartDateFor(new DateTime(2026, 6, 1), "1y"));
+        Assert.Null(DividendAnalytics.StartDateFor(new DateTime(2026, 6, 1), "all"));
+    }
+
+    [Fact]
+    public async Task Csindex_history_fetches_a_three_year_window_in_one_request()
+    {
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+                """{"code":"200","data":[{"tradeDate":"20261218","close":11279.17},{"tradeDate":"20261217","close":11233.1},{"tradeDate":"20261216","close":11200.0}]}""",
+                Encoding.UTF8, "application/json"),
+        });
+        using var http = new HttpClient(handler);
+        var client = new CsIndexClient(http);
+
+        var points = await client.GetIndexHistoryAsync("H30269", new DateTime(2023, 12, 21), new DateTime(2026, 12, 21));
+
+        // One request per index: the dividend page asks for a single ~3-year window and
+        // must not split it into multiple concurrent chunk requests.
+        Assert.Equal(1, handler.Requests);
+        Assert.NotNull(handler.LastUri);
+        Assert.Contains("indexCode=H30269", handler.LastUri!.Query);
+        Assert.Contains("startDate=20231221", handler.LastUri.Query);
+        Assert.Contains("endDate=20261221", handler.LastUri.Query);
+        Assert.Equal(3, points.Count);
+        Assert.Equal(new DateTime(2026, 12, 18), points[^1].Date);
+        Assert.Equal(11279.17, points[^1].Close, 8);
+    }
+
+    [Fact]
+    public async Task Csindex_history_gives_up_immediately_when_the_endpoint_returns_403()
+    {
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.Forbidden)
+        {
+            Content = new StringContent("<html>blocked</html>", Encoding.UTF8, "text/html"),
+        });
+        using var http = new HttpClient(handler);
+        var client = new CsIndexClient(http);
+
+        var ex = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            client.GetIndexHistoryAsync("H30269", new DateTime(2023, 12, 21), new DateTime(2026, 12, 21)));
+
+        Assert.Equal(HttpStatusCode.Forbidden, ex.StatusCode);
+        Assert.Equal(1, handler.Requests);
+    }
+
+    [Fact]
+    public void Dividend_range_start_supports_ten_years_and_all_history()
+    {
+        var last = new DateTime(2026, 12, 18);
+        Assert.Equal(new DateTime(2016, 12, 18), DividendAnalytics.StartDateFor(last, "10y"));
+        Assert.Equal(new DateTime(2021, 12, 18), DividendAnalytics.StartDateFor(last, "5y"));
+        Assert.Equal(new DateTime(2023, 12, 18), DividendAnalytics.StartDateFor(last, "3y"));
+        Assert.Null(DividendAnalytics.StartDateFor(last, "all"));
+
+        var points = new List<DividendIndexPoint>();
+        for (var year = 2014; year <= 2026; year++)
+            points.Add(new DividendIndexPoint(new DateTime(year, 6, 30), 100 + year - 2014));
+        var five = DividendAnalytics.Summarize(points, "5y");
+        Assert.Equal(new DateTime(2021, 6, 30), five.Bars[0].Date);
+        Assert.Equal(6, five.TradingDays);
+        var ten = DividendAnalytics.Summarize(points, "10y");
+        Assert.Equal(new DateTime(2016, 6, 30), ten.Bars[0].Date);
+        Assert.Equal(11, ten.TradingDays);
+        var all = DividendAnalytics.Summarize(points, "all");
+        Assert.Equal(13, all.TradingDays);
+        Assert.Equal(12.0, all.PeriodReturnPct!.Value, 8);
+    }
+
+    [Fact]
+    public void Dividend_annualized_return_compounds_over_calendar_days_and_skips_short_windows()
+    {
+        // One calendar year at +21%: annualised ≈ the period return.
+        var oneYear = DividendAnalytics.AnnualizedReturnPct(new DateTime(2025, 12, 18), 100, new DateTime(2026, 12, 18), 121);
+        Assert.NotNull(oneYear);
+        Assert.Equal(21.0, oneYear!.Value, 1);
+
+        // Doubling over 365 days: 2^(365.25/365) − 1 ≈ +100%.
+        var doubled = DividendAnalytics.AnnualizedReturnPct(new DateTime(2025, 12, 21), 100, new DateTime(2026, 12, 21), 200);
+        Assert.NotNull(doubled);
+        Assert.Equal(100.0, doubled!.Value, 0);
+
+        // 100 -> 81 over 731 days: ≈ −10% per year.
+        var twoYears = DividendAnalytics.AnnualizedReturnPct(new DateTime(2024, 12, 20), 100, new DateTime(2026, 12, 21), 81);
+        Assert.NotNull(twoYears);
+        Assert.Equal(-10.0, twoYears!.Value, 1);
+
+        // Intraday / sub-month windows are not annualised; invalid closes return null.
+        Assert.Equal(25, DividendAnalytics.MinAnnualizeDays);
+        Assert.Null(DividendAnalytics.AnnualizedReturnPct(new DateTime(2026, 12, 18), 100, new DateTime(2026, 12, 21), 105));
+        Assert.Null(DividendAnalytics.AnnualizedReturnPct(new DateTime(2025, 12, 18), 0, new DateTime(2026, 12, 18), 105));
+
+        // The 1y visible window (2025-12-19 → 2026-12-18, 110 → 121) annualises to ≈ +10.0%.
+        var points = new List<DividendIndexPoint>
+        {
+            new(new DateTime(2024, 12, 20), 100),
+            new(new DateTime(2025, 12, 19), 110),
+            new(new DateTime(2026, 12, 18), 121),
+        };
+        var one = DividendAnalytics.Summarize(points, "1y");
+        var cagr = DividendAnalytics.AnnualizedReturnPct(one.Bars[0].Date, one.Bars[0].Close, one.Bars[^1].Date, one.Bars[^1].Close);
+        Assert.NotNull(cagr);
+        Assert.Equal(10.0, cagr!.Value, 1);
+    }
+
+    [Fact]
+    public async Task Csindex_pe_history_parser_skips_invalid_rows_and_uses_official_endpoint()
+    {
+        const string json = """
+            {"code":"200","data":[
+              {"tradeDate":"20261218","peg":8.32},
+              {"tradeDate":"20261217","peg":0},
+              {"tradeDate":"20261216","peg":null},
+              {"tradeDate":"20261215","peg":8.10},
+              {"tradeDate":"bad","peg":8.0}
+            ]}
+            """;
+        using (var doc = JsonDocument.Parse(json))
+        {
+            var parsed = CsIndexClient.ParseIndexPeHistory(doc.RootElement);
+            Assert.Equal(2, parsed.Count);
+            Assert.Equal(new DateTime(2026, 12, 15), parsed[0].Date);
+            Assert.Equal(8.10, parsed[0].Pe, 8);
+            Assert.Equal(8.32, parsed[1].Pe, 8);
+        }
+
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("""{"code":"200","data":[{"tradeDate":"20261218","peg":9.03}]}""", Encoding.UTF8, "application/json"),
+        });
+        using var http = new HttpClient(handler);
+        var client = new CsIndexClient(http);
+        var points = await client.GetIndexPeHistoryAsync("931446");
+        Assert.Single(points);
+        Assert.NotNull(handler.LastUri);
+        Assert.Contains("indexCsiDsPe", handler.LastUri!.AbsoluteUri);
+        Assert.Contains("indexCode=931446", handler.LastUri.Query);
+    }
+
+    [Fact]
+    public void FundDb_valuation_parser_reads_pb_dividend_yield_and_percentiles()
+    {
+        const string json = """
+            {"header":{"code":"h30269.CSI","level":"高"},"metric":"pe","na":false,
+             "table":[
+               {"name":"市盈率","avg":7.56,"latest":8.98,"percent":78.57,"has_percent":true},
+               {"name":"市净率","avg":0.92,"latest":0.86,"percent":62.01,"has_percent":true},
+               {"name":"股息率","avg":4.82,"latest":4.62,"percent":43.8,"has_percent":true},
+               {"name":"风险溢价(差值)","avg":11.47,"latest":9.628,"percent":22.2,"has_percent":true},
+               {"name":"收盘价","avg":9335.8,"latest":11279.17,"percent":null,"has_percent":false}
+             ],
+             "update_time":"2026-12-18"}
+            """;
+        using (var doc = JsonDocument.Parse(json))
+        {
+            var v = FundDbValuationClient.ParseValuation(doc.RootElement);
+            Assert.True(v.HasAny);
+            Assert.Equal(8.98, v.Pe!.Value, 8);
+            Assert.Equal(0.86, v.Pb!.Value, 8);
+            Assert.Equal(62.01, v.PbPercentile!.Value, 8);
+            Assert.Equal(0.92, v.PbAverage!.Value, 8);
+            Assert.Equal(4.62, v.DividendYieldPct!.Value, 8);
+            Assert.Equal(43.8, v.DividendYieldPercentile!.Value, 8);
+            Assert.Equal(4.82, v.DividendYieldAverage!.Value, 8);
+            Assert.Equal(new DateTime(2026, 12, 18), v.UpdateDate);
+        }
+
+        // Uncovered indices answer with empty / zero rows: nothing is usable.
+        const string empty = """
+            {"header":{"code":"HSSCSOY.HI","value":0},"na":false,
+             "table":[{"name":"市盈率","avg":null,"latest":0,"percent":0,"has_percent":true},
+                      {"name":"市净率","avg":null,"latest":null,"percent":null,"has_percent":false},
+                      {"name":"股息率","avg":null,"latest":null,"percent":null,"has_percent":false}],
+             "update_time":"2026-12-18"}
+            """;
+        using (var doc = JsonDocument.Parse(empty))
+        {
+            var v = FundDbValuationClient.ParseValuation(doc.RootElement);
+            Assert.False(v.HasAny);
+            Assert.Null(v.Pe);
+            Assert.Null(v.Pb);
+            Assert.Null(v.DividendYieldPct);
+        }
+    }
+
+    private static (DividendValuationRaw Raw, List<DividendIndexPoint> Prices, List<GovernmentYieldPoint> Yields) SampleValuationInputs()
+    {
+        // PE history inside the 10-year window: 10, 12, 8, 10, 11, 14, 11.2 (latest).
+        var peDates = new[]
+        {
+            new DateTime(2017, 1, 2), new DateTime(2019, 1, 2), new DateTime(2021, 1, 2),
+            new DateTime(2023, 1, 2), new DateTime(2026, 1, 2), new DateTime(2026, 6, 1), new DateTime(2026, 12, 18),
+        };
+        var peValues = new[] { 10.0, 12.0, 8.0, 10.0, 11.0, 14.0, 11.2 };
+        var peHistory = peDates.Select((d, i) => new DividendPePoint(d, peValues[i])).ToList();
+        // An observation older than 10 years must be ignored by the percentile window.
+        peHistory.Insert(0, new DividendPePoint(new DateTime(2010, 1, 4), 4.0));
+        var raw = new DividendValuationRaw
+        {
+            IndexId = "h30269",
+            Pe = 11.2,
+            PeHistory = peHistory,
+            Pb = 0.86,
+            PbPercentile = 62.01,
+            PbAverage = 0.92,
+            DividendYieldPct = 4.62,
+            DividendYieldPercentile = 43.8,
+            DividendYieldAverage = 4.82,
+            ValuationDate = new DateTime(2026, 12, 18),
+            Source = "test",
+        };
+        // 29 closes at 100 and a last close at 110: MA over all 30 = 3010/30 = 100.3333.
+        var prices = Enumerable.Range(0, 29)
+            .Select(i => new DividendIndexPoint(new DateTime(2026, 1, 2).AddDays(i * 7), 100.0))
+            .Append(new DividendIndexPoint(new DateTime(2026, 12, 18), 110.0))
+            .ToList();
+        var yields = new List<GovernmentYieldPoint>
+        {
+            new(new DateTime(2006, 3, 1), 2.0),
+            new(new DateTime(2026, 12, 18), 1.5),
+        };
+        return (raw, prices, yields);
+    }
+
+    [Fact]
+    public void Dividend_valuation_metrics_compute_percentile_spread_deviation_and_temperature()
+    {
+        var info = DividendIndexCatalog.Get("h30269");
+        var (raw, prices, yields) = SampleValuationInputs();
+        var m = DividendValuationAnalytics.Evaluate(info, raw, prices, yields);
+
+        Assert.Equal(11.2, m.Pe!.Value, 8);
+        Assert.Equal(new DateTime(2026, 12, 18), m.PeDate);
+        Assert.Equal(new DateTime(2017, 1, 2), m.PeStartDate);   // 2010 observation is outside the 10-year window
+        Assert.Equal(7, m.PeSampleDays);
+        // 5 of 7 window values (10, 8, 10, 11, 11.2) are <= 11.2; 12 and 14 are above.
+        Assert.Equal(5.0 / 7.0 * 100, m.PePercentile!.Value, 8);
+        Assert.Equal(11.0, m.PeMedian!.Value, 8);
+
+        // Equity-bond spread = 100 / 11.2 - 1.5 (10Y yield on 2026-12-18).
+        Assert.Equal(1.5, m.TenYearYieldPct!.Value, 8);
+        Assert.Equal(100.0 / 11.2 - 1.5, m.EquityBondSpreadPct!.Value, 8);
+        Assert.Equal(1.0 / 7.0 * 0 + 4.0 / 7.0 * 100, m.EquityBondSpreadPercentile!.Value, 8);
+
+        // 250-day line deviation: 110 / (3010 / 30) - 1 = 9.6346%.
+        var expectedDev = (110.0 / (3010.0 / 30.0) - 1) * 100;
+        Assert.Equal(expectedDev, m.PriceToMa250Pct!.Value, 8);
+        Assert.Equal(3010.0 / 30.0, m.Ma250!.Value, 8);
+
+        // Every indicator is available: full weight and exact scores.
+        Assert.Equal(100.0, m.AvailableWeight, 8);
+        Assert.NotNull(m.Temperature);
+        Assert.Equal(1.0, m.Components.Sum(c => c.NormalizedWeight), 8);
+        Assert.Equal(m.Temperature!.Value, m.Components.Sum(c => c.Contribution!.Value), 8);
+        DividendTemperatureComponent Comp(string key) => m.Components.First(c => c.Key == key);
+        Assert.Equal(5.0 / 7.0 * 100, Comp("valuation_position").Score!.Value, 8);
+        Assert.Equal(100 - 43.8, Comp("dividend_yield").Score!.Value, 8);
+        Assert.Equal(100 - 4.0 / 7.0 * 100, Comp("spread").Score!.Value, 8);
+        Assert.Equal(DividendValuationAnalytics.LinearScore(expectedDev, 20), Comp("ma_deviation").Score!.Value, 8);
+        var peDev = (11.2 / 11.0 - 1) * 100;
+        Assert.Equal(DividendValuationAnalytics.LinearScore(peDev, 30), Comp("pe").Score!.Value, 8);
+        Assert.Equal(62.01, Comp("pb").Score!.Value, 8);
+        Assert.Equal(0.25, Comp("valuation_position").NormalizedWeight, 8);
+        Assert.Equal(DividendValuationAnalytics.ZoneKeyFor(m.Temperature), m.ZoneKey);
+    }
+
+    [Fact]
+    public void Dividend_temperature_renormalises_partial_data_and_excludes_insufficient_indexes()
+    {
+        var (raw, prices, yields) = SampleValuationInputs();
+
+        // Partial: PE history + prices + yields, but no PB / dividend yield (e.g. 931446).
+        var partialRaw = raw with { Pb = null, PbPercentile = null, PbAverage = null, DividendYieldPct = null, DividendYieldPercentile = null, DividendYieldAverage = null };
+        var partial = DividendValuationAnalytics.Evaluate(DividendIndexCatalog.Get("931446"), partialRaw, prices, yields);
+        Assert.Equal(70.0, partial.AvailableWeight, 8);          // 25 + 20 + 15 + 10
+        Assert.NotNull(partial.Temperature);
+        Assert.Equal(1.0, partial.Components.Sum(c => c.NormalizedWeight), 8);
+        Assert.Equal(25.0 / 70.0, partial.Components.First(c => c.Key == "valuation_position").NormalizedWeight, 8);
+        Assert.Equal(15.0 / 70.0, partial.Components.First(c => c.Key == "ma_deviation").NormalizedWeight, 8);
+        Assert.False(partial.Components.First(c => c.Key == "pb").Available);
+        Assert.Null(partial.Components.First(c => c.Key == "dividend_yield").Contribution);
+        Assert.Equal(partial.Temperature!.Value, partial.Components.Where(c => c.Contribution is not null).Sum(c => c.Contribution!.Value), 8);
+
+        // Insufficient: prices only (e.g. SPCLLHCP / HSSCSOY today) -> 15 weight points, no temperature.
+        var thin = DividendValuationAnalytics.Evaluate(DividendIndexCatalog.Get("spcllhcp"), null, prices, yields);
+        Assert.Equal(15.0, thin.AvailableWeight, 8);
+        Assert.Null(thin.Temperature);
+        Assert.Equal(DividendValuationAnalytics.ZoneUnavailable, thin.ZoneKey);
+        Assert.Equal("数据不足", thin.ZoneLabel);
+        Assert.All(thin.Components, c => Assert.Null(c.Contribution));
+
+        // Composite: full (weight 100) + partial (weight 70) count; the thin index is excluded.
+        var full = DividendValuationAnalytics.Evaluate(DividendIndexCatalog.Get("h30269"), raw, prices, yields);
+        var summary = DividendValuationAnalytics.Summarize([full, partial, thin]);
+        Assert.Equal(2, summary.IncludedCount);
+        Assert.Equal(3, summary.TotalCount);
+        Assert.Equal((full.Temperature!.Value * 100 + partial.Temperature!.Value * 70) / 170.0, summary.Score!.Value, 8);
+        // Contributions of the composite components add up to the composite temperature.
+        Assert.Equal(summary.Score!.Value, summary.Components.Where(c => c.Contribution is not null).Sum(c => c.Contribution!.Value), 8);
+        Assert.Equal(20.0 * 100.0 / 170.0, summary.Components.First(c => c.Key == "dividend_yield").EffectiveWeight, 8);
+        Assert.Equal(30.0 / 170.0 * 100.0, summary.Components.First(c => c.Key == "ma_deviation").EffectiveWeight, 8);
+        // PB exists only on the full index (composite share 100/170): effective weight 10 * 100 / 170.
+        Assert.Equal(10.0 * 100.0 / 170.0, summary.Components.First(c => c.Key == "pb").EffectiveWeight, 8);
+        Assert.Equal(62.01, summary.Components.First(c => c.Key == "pb").Score!.Value, 8);
+        Assert.Equal("h30269", summary.Indexes[0].IndexId);
+        Assert.Null(summary.Indexes[2].Temperature);
+        Assert.Equal(DividendValuationAnalytics.ZoneLabelFor(summary.ZoneKey), summary.ZoneLabel);
+    }
+
+    [Fact]
+    public void Dividend_temperature_zones_and_linear_scores_are_bounded()
+    {
+        Assert.Equal("ice", DividendValuationAnalytics.ZoneKeyFor(0));
+        Assert.Equal("ice", DividendValuationAnalytics.ZoneKeyFor(19.99));
+        Assert.Equal("cold", DividendValuationAnalytics.ZoneKeyFor(20));
+        Assert.Equal("neutral", DividendValuationAnalytics.ZoneKeyFor(40));
+        Assert.Equal("warm", DividendValuationAnalytics.ZoneKeyFor(60));
+        Assert.Equal("hot", DividendValuationAnalytics.ZoneKeyFor(80));
+        Assert.Equal("hot", DividendValuationAnalytics.ZoneKeyFor(100));
+        Assert.Equal("na", DividendValuationAnalytics.ZoneKeyFor(null));
+        Assert.Equal("数据不足", DividendValuationAnalytics.ZoneLabelFor("na"));
+        Assert.Equal(50, DividendValuationAnalytics.LinearScore(0, 20), 8);
+        Assert.Equal(100, DividendValuationAnalytics.LinearScore(35, 20), 8);
+        Assert.Equal(0, DividendValuationAnalytics.LinearScore(-35, 20), 8);
+        Assert.Equal(75, DividendValuationAnalytics.LinearScore(10, 20), 8);
+        IReadOnlyList<double> four = [1, 2, 3, 4];
+        Assert.Equal(25, DividendValuationAnalytics.PercentileOf(four, 1)!.Value, 8);
+        Assert.Equal(100, DividendValuationAnalytics.PercentileOf(four, 9)!.Value, 8);
+        Assert.Null(DividendValuationAnalytics.PercentileOf([], 5));
+        Assert.Equal(2.5, DividendValuationAnalytics.Median(four)!.Value, 8);
+        IReadOnlyList<double> three = [3, 1, 2];
+        Assert.Equal(2, DividendValuationAnalytics.Median(three)!.Value, 8);
+        Assert.Equal(100.0, DividendValuationAnalytics.ComponentCatalog.Sum(c => c.Weight), 8);
+    }
+
+    private sealed class StubHandler : HttpMessageHandler
+    {
+        private readonly Func<HttpRequestMessage, HttpResponseMessage> _responder;
+
+        public StubHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) => _responder = responder;
+
+        public int Requests { get; private set; }
+        public Uri? LastUri { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests++;
+            LastUri = request.RequestUri;
+            return Task.FromResult(_responder(request));
+        }
     }
 }

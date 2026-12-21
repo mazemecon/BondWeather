@@ -26,6 +26,7 @@ public sealed class TimeSeriesChart : FrameworkElement
     private static readonly Pen AxisPen = FreezePen("#B7C5C0", 1.0);
     private static readonly Pen ZeroPen = FreezePen("#AEBDB7", 1.2);
     private static readonly Pen CrosshairPen = FreezeDashedPen("#91A6A0", 1.0);
+    private static readonly Pen BaselinePen = FreezeDashedPen("#9FB1AC", 1.0);
     private static readonly Pen ThresholdPen = FreezeDashedPen("#D85742", 1.4);
     private static readonly Brush TooltipFill = UiPalette.Freeze("#F3142B37");
     private static readonly Brush TooltipStroke = UiPalette.Freeze("#445E68");
@@ -58,6 +59,11 @@ public sealed class TimeSeriesChart : FrameworkElement
         nameof(ThresholdPct), typeof(double), typeof(TimeSeriesChart),
         new FrameworkPropertyMetadata(1.0, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    /// <summary>Reference level (previous close for intraday charts); NaN hides the line.</summary>
+    public static readonly DependencyProperty BaselineValueProperty = DependencyProperty.Register(
+        nameof(BaselineValue), typeof(double), typeof(TimeSeriesChart),
+        new FrameworkPropertyMetadata(double.NaN, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public IReadOnlyList<ChartPoint>? Points
     {
         get => (IReadOnlyList<ChartPoint>?)GetValue(PointsProperty);
@@ -80,6 +86,12 @@ public sealed class TimeSeriesChart : FrameworkElement
     {
         get => (double)GetValue(ThresholdPctProperty);
         set => SetValue(ThresholdPctProperty, value);
+    }
+
+    public double BaselineValue
+    {
+        get => (double)GetValue(BaselineValueProperty);
+        set => SetValue(BaselineValueProperty, value);
     }
 
     public TimeSeriesChart()
@@ -156,6 +168,9 @@ public sealed class TimeSeriesChart : FrameworkElement
         if (Kind == ChartKind.Temperature) DrawTemperatureBands(dc, plot, Y);
         DrawYAxis(dc, plot, axisMin, axisMax, step, Y);
         DrawXAxis(dc, plot, points, X);
+        if (!double.IsNaN(BaselineValue) && !double.IsInfinity(BaselineValue)
+            && BaselineValue >= axisMin && BaselineValue <= axisMax)
+            DrawBaseline(dc, plot, Y(BaselineValue));
 
         if (Kind == ChartKind.Cumulative && axisMin < 0 && axisMax > 0)
             dc.DrawLine(ZeroPen, new Point(plot.Left, Y(0)), new Point(plot.Right, Y(0)));
@@ -242,9 +257,12 @@ public sealed class TimeSeriesChart : FrameworkElement
     {
         var span = points[^1].Date - points[0].Date;
         var compact = IsCompact;
-        var format = span.TotalDays <= 140
-            ? "MM-dd"
-            : span.TotalDays <= 1000 ? (compact ? "yy-MM" : "yyyy-MM") : (compact ? "yy" : "yyyy");
+        var intraday = IsIntradaySpan(points, span);
+        var format = intraday
+            ? "HH:mm"
+            : span.TotalDays <= 140
+                ? "MM-dd"
+                : span.TotalDays <= 1000 ? (compact ? "yy-MM" : "yyyy-MM") : (compact ? "yy" : "yyyy");
         var tickCount = compact ? 3 : 5;
         var indices = new List<int>();
         for (var i = 0; i < tickCount; i++)
@@ -258,6 +276,20 @@ public sealed class TimeSeriesChart : FrameworkElement
             var left = Math.Clamp(x(index) - label.Width / 2, plot.Left, plot.Right - label.Width);
             dc.DrawText(label, new Point(left, plot.Bottom + 10));
         }
+    }
+
+    private static bool IsIntradaySpan(IReadOnlyList<ChartPoint> points, TimeSpan span) =>
+        span.TotalDays < 1
+        && (points[0].Date.TimeOfDay != TimeSpan.Zero || points[^1].Date.TimeOfDay != TimeSpan.Zero);
+
+    private void DrawBaseline(DrawingContext dc, Rect plot, double y)
+    {
+        dc.DrawLine(BaselinePen, new Point(plot.Left, y), new Point(plot.Right, y));
+        var label = Text("昨收 " + BaselineValue.ToString("F2", CultureInfo.InvariantCulture), 9.5, UiPalette.Muted, false);
+        var top = y - label.Height - 1 >= plot.Top + 1 ? y - label.Height - 1 : y + 1;
+        var rect = new Rect(plot.Right - label.Width - 6, top, label.Width + 4, label.Height);
+        dc.DrawRectangle(UiPalette.Freeze("#EFFFFFFF"), null, rect);
+        dc.DrawText(label, new Point(rect.Left + 2, rect.Top));
     }
 
     private void DrawDrawdownHighlight(DrawingContext dc, IReadOnlyList<ChartPoint> points, Func<int, double> x, Func<double, double> y, Rect plot)
@@ -331,6 +363,8 @@ public sealed class TimeSeriesChart : FrameworkElement
         dc.DrawEllipse(accent, null, new Point(px, py), 4.2, 4.2);
 
         var p = points[index];
+        var span = points[^1].Date - points[0].Date;
+        var intraday = IsIntradaySpan(points, span);
         var lines = new List<(string Label, string Value)>();
         if (Kind == ChartKind.Yield)
         {
@@ -360,6 +394,13 @@ public sealed class TimeSeriesChart : FrameworkElement
             lines.Add(("债市温度", p.Value.ToString("F1", CultureInfo.InvariantCulture) + "°"));
             lines.Add(("所处区间", TemperatureZone(p.Value)));
         }
+        else if (Kind == ChartKind.Index && intraday)
+        {
+            lines.Add(("指数", p.Value.ToString("F2", CultureInfo.InvariantCulture)));
+            lines.Add(("涨跌", p.DailyReturnPct is null ? "--" : FormatSigned(p.DailyReturnPct.Value, 2) + "%"));
+            if (!double.IsNaN(BaselineValue) && !double.IsInfinity(BaselineValue))
+                lines.Add(("昨收", BaselineValue.ToString("F2", CultureInfo.InvariantCulture)));
+        }
         else
         {
             lines.Add(("指数", p.Close.ToString("F4", CultureInfo.InvariantCulture)));
@@ -367,7 +408,9 @@ public sealed class TimeSeriesChart : FrameworkElement
             lines.Add(("区间累计", p.CumulativeReturnPct is null ? "--" : FormatSigned(p.CumulativeReturnPct.Value, 2) + "%"));
         }
 
-        var dateText = p.Date.ToString("yyyy-MM-dd ddd", Chinese);
+        var dateText = intraday
+            ? p.Date.ToString("MM-dd HH:mm", CultureInfo.InvariantCulture)
+            : p.Date.ToString("yyyy-MM-dd ddd", Chinese);
         var dateFormatted = Text(dateText, 10.5, UiPalette.Gold, true);
         var formatted = lines.Select(l => (Label: Text(l.Label, 10.5, UiPalette.Freeze("#B7C8CC"), false),
             Value: Text(l.Value, 10.5, Brushes.White, true))).ToList();
@@ -402,6 +445,11 @@ public sealed class TimeSeriesChart : FrameworkElement
             if (point.Value > max) max = point.Value;
         }
         if (double.IsInfinity(min)) { min = 0; max = 1; }
+        if (Kind == ChartKind.Index && !double.IsNaN(BaselineValue) && !double.IsInfinity(BaselineValue))
+        {
+            if (BaselineValue < min) min = BaselineValue;
+            if (BaselineValue > max) max = BaselineValue;
+        }
         var originalMin = min;
         var originalMax = max;
         if (Kind == ChartKind.Drawdown)

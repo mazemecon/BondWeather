@@ -20,6 +20,9 @@
             <DataTemplate DataType="{x:Type vm:ValuationViewModel}">
                 <views:ValuationView />
             </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:DividendViewModel}">
+                <views:DividendView />
+            </DataTemplate>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

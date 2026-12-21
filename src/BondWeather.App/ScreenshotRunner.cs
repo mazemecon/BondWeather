@@ -34,6 +34,7 @@ public static class ScreenshotRunner
         await Task.Delay(900);
         window.UpdateLayout();
         app?.TraceQa($"QA initial load marketBusy={vm.Market.IsBusy}; historyBusy={vm.History.IsBusy}; valuationBusy={vm.Valuation.IsBusy}; thermometer={vm.Valuation.HasThermometer}; score={vm.Valuation.ThermometerScore:F1}; zone='{vm.Valuation.ThermometerZoneLabel}'; verdict='{vm.Valuation.ThermometerVerdictText}'; components={vm.Valuation.ThermometerComponents.Count}; historyPoints={vm.Valuation.ThermometerHistoryPoints.Count}; historyRange='{vm.Valuation.ThermometerHistoryRangeText}'; historyStats='{vm.Valuation.ThermometerHistoryStats}'; equity={vm.Valuation.HasEquityBond}; spread='{vm.Valuation.SpreadText}'; spreadPct='{vm.Valuation.SpreadPercentileText}'; spreadZone='{vm.Valuation.SpreadZoneLabel}'; error='{vm.Valuation.Error}'");
+        app?.TraceQa($"QA header market badge='{vm.Market.BadgeText}'; snapshot='{vm.Market.SnapshotLine}'; fetched='{vm.Market.FetchedLine}'; visibleBlocks={FindAllTextBlocks(window).Count(x => x.IsVisible)}; coverageRemoved={!FindAllTextBlocks(window).Any(x => x.IsVisible && (x.Text ?? "").Contains("全市场去重", StringComparison.Ordinal))}; marketSubtitleRemoved={!FindAllTextBlocks(window).Any(x => x.IsVisible && (x.Text ?? "").Contains("上方是三大官方指数", StringComparison.Ordinal))}");
         var scroll = FindBestScrollViewer(window);
         Capture(window, Path.Combine(directory, "01-market.png"));
         if (scroll is not null && scroll.ScrollableHeight > 80)
@@ -50,7 +51,153 @@ public static class ScreenshotRunner
             await Task.Delay(150);
         }
         await RunInteractionsAsync(window, vm, directory, app);
+        await CaptureDividendAsync(window, vm, directory, app);
         await CaptureNarrowLayoutsAsync(window, vm, directory, app);
+        await CaptureNarrowDividendAsync(window, vm, directory, app);
+    }
+
+    /// <summary>QA for the 红利 page: intraday-only cards, detail popup ranges, valuation table and thermometer.</summary>
+    private static async Task CaptureDividendAsync(MainWindow window, MainViewModel vm, string directory, App? app)
+    {
+        app?.TraceQa("QA dividend start");
+        var dividend = vm.Dividend;
+        var loadTask = vm.SelectSectionAsync(MainViewModel.DividendSectionKey);
+        await Task.Delay(80);
+        window.UpdateLayout();
+        app?.TraceQa($"QA dividend section active={vm.IsDividendSection}; title='{vm.WorkspaceTitle}'; tagline='{vm.WorkspaceTagline}'; refresh='{vm.RefreshButtonText}'; footer='{vm.FooterHint}'; busy={dividend.IsBusy}; cards={dividend.Cards.Count}");
+        await WaitUntilAsync(() => loadTask.IsCompleted && !dividend.IsBusy, 240000);
+        await Task.Delay(700);
+        window.UpdateLayout();
+        foreach (var c in dividend.Cards)
+        {
+            app?.TraceQa($"QA dividend card id={c.IndexId}; code={c.Code}; name={c.Name}; hasData={c.HasData}; hasChart={c.HasChart}; points={c.ChartPoints.Count}; latest={c.LatestValueText}; daily='{c.DailyText}'; latestAt='{c.LatestDateText}'; range='{c.RangeText}'; rangeReturn='{c.RangeReturnText}'; baseline={c.BaselineValue.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)}; live={c.IsLive}; cache={c.IsFromCache}; message='{c.ChartMessage}'");
+        }
+        app?.TraceQa($"QA dividend summary badge='{dividend.BadgeText}'; snapshot='{dividend.SnapshotLine}'; fetched='{dividend.FetchedLine}'; withData={dividend.Cards.Count(c => c.HasData)}/6; live={dividend.Cards.Count(c => c.IsLive)}/6; intradayCharts={dividend.Cards.Count(c => c.HasChart)}/6; rangeChipsOnCards={FindAllRadioButtons(window).Count(r => r.IsVisible && r.GroupName == "DividendRange")}; error='{dividend.Error}'; notice='{dividend.Notice}'");
+        Capture(window, Path.Combine(directory, "12-dividend.png"));
+
+        // ---- Valuation block ----
+        var valuationBlock = FindByName<Border>(window, "ValuationBlock");
+        if (valuationBlock is not null)
+        {
+            await ScrollElementIntoViewAsync(window, valuationBlock, 10);
+            Capture(window, Path.Combine(directory, "12-dividend-valuation.png"));
+        }
+        app?.TraceQa($"QA dividend valuation visible={valuationBlock is not null}; has={dividend.HasValuation}; date='{dividend.ValuationDateText}'; fetch='{dividend.ValuationFetchText}'; rows={dividend.ValuationRows.Count}");
+        foreach (var row in dividend.ValuationRows)
+        {
+            app?.TraceQa($"QA dividend valuation row={row.IndexId}; cells='{string.Join(" | ", row.Cells.Select(c => c.Text + (c.SubText.Length > 0 ? " (" + c.SubText + ")" : "") + (c.HasValue ? "" : "[缺]")))}'");
+        }
+
+        // ---- Thermometer block ----
+        var temperatureBlock = FindByName<Border>(window, "TemperatureBlock");
+        if (temperatureBlock is not null)
+        {
+            await ScrollElementIntoViewAsync(window, temperatureBlock, 10);
+            Capture(window, Path.Combine(directory, "12-dividend-temperature.png"));
+        }
+        app?.TraceQa($"QA dividend temperature visible={temperatureBlock is not null}; score='{dividend.TemperatureScoreText}'; zone='{dividend.TemperatureZoneLabel}'; verdict='{dividend.TemperatureVerdictText}'; components={dividend.TemperatureComponents.Count}; indexes={dividend.TemperatureIndexes.Count}");
+        app?.TraceQa("QA dividend temperature components: " + string.Join(" | ", dividend.TemperatureComponents.Select(c => $"{c.Name}={c.WeightText}/{c.ScoreText}/{c.ContributionText}")));
+        app?.TraceQa("QA dividend temperature indexes: " + string.Join(" | ", dividend.TemperatureIndexes.Select(i => $"{i.Name}={i.TempText}/{i.ZoneLabel}/{i.Note}")));
+
+        var scroll = FindBestScrollViewer(window);
+        if (scroll is not null && scroll.ScrollableHeight > 40)
+        {
+            scroll.ScrollToEnd();
+            await Task.Delay(250);
+            window.UpdateLayout();
+            Capture(window, Path.Combine(directory, "12-dividend-bottom.png"));
+            scroll.ScrollToTop();
+            await Task.Delay(150);
+        }
+
+        // ---- Detail popup: click the first intraday card, then walk through the ranges ----
+        var firstCardButton = FindAllButtons(window).FirstOrDefault(b => b.IsVisible && b.DataContext is DividendIndexCardUi);
+        if (firstCardButton is not null) await InvokeButtonAsync(firstCardButton);
+        else dividend.OpenCardCommand.Execute("h30269");
+        await Task.Delay(450);
+        window.UpdateLayout();
+        LogDetail(dividend, app, "open");
+        Capture(window, Path.Combine(directory, "12-dividend-detail.png"));
+
+        foreach (var key in new[] { "3y", "5y", "10y", "all", "intraday" })
+        {
+            dividend.SelectDetailRangeCommand.Execute(key);
+            await Task.Delay(320);
+            window.UpdateLayout();
+            LogDetail(dividend, app, key);
+            if (key is "10y" or "all" or "intraday")
+                Capture(window, Path.Combine(directory, $"12-dividend-detail-{key}.png"));
+        }
+
+        // SPCLLHCP: CNBC serves only ~3 years of daily bars, so 近10年 shows all available data with a note.
+        dividend.OpenCardCommand.Execute("spcllhcp");
+        dividend.SelectDetailRangeCommand.Execute("10y");
+        await Task.Delay(400);
+        window.UpdateLayout();
+        LogDetail(dividend, app, "spcllhcp-10y");
+        Capture(window, Path.Combine(directory, "12-dividend-detail-spcllhcp-10y.png"));
+        dividend.SelectDetailRangeCommand.Execute("1y");
+        await Task.Delay(250);
+        dividend.CloseCardCommand.Execute(null);
+        await Task.Delay(250);
+        app?.TraceQa($"QA dividend detail closed={!dividend.IsDetailOpen}");
+
+        // The top-bar refresh command must refresh the dividend page while it is active.
+        var refreshTask = dividend.RefreshAsync();
+        await WaitUntilAsync(() => refreshTask.IsCompleted && !dividend.IsBusy, 180000);
+        await Task.Delay(400);
+        window.UpdateLayout();
+        app?.TraceQa($"QA dividend refresh done={refreshTask.IsCompleted}; withData={dividend.Cards.Count(c => c.HasData)}/6; live={dividend.Cards.Count(c => c.IsLive)}/6; charts={dividend.Cards.Count(c => c.HasChart)}; badge='{dividend.BadgeText}'; valuation='{dividend.ValuationDateText}'; temperature='{dividend.TemperatureScoreText}'; notice='{dividend.Notice}'; error='{dividend.Error}'");
+
+        await vm.SelectSectionAsync(MainViewModel.BondSectionKey);
+        await Task.Delay(250);
+        app?.TraceQa($"QA dividend switchedBack bond={vm.IsBondSection}; title='{vm.WorkspaceTitle}'");
+    }
+
+    private static void LogDetail(DividendViewModel dividend, App? app, string stage)
+    {
+        var d = dividend.DetailCard;
+        if (d is null)
+        {
+            app?.TraceQa($"QA dividend detail {stage} open={dividend.IsDetailOpen}; card=null");
+            return;
+        }
+        app?.TraceQa($"QA dividend detail {stage} open={dividend.IsDetailOpen}; id={d.IndexId}; range='{dividend.DetailRangeLabel}'; hasChart={d.HasChart}; points={d.ChartPoints.Count}; latest={d.LatestValueText}; daily='{d.DailyText}'; latestAt='{d.LatestDateText}'; rangeText='{d.RangeText}'; rangeReturn='{d.RangeReturnText}'; annualized='{d.AnnualizedReturnText}'; annualizedSub='{d.AnnualizedSubText}'; high={d.PeriodHighText}; low={d.PeriodLowText}; up={d.UpDaysText}; down={d.DownDaysText}; samples='{d.TradingDaysText}'; span='{d.SpanNote}'; message='{d.ChartMessage}'");
+    }
+
+    /// <summary>QA for the 红利 page at the minimum supported window width (1240x820).</summary>
+    private static async Task CaptureNarrowDividendAsync(MainWindow window, MainViewModel vm, string directory, App? app)
+    {
+        var dividend = vm.Dividend;
+        var loadTask = vm.SelectSectionAsync(MainViewModel.DividendSectionKey);
+        await WaitUntilAsync(() => loadTask.IsCompleted && !dividend.IsBusy, 120000);
+        await Task.Delay(500);
+        window.UpdateLayout();
+        app?.TraceQa($"QA narrow dividend active={vm.IsDividendSection}; actual={window.ActualWidth:F0}x{window.ActualHeight:F0}; withData={dividend.Cards.Count(c => c.HasData)}/6; charts={dividend.Cards.Count(c => c.HasChart)}/6; live={dividend.Cards.Count(c => c.IsLive)}/6; valuationRows={dividend.ValuationRows.Count}; temperature='{dividend.TemperatureScoreText}'");
+        Capture(window, Path.Combine(directory, "13-narrow-dividend.png"));
+        var valuationBlock = FindByName<Border>(window, "ValuationBlock");
+        if (valuationBlock is not null)
+        {
+            await ScrollElementIntoViewAsync(window, valuationBlock, 10);
+            Capture(window, Path.Combine(directory, "13-narrow-dividend-valuation.png"));
+        }
+        var temperatureBlock = FindByName<Border>(window, "TemperatureBlock");
+        if (temperatureBlock is not null)
+        {
+            await ScrollElementIntoViewAsync(window, temperatureBlock, 10);
+            Capture(window, Path.Combine(directory, "13-narrow-dividend-temperature.png"));
+        }
+        // Narrow detail popup: the 9 range chips and 5 stat cards must fit at 1240px.
+        dividend.OpenCardCommand.Execute("h30269");
+        await Task.Delay(400);
+        window.UpdateLayout();
+        Capture(window, Path.Combine(directory, "13-narrow-dividend-detail.png"));
+        dividend.CloseCardCommand.Execute(null);
+        await Task.Delay(200);
+        FindBestScrollViewer(window)?.ScrollToTop();
+        await Task.Delay(150);
+        await vm.SelectSectionAsync(MainViewModel.BondSectionKey);
+        await Task.Delay(200);
     }
 
     private static async Task CaptureNarrowLayoutsAsync(MainWindow window, MainViewModel vm, string directory, App? app)
@@ -561,6 +708,24 @@ public static class ScreenshotRunner
         }
         return result;
     }
+
+    private static List<RadioButton> FindAllRadioButtons(DependencyObject root)
+    {
+        var result = new List<RadioButton>();
+        var queue = new Queue<DependencyObject>();
+        queue.Enqueue(root);
+        while (queue.Count > 0)
+        {
+            var node = queue.Dequeue();
+            if (node is RadioButton radio) result.Add(radio);
+            var count = VisualTreeHelper.GetChildrenCount(node);
+            for (var i = 0; i < count; i++) queue.Enqueue(VisualTreeHelper.GetChild(node, i));
+        }
+        return result;
+    }
+
+    private static T? FindByName<T>(DependencyObject root, string name) where T : FrameworkElement =>
+        FindDescendant<T>(root, x => x.Name == name);
 
     private static List<TextBlock> FindAllTextBlocks(DependencyObject root)
     {

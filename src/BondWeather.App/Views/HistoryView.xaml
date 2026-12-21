@@ -6,7 +6,7 @@
     <StackPanel Margin="0,0,0,4">
         <Grid Margin="2,0,2,7">
             <StackPanel>
-                <TextBlock Text="官方债券指数  ·  近一年走势" FontSize="16.5" FontWeight="SemiBold" Foreground="#17343F" />
+                <TextBlock Text="官方债券指数  ·  近一年走势  ·  每 3 小时更新" FontSize="16.5" FontWeight="SemiBold" Foreground="#17343F" />
                 <TextBlock Text="点击任一图表卡，查看区间累计涨跌、上涨交易日与放大走势。" FontSize="10.5"
                            Foreground="#7D8F8C" Margin="0,3,0,0" />
             </StackPanel>

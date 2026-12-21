@@ -59,7 +59,9 @@
 
                 <!-- Navigation -->
                 <StackPanel Grid.Row="2" Margin="0,0,0,0">
-                    <RadioButton Style="{StaticResource NavButtonStyle}" IsChecked="True">
+                    <RadioButton Style="{StaticResource NavButtonStyle}"
+                                 IsChecked="{Binding IsBondSection, Mode=OneWay}"
+                                 Command="{Binding SelectSectionCommand}" CommandParameter="bond">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
@@ -75,16 +77,36 @@
                             </StackPanel>
                         </Grid>
                     </RadioButton>
+                    <RadioButton Style="{StaticResource NavButtonStyle}"
+                                 IsChecked="{Binding IsDividendSection, Mode=OneWay}"
+                                 Command="{Binding SelectSectionCommand}" CommandParameter="dividend">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Width="35" Height="35" CornerRadius="10" Background="#3A2C2A">
+                                <TextBlock Text="红" FontSize="14" FontWeight="SemiBold" Foreground="#F2B8A6"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="红利" FontSize="14" FontWeight="SemiBold" Foreground="#F5F8F8" />
+                                <TextBlock Text="走势 · 估值 · 温度计" FontSize="9.5" Foreground="#93ADB4" Margin="0,3,0,0" />
+                            </StackPanel>
+                        </Grid>
+                    </RadioButton>
                     <Border Height="1" Background="#23414D" Margin="24,20,22,0" />
                     <TextBlock Text="红涨绿跌看清方向，久期票息估算净值。" FontSize="10" Foreground="#7F9BA3"
                                TextWrapping="Wrap" Margin="24,15,24,0" LineHeight="17" />
+                    <TextBlock Text="红利板块：六只红利低波指数的分时走势、估值与红利温度计。" FontSize="10" Foreground="#7F9BA3"
+                               TextWrapping="Wrap" Margin="24,7,24,0" LineHeight="17" />
                 </StackPanel>
 
                 <!-- Bottom controls -->
                 <StackPanel Grid.Row="3" Margin="22,0,18,18">
                     <Border Height="1" Background="#23414D" Margin="0,0,4,15" />
-                    <TextBlock Text="行情每 60 秒自动刷新一次" FontSize="10" Foreground="#84A2AA" />
-                    <TextBlock Text="v1.8.0  债券模块  ·  仅供研究参考" FontSize="9" Foreground="#708D98" Margin="1,10,0,0" />
+                    <TextBlock Text="{Binding FooterHint}" FontSize="10" Foreground="#84A2AA" TextWrapping="Wrap" />
+                    <TextBlock Text="v1.11.1  债券 · 红利  ·  仅供研究参考" FontSize="9" Foreground="#708D98" Margin="1,10,0,0" />
                 </StackPanel>
             </Grid>
         </Border>
@@ -105,9 +127,9 @@
                 <Border Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="26,0,0,0">
                         <Border Width="6" Height="6" CornerRadius="3" Background="#E2AE56" VerticalAlignment="Center" />
-                        <TextBlock Text="债券研究工作台" FontSize="11.5" FontWeight="SemiBold" Foreground="#6C807E"
+                        <TextBlock Text="{Binding WorkspaceTitle}" FontSize="11.5" FontWeight="SemiBold" Foreground="#6C807E"
                                    Margin="8,0,0,0" VerticalAlignment="Center" />
-                        <TextBlock Text="真实成交驱动" FontSize="10.5" Foreground="#97A5A2" Margin="12,0,0,0"
+                        <TextBlock Text="{Binding WorkspaceTagline}" FontSize="10.5" Foreground="#97A5A2" Margin="12,0,0,0"
                                    VerticalAlignment="Center" />
                     </StackPanel>
                 </Border>
@@ -127,7 +149,7 @@
                         <TextBlock Text="{Binding DateText}" FontSize="8.5" Foreground="#889895" HorizontalAlignment="Right"
                                    Margin="0,-1,0,0" />
                     </StackPanel>
-                    <Button Content="↻  刷新行情" Style="{StaticResource OutlineButtonStyle}" Command="{Binding RefreshCommand}"
+                    <Button Content="{Binding RefreshButtonText}" Style="{StaticResource OutlineButtonStyle}" Command="{Binding RefreshCommand}"
                             Height="32" Padding="12,0" FontSize="11.5" VerticalAlignment="Center" />
                     <StackPanel Orientation="Horizontal" Margin="17,0,0,0">
                         <Button Style="{StaticResource WindowButtonStyle}" Content="—" Click="Minimize_Click" ToolTip="最小化" />

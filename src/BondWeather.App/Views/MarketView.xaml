@@ -16,8 +16,6 @@
                     <StackPanel>
                         <TextBlock Text="{Binding Eyebrow}" FontSize="10.5" FontWeight="SemiBold" Foreground="#187A73" />
                         <TextBlock Text="{Binding Title}" FontSize="27" FontWeight="Bold" Foreground="#132D38" Margin="0,2,0,0" />
-                        <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="#6B7D7D" Margin="0,5,0,0"
-                                   TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left" LineHeight="18" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Top" Margin="20,8,0,0">
                         <Border Background="#E5F2ED" CornerRadius="13" Padding="11,5" HorizontalAlignment="Right">
@@ -28,7 +26,6 @@
                         </Border>
                         <TextBlock Text="{Binding SnapshotLine}" FontSize="11" Foreground="#536A6C" HorizontalAlignment="Right" Margin="0,7,0,0" />
                         <TextBlock Text="{Binding FetchedLine}" FontSize="10" Foreground="#8A9997" HorizontalAlignment="Right" Margin="0,2,0,0" />
-                        <TextBlock Text="{Binding CoverageText}" FontSize="10" Foreground="#6D807E" HorizontalAlignment="Right" Margin="0,2,0,0" />
                     </StackPanel>
                 </Grid>
 

@@ -86,6 +86,33 @@ public sealed class CacheService
         Save(Path.Combine(AppPaths.CacheDirectory, "valuation-inputs.json"), inputs);
     }
 
+    public DividendIndexSeries? LoadDividendSeries(string indexId)
+    {
+        var value = Load<DividendIndexSeries>(Path.Combine(AppPaths.CacheDirectory, $"dividend-{indexId}.json"));
+        return value is null ? null : value with { IsFromCache = true };
+    }
+
+    public void SaveDividendSeries(DividendIndexSeries series)
+    {
+        Save(Path.Combine(AppPaths.CacheDirectory, $"dividend-{series.IndexId}.json"), series);
+    }
+
+    public DividendValuationCache? LoadDividendValuations()
+    {
+        var value = Load<DividendValuationCache>(Path.Combine(AppPaths.CacheDirectory, "dividend-valuations.json"));
+        if (value is null) return null;
+        return new DividendValuationCache
+        {
+            FetchedAt = value.FetchedAt,
+            Items = value.Items.Select(x => x with { IsFromCache = true }).ToList(),
+        };
+    }
+
+    public void SaveDividendValuations(DividendValuationCache cache)
+    {
+        Save(Path.Combine(AppPaths.CacheDirectory, "dividend-valuations.json"), cache);
+    }
+
     private static T? Load<T>(string path) where T : class
     {
         if (!File.Exists(path)) return null;

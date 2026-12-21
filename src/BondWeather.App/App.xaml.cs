@@ -27,6 +27,9 @@ public partial class App : Application
             var handler = new SocketsHttpHandler
             {
                 AutomaticDecompression = DecompressionMethods.All,
+                // Keeps the Xueqiu session cookie used by the dividend intraday quotes.
+                CookieContainer = new CookieContainer(),
+                UseCookies = true,
                 ConnectTimeout = TimeSpan.FromSeconds(12),
                 PooledConnectionLifetime = TimeSpan.FromMinutes(10),
             };
@@ -47,7 +50,11 @@ public partial class App : Application
             var historySession = new HistorySession(bondClient, cache, settings);
             var csIndexClient = new CsIndexClient(http);
             var valuationSession = new ValuationSession(bondClient, csIndexClient, cache, historySession);
-            var viewModel = new MainViewModel(marketSession, historySession, valuationSession, settings);
+            var dividendClient = new DividendIndexClient(http, csIndexClient);
+            var dividendQuoteClient = new DividendQuoteClient(http);
+            var fundDbValuationClient = new FundDbValuationClient(http);
+            var dividendSession = new DividendSession(dividendClient, dividendQuoteClient, fundDbValuationClient, cache);
+            var viewModel = new MainViewModel(marketSession, historySession, valuationSession, dividendSession, settings);
             var window = new MainWindow { DataContext = viewModel };
             MainWindow = window;
             window.Show();

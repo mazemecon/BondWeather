@@ -52,6 +52,9 @@ public abstract class PageViewModelBase : ObservableObject
 
     public bool HasNotice => !string.IsNullOrWhiteSpace(Notice);
 
+    /// <summary>Whether the 60-second auto refresh loop should refresh this page.</summary>
+    public virtual bool SupportsAutoRefresh => true;
+
     public abstract Task RefreshAsync();
 
     protected static string ErrorText(Exception ex) => MarketSession.FriendlyError(ex);

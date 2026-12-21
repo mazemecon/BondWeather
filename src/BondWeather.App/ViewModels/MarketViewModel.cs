@@ -28,7 +28,6 @@ public sealed class MarketViewModel : PageViewModelBase
     private bool _isCompact = true;
     private string _snapshotLine = "等待最新行情…";
     private string _fetchedLine = "";
-    private string _coverageText = "正在载入市场样本…";
     private string _badgeText = "实时快照";
     private bool _isFromCache;
     private bool _isMonthPopupOpen;
@@ -56,7 +55,6 @@ public sealed class MarketViewModel : PageViewModelBase
         Valuation = valuation;
         Eyebrow = "MARKET WEATHER  ·  实时";
         Title = "债市晴雨表";
-        Subtitle = "上方是三大官方指数近一年走势，天气卡可点击回顾各月晴雨；下方默认缩略表快速看红绿，展开后可点击格子查看样本。";
         _session.Changed += (_, _) => OnSessionChanged();
 
         ToggleModeCommand = new RelayCommand(ToggleMode);
@@ -201,12 +199,6 @@ public sealed class MarketViewModel : PageViewModelBase
     {
         get => _fetchedLine;
         private set => SetProperty(ref _fetchedLine, value);
-    }
-
-    public string CoverageText
-    {
-        get => _coverageText;
-        private set => SetProperty(ref _coverageText, value);
     }
 
     public string BadgeText
@@ -420,7 +412,6 @@ public sealed class MarketViewModel : PageViewModelBase
             Sections.Clear();
             _allBonds = [];
             ClosePopup();
-            CoverageText = _session.IsBusy ? "正在载入市场样本…" : "暂无行情数据";
             Notice = null;
             return;
         }
@@ -428,11 +419,7 @@ public sealed class MarketViewModel : PageViewModelBase
         BadgeText = analysis.IsFromCache ? "缓存快照" : "实时快照";
         IsFromCache = analysis.IsFromCache;
         SnapshotLine = $"数据源快照  {UiFormat.DateTimeText(analysis.SourceTime)}";
-        FetchedLine = $"本机更新  {UiFormat.DateTimeText(analysis.FetchedAt)}";
-        var unclassified = analysis.TotalCount - analysis.ClassifiedCount;
-        CoverageText = unclassified > 0
-            ? $"全市场去重 {analysis.TotalCount:N0} 只  ·  已分类 {analysis.ClassifiedCount:N0} 只  ·  待分类 {unclassified:N0} 只"
-            : $"全市场去重 {analysis.TotalCount:N0} 只  ·  全部完成分类";
+        FetchedLine = $"本机快照  {UiFormat.DateTimeText(analysis.FetchedAt)}";
         Notice = analysis.Notice;
 
         Categories.Clear();
