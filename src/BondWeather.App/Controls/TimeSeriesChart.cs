@@ -64,6 +64,11 @@ public sealed class TimeSeriesChart : FrameworkElement
         nameof(BaselineValue), typeof(double), typeof(TimeSeriesChart),
         new FrameworkPropertyMetadata(double.NaN, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    /// <summary>When false, hovering shows no crosshair and no tooltip popup.</summary>
+    public static readonly DependencyProperty ShowHoverTooltipProperty = DependencyProperty.Register(
+        nameof(ShowHoverTooltip), typeof(bool), typeof(TimeSeriesChart),
+        new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsRender, OnShowHoverTooltipChanged));
+
     public IReadOnlyList<ChartPoint>? Points
     {
         get => (IReadOnlyList<ChartPoint>?)GetValue(PointsProperty);
@@ -94,12 +99,27 @@ public sealed class TimeSeriesChart : FrameworkElement
         set => SetValue(BaselineValueProperty, value);
     }
 
+    public bool ShowHoverTooltip
+    {
+        get => (bool)GetValue(ShowHoverTooltipProperty);
+        set => SetValue(ShowHoverTooltipProperty, value);
+    }
+
     public TimeSeriesChart()
     {
         ClipToBounds = true;
         SnapsToDevicePixels = true;
         Focusable = false;
         Cursor = Cursors.Cross;
+    }
+
+    private static void OnShowHoverTooltipChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not TimeSeriesChart chart) return;
+        var enabled = (bool)e.NewValue;
+        chart.Cursor = enabled ? Cursors.Cross : Cursors.Arrow;
+        if (!enabled) chart._hoverIndex = -1;
+        chart.InvalidateVisual();
     }
 
     private static void OnPointsChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -111,7 +131,7 @@ public sealed class TimeSeriesChart : FrameworkElement
     {
         base.OnMouseMove(e);
         var points = Points;
-        if (points is null || points.Count == 0) return;
+        if (!ShowHoverTooltip || points is null || points.Count == 0) return;
         var plot = PlotRect();
         var pos = e.GetPosition(this);
         if (pos.X < plot.Left - 8 || pos.X > plot.Right + 8 || pos.Y < plot.Top - 8 || pos.Y > plot.Bottom + 12)
