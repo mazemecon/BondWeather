@@ -96,6 +96,16 @@ public static class ScreenshotRunner
         window.UpdateLayout();
         LogValuationDetail(dividend, app, "open");
         Capture(window, Path.Combine(directory, "12-dividend-valuation-detail.png"));
+        app?.TraceQa($"QA dividend valuation detail rangeOptions={string.Join(",", dividend.ValuationDetailRangeOptions.Select(o => o.Label + (o.IsSelected ? "*" : "")))}; metricCharts={FindDescendants<TimeSeriesChart>(window).Count(c => c.IsVisible && c.Kind == ChartKind.Metric)}");
+        foreach (var key in new[] { "1y", "3y", "5y", "10y", "all" })
+        {
+            dividend.SelectValuationDetailRangeCommand.Execute(key);
+            await Task.Delay(260);
+            window.UpdateLayout();
+            LogValuationDetailRange(dividend, app, key);
+            if (key is "1y" or "3y" or "5y" or "10y")
+                Capture(window, Path.Combine(directory, $"12-dividend-valuation-detail-{key}.png"));
+        }
         dividend.OpenValuationDetailCommand.Execute("spcllhcp");
         await Task.Delay(350);
         window.UpdateLayout();
@@ -235,11 +245,22 @@ public static class ScreenshotRunner
             app?.TraceQa($"QA dividend valuation detail {stage} open={dividend.IsValuationDetailOpen}; card=null");
             return;
         }
-        app?.TraceQa($"QA dividend valuation detail {stage} open={dividend.IsValuationDetailOpen}; id={d.IndexId}; verdict='{d.VerdictText}'; date='{d.ValuationDateText}'; indicators={d.Indicators.Count}");
+        app?.TraceQa($"QA dividend valuation detail {stage} open={dividend.IsValuationDetailOpen}; id={d.IndexId}; verdict='{d.VerdictText}'; date='{d.ValuationDateText}'; indicators={d.Indicators.Count}; footnote='{d.Footnote}'");
         foreach (var item in d.Indicators)
         {
             app?.TraceQa($"QA dividend valuation detail {stage} indicator={item.Key}; value='{item.ValueText}'; percentile='{item.PercentileText}'; median='{item.MedianText}'; points={item.Points.Count}; hasChart={item.HasChart}; sample='{item.SampleText}'");
         }
+    }
+
+    private static void LogValuationDetailRange(DividendViewModel dividend, App? app, string key)
+    {
+        var d = dividend.ValuationDetail;
+        if (d is null) return;
+        var selected = dividend.ValuationDetailRangeOptions.FirstOrDefault(o => o.IsSelected)?.Label ?? "";
+        app?.TraceQa($"QA dividend valuation detail range={key}; selected='{selected}'; id={d.IndexId}; date='{d.ValuationDateText}'; indicators=" +
+                     string.Join(" | ", d.Indicators.Select(i => $"{i.Key}={i.Points.Count}" +
+                         (i.Points.Count > 0 ? $"({i.Points[0].Date:yyyy-MM-dd}~{i.Points[^1].Date:yyyy-MM-dd})" : ""))) +
+                     $"; footnote='{d.Footnote}'");
     }
 
     private static void LogTemperatureDetail(DividendViewModel dividend, App? app, string stage)

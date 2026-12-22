@@ -348,12 +348,15 @@ public sealed class TimeSeriesChart : FrameworkElement
         var decimals = AxisDecimals(step);
         var tickCount = (int)Math.Round((axisMax - axisMin) / step);
         if (tickCount > 20) tickCount = 20;
+        // 估值详情弹窗里的指标曲线很矮（约 66px），纵轴数字会叠在一起：只画水平网格线，不画纵轴文字。
+        var showLabels = Kind != ChartKind.Metric;
         for (var i = 0; i <= tickCount; i++)
         {
             var value = axisMin + i * step;
             if (value > axisMax + step * 0.4) break;
             var py = y(value);
             dc.DrawLine(GridPen, new Point(plot.Left, py), new Point(plot.Right, py));
+            if (!showLabels) continue;
             var axisFont = IsCompact ? 9.5 : 10.5;
             var label = Kind switch
             {
@@ -361,8 +364,6 @@ public sealed class TimeSeriesChart : FrameworkElement
                     value.ToString("F" + Math.Max(2, decimals), CultureInfo.InvariantCulture) + "%", axisFont, UiPalette.Muted, false),
                 ChartKind.Index => Text(
                     value.ToString("F" + Math.Max(2, decimals), CultureInfo.InvariantCulture), axisFont, UiPalette.Muted, false),
-                ChartKind.Metric => Text(
-                    value.ToString("F" + Math.Max(1, decimals), CultureInfo.InvariantCulture), axisFont, UiPalette.Muted, false),
                 ChartKind.Temperature or ChartKind.DividendTemperature => Text(
                     value.ToString("F0", CultureInfo.InvariantCulture) + "°", axisFont, UiPalette.Muted, false),
                 _ => Text(value.ToString("F" + decimals, CultureInfo.InvariantCulture) + "%", axisFont, UiPalette.Muted, false),
@@ -644,7 +645,17 @@ public sealed class TimeSeriesChart : FrameworkElement
         var compact = IsCompact;
         var left = compact ? 48.0 : LeftMargin;
         var right = compact ? 11.0 : RightMargin;
-        if (Kind is ChartKind.Metric or ChartKind.DividendTemperature)
+        if (Kind == ChartKind.Metric)
+        {
+            // 指标曲线不画纵轴文字，左侧只留少量内边距，让曲线横向铺满。
+            var top = compact ? 8.0 : 10.0;
+            var bottom = compact ? 22.0 : 26.0;
+            var metricLeft = compact ? 8.0 : 12.0;
+            return new Rect(metricLeft, top,
+                Math.Max(1, ActualWidth - metricLeft - right),
+                Math.Max(1, ActualHeight - top - bottom));
+        }
+        if (Kind == ChartKind.DividendTemperature)
         {
             // Slim sparkline-like band: keep room for the y-axis and a single x-axis label row.
             var top = compact ? 8.0 : 10.0;

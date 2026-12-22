@@ -1,4 +1,46 @@
-# 验收记录 · BondWeather v1.15.0
+# 验收记录 · BondWeather v1.16.0
+
+验收时间：2026-12-22（北京时间 17:51–17:52 进行界面验收；A 股与港股均已收盘）  
+验收构建：`dist\BondWeather.exe`，63,262,863 字节  
+SHA-256：`80BB9B5DF95F7960542871A715D1A3BD65C4172515E68F5B3A3CE685A1FF9BD7`  
+环境：Windows x64，.NET 9 SDK 9.0.302；WPF Release 自包含单文件发布。
+
+## v1.16.0 本轮需求验收
+
+| 本次指令 | 实现与验证 |
+| --- | --- |
+| 红利估值板块点开的曲线纵轴字体都叠在一起了，把纵轴字体去掉，然后在右上角加上一年三年五年十年全部的历史曲线功能 | ① **去掉纵轴字体**：估值详情弹窗六行曲线使用 `ChartKind.Metric`（高度 66px），原来 `TimeSeriesChart.DrawYAxis` 对每个刻度都绘制纵轴数字，数字上下叠在一起。现改为 `Metric` 曲线只画水平网格线、跳过纵轴文字与纵轴刻度标签，并把 `PlotRect` 的左边距由 62px 收窄为 12px（紧凑模式 8px），曲线横向铺满；横轴日期、悬停 tooltip（日期 + 数值）、分位/中位/底色均保持不变。实测弹窗内 6 张 `Metric` 曲线 `metricCharts=6`，`12-dividend-valuation-detail.png`、`12-dividend-valuation-detail-1y.png`、`13-narrow-dividend-valuation-detail.png` 已核对无纵轴数字、无叠字。② **右上角历史曲线观察区间**：`DividendViewModel` 新增 `ValuationDetailRangeOptions`（`近1年 / 近3年 / 近5年 / 近10年 / 全部`，默认全部）、`SelectValuationDetailRangeCommand`，`DividendView.xaml` 估值详情弹窗头部下方新增一行，左侧说明“指标历史曲线 · 分位与中位按近 10 年窗口计算，不随观察区间变化”，右上角为“观察区间” chips；切换后 `BuildValuationDetail` 对六项指标分别以“该指标最新日期向前 N 年”为下界截取曲线（ROE 按报告期、年线偏离率按指数日线），并同步改写底部说明。实测 H30269（估值数据截至 2026-12-21）：默认全部 `rangeOptions=近1年,近3年,近5年,近10年,全部*`，六项点数 3,162 / 3,162 / 3,162 / 52 / 3,162 / 3,387（2013-12-19 起，年线偏离率 2013-01-11 起）；近1年 242 / 242 / 242 / 5 / 242 / 242（2025-12-22 至 2026-12-21，ROE 2025-09-30 至 2026-09-30）；近3年 726 / 726 / 726 / 13 / 726 / 726（2023-12-21 起）；近5年 1,212 / 1,212 / 1,212 / 21 / 1,212 / 1,212（2021-12-21 起）；近10年 2,428 / 2,428 / 2,428 / 41 / 2,428 / 2,429（2016-12-21 起）；切回全部恢复 3,162 / 52 / 3,387。各区间下分位、中位与温度不变（股息率 4.49% · 10年分位 45% · 中位 4.76%、PE 8.97 · 78%、PB 0.85 · 61%、ROE 8.99% · 2%、股债利差 9.63% · 22%、年线偏离率 +0.66% · 36%、可用权重 100/100 · 温度 70.5° · 偏热 · 高估）；标普红利低波50 弹窗回归正常（可用权重 100/100 · 温度 92.7° · 过热 · 极度高估，PE/PB/股债利差 1,595 点、股息率 1,236 点、年线偏离率 509 点、ROE 无数据）。截图 `12-dividend-valuation-detail.png`、`12-dividend-valuation-detail-1y.png`、`12-dividend-valuation-detail-3y.png`、`12-dividend-valuation-detail-5y.png`、`12-dividend-valuation-detail-10y.png`、`12-dividend-valuation-detail-spcllhcp.png`、`13-narrow-dividend-valuation-detail.png`。 |
+
+### 实现要点（v1.16.0）
+
+- **Controls**：`TimeSeriesChart.DrawYAxis` 对 `ChartKind.Metric` 只画水平网格线、不画纵轴文字（并从 switch 中移除 Metric 的数字分支）；`PlotRect` 中 `Metric` 单独走左侧 12px（紧凑 8px）的窄边距分支。
+- **ViewModel**：`DividendViewModel` 新增 `ValuationDetailRangeDefs`（`1y/3y/5y/10y/all` → 1/3/5/10/0 年）、`_valuationDetailRangeKey`（默认 `all`）、`ValuationDetailRangeOptions`、`SelectValuationDetailRangeCommand`、`SyncValuationDetailRangeOptions`；`BuildValuationDetail(info, m, rangeKey)` 与 `BuildIndicator(..., rangeYears)` 按指标最新日期向前 N 年截取曲线点；底部说明按所选区间动态生成。
+- **Views**：`DividendView.xaml` 估值详情弹窗由 3 行改为 4 行，新增“观察区间” chips 行（`ChipRadioStyle`、`GroupName="ValuationDetailRange"`），指标列表与底部说明依次下移一行。
+- **QA 脚本**：`ScreenshotRunner` 记录 `rangeOptions`、`metricCharts`，依次切换 `1y / 3y / 5y / 10y / all` 并输出 `LogValuationDetailRange`（各指标点数与起止日期、说明文字），新增截图 `12-dividend-valuation-detail-{1y,3y,5y,10y}.png`；窄屏弹窗回归保留。
+- **版本**：`1.16.0` / FileVersion `1.16.0.0`（csproj、build.ps1、侧栏版本行同步）。
+- **测试**：Core 分析与测试用例未改，`dotnet test` 75 项全部通过；新增交互由 `--screenshots` 自动验收覆盖。
+
+### 最终构建验收（v1.16.0）
+
+| 检查 | 结果 |
+| --- | --- |
+| `dotnet test`（核心库） | **75 通过 / 0 失败 / 0 跳过** |
+| 构建 | 删除 `src`、`tests` 下全部 `bin/obj` 与旧 `dist\BondWeather.exe` 后发布，连续做了**两次**干净构建，两次产物大小与 SHA-256 完全一致：`dist\BondWeather.exe` **63,262,863 字节**，SHA-256 `80BB9B5DF95F7960542871A715D1A3BD65C4172515E68F5B3A3CE685A1FF9BD7`（未做另一路径源码副本的二次复建） |
+| `--screenshots` 自动验收（最终 exe，`artifacts\qa_v1160`，17:51–17:52） | 退出码 **0**；无 `last-error.log`；共 59 个文件；1480×980 与 1240×820 截图全部产出；债券页与红利页回归全部通过 |
+| 估值详情弹窗 | 真实点击估值表首行打开 H30269；6 张 `Metric` 曲线无纵轴数字；默认全部：3,162 / 3,162 / 3,162 / 52 / 3,162 / 3,387 点；近1年 242 / 242 / 242 / 5 / 242 / 242；近3年 726 / 726 / 726 / 13 / 726 / 726；近5年 1,212 / 1,212 / 1,212 / 21 / 1,212 / 1,212；近10年 2,428 / 2,428 / 2,428 / 41 / 2,428 / 2,429；分位/中位/温度在切换前后不变；SPCLHCP 弹窗正常；1240×820 弹窗完整 |
+| 债市温度计回归 | `score=82.9; zone='过热 · 高估'`；10年国债 1.521% / 1% / 99 / 29.8°、期限利差 0.467% / 29% / 71 / 14.2°、信用利差 0.501% / 55% / 45 / 9.0°、股债比价 5.02 倍 / 99% / 99 / 29.8°；观察区间近10年 2,500 点（最高 99.0° / 最低 21.1° / 均值 68.3°）、近5年 1,248 点（99.0° / 57.3° / 83.1°）、全部 2,636 点（99.0° / 21.1° / 68.9°）；启动寒冷刻度 40°，滑块 30° → `ColdThreshold=30`，恢复 40° |
+| 红利回归 | 综合 75.8°（偏热 · 高估），六只指数 70.5 / 80.4 / 71.9 / 92.7 / 68.5 / 70.8°；指数温度弹窗 H30269 70.5°（近10年 2,443 / 近5年 1,217 / 全部 3,176 点）；刷新 `withData=6/6; live=0/6; charts=5; valuation='估值数据截至 2026-12-22'; temperature='75.8°'; notice='有 4 只红利指数未更新成功，已保留最近一次可用数据。'` |
+| 本机设置 | 验收后 `settings.json`：`BondThermometerColdThreshold=40`、`DividendThermometerColdThreshold=40` |
+
+### 已知说明（v1.16.0）
+
+- **估值详情弹窗不再显示纵轴刻度数字**：曲线高度仅约 66px，为避免数字重叠，只保留水平网格线；具体数值可通过悬停 tooltip、左侧最新值和分位、以及各行中位数读取。其他图表（指数、债市温度、红利温度等）的纵轴不受影响。
+- **观察区间只作用于曲线展示**：分位、中位数、分位窗口说明与温度始终按近 10 年窗口（不足按全部可得）计算，不随右上角区间切换变化；ROE 按报告期截取，近1年通常只有 5 个报告期。
+- **数据时点**：验收时 H30269 估值截至 2026-12-21，SPCLHCP 截至 2026-12-22；债市温度计 82.9° 来自 17:46 快照（10 年期国债收益率 1.521%），与 v1.15.0 记录的 82.6°（1.515%）差异来自收益率快照更新，权重口径未变。
+
+---
+
+# 历史验收记录 · v1.15.0
 
 验收时间：2026-12-22（北京时间 17:22 前后进行界面验收；A 股与港股均已收盘）  
 验收构建：`dist\BondWeather.exe`，63,261,546 字节  

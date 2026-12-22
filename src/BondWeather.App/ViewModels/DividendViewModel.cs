@@ -189,6 +189,12 @@ public sealed class DividendViewModel : PageViewModelBase
         ("1y", "近1年"), ("3y", "近3年"), ("5y", "近5年"), ("10y", "近10年"), ("all", "全部"),
     ];
 
+    // 估值详情弹窗的历史曲线观察区间：只过滤曲线展示范围，不改变分位、中位与温度。
+    private static readonly (string Key, string Label, int Years)[] ValuationDetailRangeDefs =
+    [
+        ("1y", "近1年", 1), ("3y", "近3年", 3), ("5y", "近5年", 5), ("10y", "近10年", 10), ("all", "全部", 0),
+    ];
+
     private readonly DividendSession _session;
     private readonly AppSettings _settings;
     private string _detailRangeKey = DividendAnalytics.DefaultRangeKey;
@@ -209,6 +215,7 @@ public sealed class DividendViewModel : PageViewModelBase
     private string? _valuationDetailIndexId;
     private bool _isValuationDetailOpen;
     private DividendValuationDetailUi? _valuationDetail;
+    private string _valuationDetailRangeKey = "all";
 
     private double _temperatureScore = double.NaN;
     private string _temperatureZoneLabel = "数据不足";
@@ -239,6 +246,9 @@ public sealed class DividendViewModel : PageViewModelBase
         foreach (var (key, label) in new[] { ("5y", "近5年"), ("10y", "近10年"), ("all", "全部") })
             TemperatureDetailRangeOptions.Add(new OptionUi { Key = key, Label = label });
         SyncTemperatureDetailRangeOptions();
+        foreach (var (key, label, _) in ValuationDetailRangeDefs)
+            ValuationDetailRangeOptions.Add(new OptionUi { Key = key, Label = label });
+        SyncValuationDetailRangeOptions();
         OpenCardCommand = new RelayCommand(p =>
         {
             if (p is not string id || DividendIndexCatalog.All.All(x => x.Id != id)) return;
@@ -255,6 +265,14 @@ public sealed class DividendViewModel : PageViewModelBase
             RebuildValuationDetail();
         });
         CloseValuationDetailCommand = new RelayCommand(_ => IsValuationDetailOpen = false);
+        SelectValuationDetailRangeCommand = new RelayCommand(p =>
+        {
+            if (p is not string key || key == _valuationDetailRangeKey) return;
+            if (ValuationDetailRangeDefs.All(r => r.Key != key)) return;
+            _valuationDetailRangeKey = key;
+            SyncValuationDetailRangeOptions();
+            RebuildValuationDetail();
+        });
         OpenTemperatureDetailCommand = new RelayCommand(p =>
         {
             if (p is not string id || DividendIndexCatalog.All.All(x => x.Id != id)) return;
@@ -287,11 +305,13 @@ public sealed class DividendViewModel : PageViewModelBase
 
     public ObservableCollection<OptionUi> DetailRangeOptions { get; } = [];
     public ObservableCollection<OptionUi> TemperatureDetailRangeOptions { get; } = [];
+    public ObservableCollection<OptionUi> ValuationDetailRangeOptions { get; } = [];
     public ICommand OpenCardCommand { get; }
     public ICommand CloseCardCommand { get; }
     public ICommand SelectDetailRangeCommand { get; }
     public ICommand OpenValuationDetailCommand { get; }
     public ICommand CloseValuationDetailCommand { get; }
+    public ICommand SelectValuationDetailRangeCommand { get; }
     public ICommand OpenTemperatureDetailCommand { get; }
     public ICommand CloseTemperatureDetailCommand { get; }
     public ICommand SelectTemperatureDetailRangeCommand { get; }
@@ -383,6 +403,11 @@ public sealed class DividendViewModel : PageViewModelBase
     private void SyncTemperatureDetailRangeOptions()
     {
         foreach (var option in TemperatureDetailRangeOptions) option.IsSelected = option.Key == _temperatureDetailRangeKey;
+    }
+
+    private void SyncValuationDetailRangeOptions()
+    {
+        foreach (var option in ValuationDetailRangeOptions) option.IsSelected = option.Key == _valuationDetailRangeKey;
     }
 
     private void OnSessionChanged()
@@ -1086,7 +1111,7 @@ public sealed class DividendViewModel : PageViewModelBase
         var series = _session.GetSeries(info.Id);
         var yields = _session.GetTenYearYields();
         var m = DividendValuationAnalytics.Evaluate(info, raw, series?.Points ?? [], yields);
-        ValuationDetail = BuildValuationDetail(info, m);
+        ValuationDetail = BuildValuationDetail(info, m, _valuationDetailRangeKey);
     }
 
     private static string ValuationSourceName(DividendIndexInfo info) =>
@@ -1095,9 +1120,12 @@ public sealed class DividendViewModel : PageViewModelBase
     private static string PercentileLabel(DividendIndicatorStats s) =>
         s.Percentile is null ? "样本不足" : $"{s.PeriodLabel}分位 {s.Percentile.Value:F0}%";
 
-    private static DividendValuationDetailUi BuildValuationDetail(DividendIndexInfo info, DividendValuationMetrics m)
+    private static DividendValuationDetailUi BuildValuationDetail(DividendIndexInfo info, DividendValuationMetrics m, string rangeKey)
     {
         var src = ValuationSourceName(info);
+        var range = ValuationDetailRangeDefs.FirstOrDefault(r => r.Key == rangeKey);
+        var rangeYears = range.Years;
+        var rangeLabel = range.Label ?? "全部";
         static string F2(double v) => v.ToString("F2", Inv);
         static string Pct(double v) => v.ToString("F2", Inv) + "%";
         static string Signed(double v) => UiFormat.SignedPct(v, 2);
@@ -1114,35 +1142,38 @@ public sealed class DividendViewModel : PageViewModelBase
             BuildIndicator("dividend_yield", "股息率", "越高越冷", dy, Pct,
                 dy.Percentile is null ? null : 100 - dy.Percentile,
                 "股息率 = 近 12 个月现金分红 / 指数点位；分位越高代表股息率处于历史高位、估值越冷，热度分 = 100 − 分位。",
-                "交易日", src),
+                "交易日", src, rangeYears),
             BuildIndicator("pe", "市盈率 PE", "越高越热", pe, F2, pe.Percentile,
                 "市盈率 PE(TTM)；分位越高代表估值越贵。温度计中 PE 另按相对近 10 年中位数的偏离计分（±30% 对应 0–100），与「估值位置」共同刻画 PE。",
-                "交易日", src),
+                "交易日", src, rangeYears),
             BuildIndicator("pb", "市净率 PB", "越高越热", pb, F2, pb.Percentile,
                 "市净率 = 指数总市值 / 归母净资产（LF）；分位越高代表估值越贵，热度分 = 分位。",
-                "交易日", src),
+                "交易日", src, rangeYears),
             BuildIndicator("roe", "净资产收益率 ROE", "越高越冷", roe, Pct,
                 roe.Percentile is null ? null : 100 - roe.Percentile,
                 roe.HasValue
                     ? "ROE = 近四个报告期归母净利润 / 归母净资产（季度值）；分位越高代表盈利质量越强、安全边际越足，热度分 = 100 − 分位。"
                     : "公开数据源暂未提供该指数的 ROE：易方达指数直通车覆盖四只中证系指数，数息路不提供 ROE。",
-                "报告期", src),
+                "报告期", src, rangeYears),
             BuildIndicator("spread", "股债利差", "越高越冷", spread, Pct,
                 spread.Percentile is null ? null : 100 - spread.Percentile,
                 m.TenYearYieldPct is { } ty && spread.Value is { } sv
                     ? $"股债利差 = 盈利收益率（100 / PE = {(sv + ty).ToString("F2", Inv)}%）− 10 年期国债收益率（{ty.ToString("F2", Inv)}%，{m.TenYearYieldDate:yyyy-MM-dd}）；分位越低代表股票相对债券越贵，热度分 = 100 − 分位。"
                     : "股债利差 = 盈利收益率（100 / PE）− 10 年期国债收益率。",
-                "交易日", "PE 源 + 10 年期国债"),
+                "交易日", "PE 源 + 10 年期国债", rangeYears),
             BuildIndicator("ma_deviation", "年线偏离率", "越高越热", ma, Signed, ma.Percentile,
                 m.Ma250 is { } ma250 && ma.HasValue
                     ? $"年线偏离率 = 最新点位 / 250 日移动平均线（{ma250.ToString("F2", Inv)}）− 1；热度分按 ±20% 偏离线性折算（0–100），分位越高代表越偏离年线上方。"
                     : "年线偏离率 = 最新点位 / 250 日移动平均线 − 1。",
-                "交易日", "指数日线"),
+                "交易日", "指数日线", rangeYears),
         };
 
         var verdict = m.Temperature is null
             ? "可用指标权重不足 40，暂不给出温度"
             : $"可用权重 {m.AvailableWeight:F0}/100 · 温度 {m.Temperature.Value.ToString("F1", Inv)}° · {m.ZoneLabel}";
+        var curveNote = rangeYears > 0
+            ? $"图表只展示{rangeLabel}（自各指标最新日期向前 {rangeYears} 年）内可得的历史曲线，切换观察区间不改变分位、中位与温度；"
+            : "图表展示全部可得历史曲线；";
         return new DividendValuationDetailUi
         {
             IndexId = info.Id,
@@ -1153,7 +1184,7 @@ public sealed class DividendViewModel : PageViewModelBase
             VerdictText = verdict,
             ZoneBrush = ZoneBrush(m.ZoneKey),
             Indicators = indicators,
-            Footnote = "分位与中位按近 10 年窗口（历史不足按全部可得数据）计算，曲线为全部可得历史；" +
+            Footnote = "分位与中位按近 10 年窗口（历史不足按全部可得数据）计算；" + curveNote +
                        "估值来源：" + (m.Source.Length > 0 ? m.Source : src) + "。",
         };
     }
@@ -1167,7 +1198,8 @@ public sealed class DividendViewModel : PageViewModelBase
         double? heatScore,
         string note,
         string sampleUnit,
-        string sourceLabel)
+        string sourceLabel,
+        int rangeYears)
     {
         if (!stats.HasValue)
         {
@@ -1187,10 +1219,17 @@ public sealed class DividendViewModel : PageViewModelBase
                 ChartMessage = "暂无公开数据",
             };
         }
+        // 观察区间只截取曲线展示范围：以该指标最新日期为锚点向前 N 年；分位 / 中位仍用完整序列。
+        DateTime? cutoff = rangeYears > 0 && stats.Series.Count > 0
+            ? stats.Series[^1].Date.AddYears(-rangeYears)
+            : null;
         var points = new List<ChartPoint>(stats.Series.Count);
         foreach (var point in stats.Series)
+        {
+            if (cutoff is { } from && point.Date < from) continue;
             points.Add(new ChartPoint(point.Date, point.Value, point.Value,
                 TooltipLabel: name, TooltipValue: format(point.Value)));
+        }
         return new DividendValuationIndicatorUi
         {
             Key = key,
