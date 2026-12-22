@@ -39,7 +39,11 @@ public sealed class ValuationViewModel : PageViewModelBase
     private static readonly Brush SpreadChartAccent = UiPalette.Freeze("#C08A45");
 
     private readonly ValuationSession _session;
+    private readonly AppSettings _settings;
     private string _windowKey = "10y";
+    private string _thermometerRangeKey = "10y";
+    private double _coldThreshold = 40;
+    private IReadOnlyList<ThermometerHistoryPoint> _thermometerHistoryAll = [];
     private double _thermometerScore = double.NaN;
     private string _thermometerZoneLabel = "等待数据";
     private Brush _thermometerZoneBrush = UiPalette.Muted;
@@ -72,15 +76,28 @@ public sealed class ValuationViewModel : PageViewModelBase
     private bool _hasEquityBond;
     private IReadOnlyList<ChartPoint> _spreadChartPoints = [];
 
-    public ValuationViewModel(ValuationSession session)
+    public ValuationViewModel(ValuationSession session, AppSettings settings)
     {
         _session = session;
+        _settings = settings;
+        _coldThreshold = Math.Clamp(Math.Round(settings.BondThermometerColdThreshold), 0, 100);
         Eyebrow = "VALUATION  ·  债券估值";
         Title = "债券估值";
         Subtitle = "债市温度计衡量债券自身贵贱，股债性价比比较股票与债券的相对吸引力；两者都基于公开历史数据的历史分位。";
         foreach (var (key, label) in new[] { ("5y", "近5年"), ("10y", "近10年"), ("all", "全部") })
             WindowOptions.Add(new OptionUi { Key = key, Label = label });
         SyncWindowOptions();
+        foreach (var (key, label) in new[] { ("5y", "近5年"), ("10y", "近10年"), ("all", "全部") })
+            ThermometerRangeOptions.Add(new OptionUi { Key = key, Label = label });
+        SyncThermometerRangeOptions();
+        SelectThermometerRangeCommand = new RelayCommand(p =>
+        {
+            if (p is not string key || key == _thermometerRangeKey) return;
+            if (ThermometerRangeOptions.All(o => o.Key != key)) return;
+            _thermometerRangeKey = key;
+            SyncThermometerRangeOptions();
+            ApplyThermometerRange();
+        });
         SelectWindowCommand = new RelayCommand(p =>
         {
             if (p is not string key || key == _windowKey) return;
@@ -96,6 +113,26 @@ public sealed class ValuationViewModel : PageViewModelBase
 
     public ObservableCollection<OptionUi> WindowOptions { get; } = [];
     public ICommand SelectWindowCommand { get; }
+
+    // ---- Observation range of the bond thermometer history chart ----
+    public ObservableCollection<OptionUi> ThermometerRangeOptions { get; } = [];
+    public ICommand SelectThermometerRangeCommand { get; }
+
+    /// <summary>User-defined cold threshold (0-100°): below it the gauge arc and history curve are blue.</summary>
+    public double ColdThreshold
+    {
+        get => _coldThreshold;
+        set
+        {
+            var clamped = Math.Clamp(Math.Round(value), 0, 100);
+            if (!SetProperty(ref _coldThreshold, clamped)) return;
+            Raise(nameof(ColdThresholdText));
+            _settings.BondThermometerColdThreshold = clamped;
+            _settings.Save();
+        }
+    }
+
+    public string ColdThresholdText => $"{_coldThreshold:0}°";
 
     // ---- 债市温度计 ----
     public bool HasThermometer { get => _hasThermometer; private set => SetProperty(ref _hasThermometer, value); }
@@ -140,6 +177,11 @@ public sealed class ValuationViewModel : PageViewModelBase
         foreach (var option in WindowOptions) option.IsSelected = option.Key == _windowKey;
     }
 
+    private void SyncThermometerRangeOptions()
+    {
+        foreach (var option in ThermometerRangeOptions) option.IsSelected = option.Key == _thermometerRangeKey;
+    }
+
     private void OnSessionChanged()
     {
         IsBusy = _session.IsBusy;
@@ -165,6 +207,7 @@ public sealed class ValuationViewModel : PageViewModelBase
             ThermometerVerdictText = "";
             ThermometerScoreText = "--";
             ThermometerComponents = [];
+            _thermometerHistoryAll = [];
             ThermometerHistoryPoints = [];
             ThermometerHistoryRangeText = "";
             ThermometerHistoryStats = "";
@@ -190,13 +233,19 @@ public sealed class ValuationViewModel : PageViewModelBase
         ThermometerBadgeText = _session.IsFromCache ? "缓存 · 中债曲线" : "中债估值曲线";
         ThermometerEmptyText = "";
         RebuildThermometerHistory(inputs);
-        ThermometerSourceLine = $"数据来源：中债金融估值中心收益率曲线（10年/1年/5年国债、5年AAA中短票）  ·  中证指数有限公司（沪深300市盈率）  ·  近{ValuationAnalytics.ThermometerWindowYears}年滚动分位  ·  截至 {result.AsOfDate:yyyy-MM-dd}";
+        ThermometerSourceLine = $"数据来源：中债金融估值中心收益率曲线（10年/1年/5年国债、5年AAA中短票）  ·  中证指数有限公司（沪深300市盈率）  ·  温度按近{ValuationAnalytics.ThermometerWindowYears}年滚动分位计算，观察区间只切换历史温度的展示范围  ·  截至 {result.AsOfDate:yyyy-MM-dd}";
     }
 
     private void RebuildThermometerHistory(ValuationInputs inputs)
     {
-        var history = ValuationAnalytics.AnalyzeThermometerHistory(
+        _thermometerHistoryAll = ValuationAnalytics.AnalyzeThermometerHistory(
             inputs.Treasury10Y, inputs.Treasury1Y, inputs.Treasury5Y, inputs.AaaMtn5Y, inputs.Csi300);
+        ApplyThermometerRange();
+    }
+
+    private void ApplyThermometerRange()
+    {
+        var history = _thermometerHistoryAll;
         if (history.Count < 2)
         {
             ThermometerHistoryPoints = [];
@@ -205,14 +254,18 @@ public sealed class ValuationViewModel : PageViewModelBase
             HasThermometerHistory = false;
             return;
         }
-        ThermometerHistoryPoints = history
+        var years = _thermometerRangeKey switch { "5y" => 5, "10y" => 10, _ => 0 };
+        var cutoff = years > 0 ? history[^1].Date.AddYears(-years) : DateTime.MinValue;
+        var window = years > 0 ? history.Where(p => p.Date >= cutoff).ToList() : history.ToList();
+        if (window.Count < 2) window = history.ToList();
+        ThermometerHistoryPoints = window
             .Select(p => new ChartPoint(p.Date, p.Score, p.Score))
             .ToList();
         HasThermometerHistory = true;
-        var highest = history.MaxBy(p => p.Score)!;
-        var lowest = history.MinBy(p => p.Score)!;
-        var average = history.Average(p => p.Score);
-        ThermometerHistoryRangeText = $"{history[0].Date:yyyy-MM} 至 {history[^1].Date:yyyy-MM}  ·  {history.Count:N0} 个交易日";
+        var highest = window.MaxBy(p => p.Score)!;
+        var lowest = window.MinBy(p => p.Score)!;
+        var average = window.Average(p => p.Score);
+        ThermometerHistoryRangeText = $"{window[0].Date:yyyy-MM} 至 {window[^1].Date:yyyy-MM}  ·  {window.Count:N0} 个交易日";
         ThermometerHistoryStats = $"区间最高 {highest.Score:F1}°（{highest.Date:yyyy-MM-dd}）  ·  最低 {lowest.Score:F1}°（{lowest.Date:yyyy-MM-dd}）  ·  均值 {average:F1}°";
     }
 

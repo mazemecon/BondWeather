@@ -121,6 +121,46 @@ public static class ScreenshotRunner
             await ScrollElementIntoViewAsync(window, temperatureIndexesPanel, 10);
             Capture(window, Path.Combine(directory, "12-dividend-temperature-indexes.png"));
         }
+        app?.TraceQa($"QA dividend temperature coldThreshold='{dividend.ColdThresholdText}' value={dividend.ColdThreshold}");
+
+        // ---- Temperature detail popup: click an index temperature card to see its history ----
+        var temperatureButtons = FindAllButtons(window);
+        var firstTempButton = temperatureButtons.FirstOrDefault(b => b.IsVisible && b.DataContext is DividendTemperatureIndexUi);
+        if (firstTempButton is not null) await InvokeButtonAsync(firstTempButton);
+        else dividend.OpenTemperatureDetailCommand.Execute("h30269");
+        await Task.Delay(450);
+        window.UpdateLayout();
+        LogTemperatureDetail(dividend, app, "open");
+        Capture(window, Path.Combine(directory, "12-dividend-temperature-detail.png"));
+        foreach (var key in new[] { "5y", "all", "10y" })
+        {
+            dividend.SelectTemperatureDetailRangeCommand.Execute(key);
+            await Task.Delay(300);
+            window.UpdateLayout();
+            LogTemperatureDetail(dividend, app, key);
+            if (key is "5y" or "all") Capture(window, Path.Combine(directory, $"12-dividend-temperature-detail-{key}.png"));
+        }
+        dividend.CloseTemperatureDetailCommand.Execute(null);
+        await Task.Delay(250);
+        app?.TraceQa($"QA dividend temperature detail closed={!dividend.IsTemperatureDetailOpen}");
+
+        // Threshold interaction: custom cold threshold is reflected on gauge + curves.
+        var dividendColdSlider = temperatureBlock is null ? null : FindDescendants<Slider>(temperatureBlock).FirstOrDefault();
+        if (dividendColdSlider is not null) dividendColdSlider.Value = 30; else dividend.ColdThreshold = 30;
+        await Task.Delay(250);
+        window.UpdateLayout();
+        var dividendTempThresholds = FindDescendants<TimeSeriesChart>(window)
+            .Where(c => c.Kind == ChartKind.DividendTemperature)
+            .Select(c => c.ColdThreshold).Distinct().ToList();
+        app?.TraceQa($"QA dividend temperature coldThreshold changed='{dividend.ColdThresholdText}' value={dividend.ColdThreshold}; viaSlider={dividendColdSlider is not null}; slider={dividendColdSlider?.Value}; chartThresholds='{string.Join(",", dividendTempThresholds)}'");
+        if (temperatureIndexesPanel is not null)
+        {
+            await ScrollElementIntoViewAsync(window, temperatureIndexesPanel, 10);
+            Capture(window, Path.Combine(directory, "12-dividend-temperature-cold30.png"));
+        }
+        if (dividendColdSlider is not null) dividendColdSlider.Value = 40; else dividend.ColdThreshold = 40;
+        await Task.Delay(200);
+        app?.TraceQa($"QA dividend temperature coldThreshold restored='{dividend.ColdThresholdText}' value={dividend.ColdThreshold}; slider={dividendColdSlider?.Value}");
 
         var scroll = FindBestScrollViewer(window);
         if (scroll is not null && scroll.ScrollableHeight > 40)
@@ -189,8 +229,7 @@ public static class ScreenshotRunner
     }
 
     private static void LogValuationDetail(DividendViewModel dividend, App? app, string stage)
-    {
-        var d = dividend.ValuationDetail;
+    {        var d = dividend.ValuationDetail;
         if (d is null)
         {
             app?.TraceQa($"QA dividend valuation detail {stage} open={dividend.IsValuationDetailOpen}; card=null");
@@ -201,6 +240,20 @@ public static class ScreenshotRunner
         {
             app?.TraceQa($"QA dividend valuation detail {stage} indicator={item.Key}; value='{item.ValueText}'; percentile='{item.PercentileText}'; median='{item.MedianText}'; points={item.Points.Count}; hasChart={item.HasChart}; sample='{item.SampleText}'");
         }
+    }
+
+    private static void LogTemperatureDetail(DividendViewModel dividend, App? app, string stage)
+    {
+        var d = dividend.TemperatureDetail;
+        if (d is null)
+        {
+            app?.TraceQa($"QA dividend temperature detail {stage} open={dividend.IsTemperatureDetailOpen}; card=null");
+            return;
+        }
+        var range = dividend.TemperatureDetailRangeOptions.FirstOrDefault(o => o.IsSelected)?.Label ?? "";
+        app?.TraceQa($"QA dividend temperature detail {stage} open={dividend.IsTemperatureDetailOpen}; id={d.IndexId}; temp='{d.TempText}'; zone='{d.ZoneLabel}'; verdict='{d.VerdictText}'; range='{range}'; points={d.Points.Count}; hasChart={d.HasChart}" +
+                     (d.Points.Count > 0 ? $"; first={d.Points[0].Date:yyyy-MM-dd}; last={d.Points[^1].Date:yyyy-MM-dd}:{d.Points[^1].Value.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)}°" : "") +
+                     $"; rangeText='{d.RangeText}'; stats='{d.StatsText}'");
     }
 
     /// <summary>QA for the 红利 page at the minimum supported window width (1240x820).</summary>
@@ -239,6 +292,13 @@ public static class ScreenshotRunner
             await ScrollElementIntoViewAsync(window, narrowTemperatureIndexes, 10);
             Capture(window, Path.Combine(directory, "13-narrow-dividend-temperature-indexes.png"));
         }
+        dividend.OpenTemperatureDetailCommand.Execute("h30269");
+        await Task.Delay(450);
+        window.UpdateLayout();
+        LogTemperatureDetail(dividend, app, "narrow");
+        Capture(window, Path.Combine(directory, "13-narrow-dividend-temperature-detail.png"));
+        dividend.CloseTemperatureDetailCommand.Execute(null);
+        await Task.Delay(250);
         // Narrow detail popup: the 9 range chips and 5 stat cards (6 for ranges >= 1 year) must fit at 1240px.
         dividend.OpenCardCommand.Execute("h30269");
         await Task.Delay(400);
@@ -560,8 +620,26 @@ public static class ScreenshotRunner
                 await Task.Delay(150);
                 window.UpdateLayout();
                 Capture(window, Path.Combine(directory, "10-valuation-history.png"));
-                app?.TraceQa($"QA temperatureChart visible={tempChart.IsVisible}; height={tempChart.ActualHeight:F0}; points={valuation.ThermometerHistoryPoints.Count}");
+                app?.TraceQa($"QA temperatureChart visible={tempChart.IsVisible}; height={tempChart.ActualHeight:F0}; points={valuation.ThermometerHistoryPoints.Count}; coldThreshold={tempChart.ColdThreshold}");
             }
+            app?.TraceQa($"QA thermometer coldThreshold='{valuation.ColdThresholdText}' value={valuation.ColdThreshold}; rangeOptions={string.Join(",", valuation.ThermometerRangeOptions.Select(o => o.Label + (o.IsSelected ? "*" : "")))}");
+            foreach (var key in new[] { "5y", "all", "10y" })
+            {
+                valuation.SelectThermometerRangeCommand.Execute(key);
+                await Task.Delay(300);
+                window.UpdateLayout();
+                app?.TraceQa($"QA thermometer range={key}; points={valuation.ThermometerHistoryPoints.Count}; rangeText='{valuation.ThermometerHistoryRangeText}'; stats='{valuation.ThermometerHistoryStats}'");
+                if (key is "5y" or "all") Capture(window, Path.Combine(directory, $"10-valuation-history-{key}.png"));
+            }
+            var coldSlider = FindDescendants<Slider>(valuationView).FirstOrDefault();
+            if (coldSlider is not null) coldSlider.Value = 30; else valuation.ColdThreshold = 30;
+            await Task.Delay(300);
+            window.UpdateLayout();
+            app?.TraceQa($"QA thermometer coldThreshold changed='{valuation.ColdThresholdText}' value={valuation.ColdThreshold}; viaSlider={coldSlider is not null}; slider={coldSlider?.Value}");
+            Capture(window, Path.Combine(directory, "10-valuation-history-cold30.png"));
+            if (coldSlider is not null) coldSlider.Value = 40; else valuation.ColdThreshold = 40;
+            await Task.Delay(200);
+            app?.TraceQa($"QA thermometer coldThreshold restored='{valuation.ColdThresholdText}' value={valuation.ColdThreshold}; slider={coldSlider?.Value}");
             var spreadChart = FindDescendants<TimeSeriesChart>(valuationView).FirstOrDefault(c => c.Kind == ChartKind.Spread);
             if (spreadChart is not null)
             {

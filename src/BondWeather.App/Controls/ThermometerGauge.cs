@@ -21,9 +21,18 @@ public sealed class ThermometerGauge : FrameworkElement
     private static readonly Brush TickBrush = UiPalette.Freeze("#B4C3BE");
     private static readonly Brush LabelBrush = UiPalette.Freeze("#8A9B98");
     private static readonly Brush MutedBrush = UiPalette.Freeze("#7F918E");
+    private static readonly Brush ColdTrackBrush = UiPalette.Freeze("#CFE2EF");
+    private static readonly Brush ColdValueBrush = UiPalette.Freeze("#3F86C0");
+    private static readonly Brush ColdMarkerBrush = UiPalette.Freeze("#2B6C9A");
+    private static readonly Pen ColdMarkerPen = CreateMarkerPen();
 
     public static readonly DependencyProperty ScoreProperty = DependencyProperty.Register(
         nameof(Score), typeof(double), typeof(ThermometerGauge),
+        new FrameworkPropertyMetadata(double.NaN, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    /// <summary>User-defined cold threshold (0-100); the arc below it is drawn blue. NaN hides it.</summary>
+    public static readonly DependencyProperty ThresholdProperty = DependencyProperty.Register(
+        nameof(Threshold), typeof(double), typeof(ThermometerGauge),
         new FrameworkPropertyMetadata(double.NaN, FrameworkPropertyMetadataOptions.AffectsRender));
 
     public static readonly DependencyProperty ZoneLabelProperty = DependencyProperty.Register(
@@ -60,6 +69,20 @@ public sealed class ThermometerGauge : FrameworkElement
         set => SetValue(ZoneBrushProperty, value);
     }
 
+    /// <summary>Custom cold threshold; the portion of the arc below it is shown in blue.</summary>
+    public double Threshold
+    {
+        get => (double)GetValue(ThresholdProperty);
+        set => SetValue(ThresholdProperty, value);
+    }
+
+    private static Pen CreateMarkerPen()
+    {
+        var pen = new Pen(ColdMarkerBrush, 2.0) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+        pen.Freeze();
+        return pen;
+    }
+
     protected override void OnRender(DrawingContext dc)
     {
         var width = ActualWidth;
@@ -75,6 +98,8 @@ public sealed class ThermometerGauge : FrameworkElement
         var thickness = 16.0;
         var hasData = !double.IsNaN(Score) && !double.IsInfinity(Score);
         var score = hasData ? Math.Clamp(Score, 0, 100) : 0;
+        var hasThreshold = !double.IsNaN(Threshold) && !double.IsInfinity(Threshold);
+        var threshold = hasThreshold ? Math.Clamp(Threshold, 0, 100) : 0;
 
         // Full arc track.
         var trackPen = new Pen(TrackBrush, thickness)
@@ -85,33 +110,93 @@ public sealed class ThermometerGauge : FrameworkElement
         trackPen.Freeze();
         dc.DrawGeometry(null, trackPen, ArcGeometry(cx, cy, radius, 0, 100));
 
-        // Colour arc for the filled portion (blue -> teal -> gold -> orange -> red).
-        if (hasData && score > 0.2)
+        // The part of the track below the cold threshold is tinted blue (cold).
+        if (hasThreshold && threshold > 0.2)
         {
-            var gradient = new LinearGradientBrush
-            {
-                StartPoint = new Point(0, 0),
-                EndPoint = new Point(1, 0),
-            };
-            gradient.GradientStops.Add(new GradientStop(UiPalette.Freeze("#4A86AD").Color, 0.00));
-            gradient.GradientStops.Add(new GradientStop(UiPalette.Freeze("#57A39B").Color, 0.28));
-            gradient.GradientStops.Add(new GradientStop(UiPalette.Freeze("#CFA854").Color, 0.52));
-            gradient.GradientStops.Add(new GradientStop(UiPalette.Freeze("#DC8A4C").Color, 0.76));
-            gradient.GradientStops.Add(new GradientStop(UiPalette.Freeze("#D25640").Color, 1.00));
-            gradient.Freeze();
-            var valuePen = new Pen(gradient, thickness)
+            var coldTrackPen = new Pen(ColdTrackBrush, thickness)
             {
                 StartLineCap = PenLineCap.Round,
                 EndLineCap = PenLineCap.Round,
             };
-            valuePen.Freeze();
-            dc.DrawGeometry(null, valuePen, ArcGeometry(cx, cy, radius, 0, score));
+            coldTrackPen.Freeze();
+            dc.DrawGeometry(null, coldTrackPen, ArcGeometry(cx, cy, radius, 0, threshold));
+        }
+
+        // Colour arc for the filled portion: blue (cold) below the threshold, warm gradient above.
+        if (hasData && score > 0.2)
+        {
+            if (hasThreshold)
+            {
+                var coldEnd = Math.Min(score, threshold);
+                if (coldEnd > 0.2)
+                {
+                    var coldPen = new Pen(ColdValueBrush, thickness)
+                    {
+                        StartLineCap = PenLineCap.Round,
+                        EndLineCap = PenLineCap.Round,
+                    };
+                    coldPen.Freeze();
+                    dc.DrawGeometry(null, coldPen, ArcGeometry(cx, cy, radius, 0, coldEnd));
+                }
+                if (score > threshold)
+                {
+                    var warmStart = Math.Max(threshold, 0);
+                    var gradient = new LinearGradientBrush
+                    {
+                        StartPoint = new Point(0, 0),
+                        EndPoint = new Point(1, 0),
+                    };
+                    gradient.GradientStops.Add(new GradientStop(UiPalette.Freeze("#CFA854").Color, 0.00));
+                    gradient.GradientStops.Add(new GradientStop(UiPalette.Freeze("#DC8A4C").Color, 0.45));
+                    gradient.GradientStops.Add(new GradientStop(UiPalette.Freeze("#D25640").Color, 1.00));
+                    gradient.Freeze();
+                    var warmPen = new Pen(gradient, thickness)
+                    {
+                        StartLineCap = warmStart > 0.2 ? PenLineCap.Flat : PenLineCap.Round,
+                        EndLineCap = PenLineCap.Round,
+                    };
+                    warmPen.Freeze();
+                    dc.DrawGeometry(null, warmPen, ArcGeometry(cx, cy, radius, warmStart, score));
+                }
+            }
+            else
+            {
+                var gradient = new LinearGradientBrush
+                {
+                    StartPoint = new Point(0, 0),
+                    EndPoint = new Point(1, 0),
+                };
+                gradient.GradientStops.Add(new GradientStop(UiPalette.Freeze("#4A86AD").Color, 0.00));
+                gradient.GradientStops.Add(new GradientStop(UiPalette.Freeze("#57A39B").Color, 0.28));
+                gradient.GradientStops.Add(new GradientStop(UiPalette.Freeze("#CFA854").Color, 0.52));
+                gradient.GradientStops.Add(new GradientStop(UiPalette.Freeze("#DC8A4C").Color, 0.76));
+                gradient.GradientStops.Add(new GradientStop(UiPalette.Freeze("#D25640").Color, 1.00));
+                gradient.Freeze();
+                var valuePen = new Pen(gradient, thickness)
+                {
+                    StartLineCap = PenLineCap.Round,
+                    EndLineCap = PenLineCap.Round,
+                };
+                valuePen.Freeze();
+                dc.DrawGeometry(null, valuePen, ArcGeometry(cx, cy, radius, 0, score));
+            }
         }
 
         DrawTicks(dc, cx, cy, radius);
+        if (hasThreshold) DrawThresholdMarker(dc, cx, cy, radius, thickness, threshold);
         DrawScaleLabels(dc, cx, cy, radius);
         if (hasData) DrawNeedle(dc, cx, cy, radius, score);
         DrawCenterText(dc, cx, cy, hasData, score);
+    }
+
+    private void DrawThresholdMarker(DrawingContext dc, double cx, double cy, double radius, double thickness, double threshold)
+    {
+        var outer = PointOnArc(cx, cy, radius + thickness / 2 + 5, threshold);
+        var inner = PointOnArc(cx, cy, radius - thickness / 2 - 5, threshold);
+        dc.DrawLine(ColdMarkerPen, outer, inner);
+        var halo = new Pen(Brushes.White, 1.4);
+        halo.Freeze();
+        dc.DrawEllipse(ColdMarkerBrush, halo, outer, 3.6, 3.6);
     }
 
     private void DrawTicks(DrawingContext dc, double cx, double cy, double radius)

@@ -28,6 +28,11 @@ public sealed class TimeSeriesChart : FrameworkElement
     private static readonly Pen CrosshairPen = FreezeDashedPen("#91A6A0", 1.0);
     private static readonly Pen BaselinePen = FreezeDashedPen("#9FB1AC", 1.0);
     private static readonly Pen ThresholdPen = FreezeDashedPen("#D85742", 1.4);
+    private static readonly Pen ColdThresholdPen = FreezeDashedPen("#2E6C9B", 1.5);
+    private static readonly Pen ColdCurvePen = CreateColdCurvePen();
+    private static readonly Brush ColdZoneFill = UiPalette.Freeze("#265B9BD5");
+    private static readonly Brush ColdCurveBrush = UiPalette.Freeze("#3F86C0");
+    private static readonly Brush ColdLabelBrush = UiPalette.Freeze("#2B6C9A");
     private static readonly Brush TooltipFill = UiPalette.Freeze("#F3142B37");
     private static readonly Brush TooltipStroke = UiPalette.Freeze("#445E68");
     private static readonly (double Low, double High, Brush Fill)[] TemperatureBands =
@@ -69,6 +74,14 @@ public sealed class TimeSeriesChart : FrameworkElement
         nameof(ShowHoverTooltip), typeof(bool), typeof(TimeSeriesChart),
         new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsRender, OnShowHoverTooltipChanged));
 
+    /// <summary>
+    /// User-defined cold threshold (0-100) for temperature charts: the area and curve
+    /// below it are drawn blue (cold). NaN or any other <see cref="ChartKind"/> hides it.
+    /// </summary>
+    public static readonly DependencyProperty ColdThresholdProperty = DependencyProperty.Register(
+        nameof(ColdThreshold), typeof(double), typeof(TimeSeriesChart),
+        new FrameworkPropertyMetadata(double.NaN, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public IReadOnlyList<ChartPoint>? Points
     {
         get => (IReadOnlyList<ChartPoint>?)GetValue(PointsProperty);
@@ -103,6 +116,21 @@ public sealed class TimeSeriesChart : FrameworkElement
     {
         get => (bool)GetValue(ShowHoverTooltipProperty);
         set => SetValue(ShowHoverTooltipProperty, value);
+    }
+
+    /// <summary>Custom cold threshold for temperature charts; below it the curve is blue.</summary>
+    public double ColdThreshold
+    {
+        get => (double)GetValue(ColdThresholdProperty);
+        set => SetValue(ColdThresholdProperty, value);
+    }
+
+    private bool TryGetColdThreshold(out double threshold)
+    {
+        threshold = ColdThreshold;
+        return Kind is ChartKind.Temperature or ChartKind.DividendTemperature
+               && !double.IsNaN(threshold) && !double.IsInfinity(threshold)
+               && threshold >= 0 && threshold <= 100;
     }
 
     public TimeSeriesChart()
@@ -185,7 +213,17 @@ public sealed class TimeSeriesChart : FrameworkElement
             ? plot.Left + plot.Width / 2
             : plot.Left + plot.Width * index / (points.Count - 1.0);
 
-        if (Kind is ChartKind.Temperature or ChartKind.DividendTemperature) DrawTemperatureBands(dc, plot, Y);
+        if (Kind is ChartKind.Temperature or ChartKind.DividendTemperature)
+        {
+            DrawTemperatureBands(dc, plot, Y);
+            if (TryGetColdThreshold(out var coldZone))
+            {
+                // Everything below the user's cold threshold is tinted blue.
+                var coldY = Y(coldZone);
+                if (coldY < plot.Bottom)
+                    dc.DrawRectangle(ColdZoneFill, null, new Rect(plot.Left, coldY, plot.Width, plot.Bottom - coldY));
+            }
+        }
         DrawYAxis(dc, plot, axisMin, axisMax, step, Y);
         DrawXAxis(dc, plot, points, X);
         if (!double.IsNaN(BaselineValue) && !double.IsInfinity(BaselineValue)
@@ -243,8 +281,66 @@ public sealed class TimeSeriesChart : FrameworkElement
         dc.DrawEllipse(Brushes.White, null, new Point(lastX, lastY), 5.2, 5.2);
         dc.DrawEllipse(accent, null, new Point(lastX, lastY), 3.4, 3.4);
 
+        if (TryGetColdThreshold(out var cold))
+        {
+            DrawColdOverlay(dc, plot, points, X, Y, baseline, cold, lastX, lastY);
+        }
+
         if (_hoverIndex >= 0 && _hoverIndex < points.Count)
             DrawHover(dc, plot, points, _hoverIndex, X, Y, accent);
+    }
+
+    /// <summary>
+    /// Repaints the part of the area and curve below the cold threshold in blue and
+    /// draws the threshold line + label on top.
+    /// </summary>
+    private void DrawColdOverlay(DrawingContext dc, Rect plot, IReadOnlyList<ChartPoint> points,
+        Func<int, double> x, Func<double, double> y, double baseline, double cold, double lastX, double lastY)
+    {
+        var coldY = y(cold);
+        var clipTop = Math.Clamp(coldY, plot.Top, plot.Bottom);
+        var height = plot.Bottom - clipTop;
+        if (height > 0.5 && coldY < plot.Bottom)
+        {
+            dc.PushClip(new RectangleGeometry(new Rect(plot.Left - 1, clipTop, plot.Width + 2, height + 1)));
+            if (points.Count > 1)
+            {
+                var areaFill = new LinearGradientBrush(
+                    Color.FromArgb(74, 63, 134, 192),
+                    Color.FromArgb(6, 63, 134, 192), 90);
+                areaFill.Freeze();
+                dc.DrawGeometry(areaFill, null, BuildArea(points, x, y, baseline));
+                dc.DrawGeometry(null, ColdCurvePen, BuildLine(points, x, y));
+            }
+            if (points[^1].Value <= cold)
+            {
+                dc.DrawEllipse(Brushes.White, null, new Point(lastX, lastY), 5.2, 5.2);
+                dc.DrawEllipse(ColdCurveBrush, null, new Point(lastX, lastY), 3.4, 3.4);
+            }
+            dc.Pop();
+        }
+
+        dc.DrawLine(ColdThresholdPen, new Point(plot.Left, coldY), new Point(plot.Right, coldY));
+        var compact = IsCompact || ActualHeight < 120;
+        var text = (compact ? "" : "寒冷刻度 ") + cold.ToString("0.#", CultureInfo.InvariantCulture) + "°";
+        var label = Text(text, compact ? 9.5 : 10, ColdLabelBrush, true);
+        var labelTop = coldY - label.Height - 2 >= plot.Top + 1 ? coldY - label.Height - 2 : coldY + 2;
+        labelTop = Math.Clamp(labelTop, plot.Top + 1, Math.Max(plot.Top + 1, plot.Bottom - label.Height - 1));
+        var rect = new Rect(plot.Right - label.Width - 9, labelTop, label.Width + 7, label.Height);
+        dc.DrawRectangle(UiPalette.Freeze("#EFFFFFFF"), null, rect);
+        dc.DrawText(label, new Point(rect.Left + 3.5, rect.Top));
+    }
+
+    private static Pen CreateColdCurvePen()
+    {
+        var pen = new Pen(UiPalette.Freeze("#3F86C0"), 2.25)
+        {
+            LineJoin = PenLineJoin.Round,
+            StartLineCap = PenLineCap.Round,
+            EndLineCap = PenLineCap.Round,
+        };
+        pen.Freeze();
+        return pen;
     }
 
     private void DrawYAxis(DrawingContext dc, Rect plot, double axisMin, double axisMax, double step, Func<double, double> y)

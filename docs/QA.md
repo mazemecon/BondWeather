@@ -1,4 +1,48 @@
-# 验收记录 · BondWeather v1.13.0
+# 验收记录 · BondWeather v1.14.0
+
+验收时间：2026-12-22（北京时间 16:51–16:52 进行界面验收；A 股与港股均已收盘）  
+验收构建：`dist\BondWeather.exe`，63,261,570 字节  
+SHA-256：`2FA603DC02F7E0908F6754A47CA2503439E604BA616387291C9CEDF068288D54`  
+环境：Windows x64，.NET 9 SDK 9.0.302；WPF Release 自包含单文件发布。
+
+## v1.14.0 本轮需求验收
+
+| 本次指令 | 实现与验证 |
+| --- | --- |
+| 1. 红利温度计那里，6 个指数加上鼠标点击指数卡片弹出新窗口的功能，新窗口会显示这个指数的历史温度 | 六张“各指数历史温度与当前温度”卡片改为 `Button`（`ClickableCardButtonStyle`，无悬停提示框），绑定 `OpenTemperatureDetailCommand`（参数 `IndexId`），卡片标题追加“历史 ›”提示。新增温度详情弹窗（`IsTemperatureDetailOpen` / `TemperatureDetail`，`Panel.ZIndex=26`）：头部为指数名称、代码与市场徽章、全称、当前温度与档位（按档位配色）徽章、关闭按钮；其下为“当前 xx° · 档位 · 权重 100%”与观察区间 chips；中间为 300px 高历史温度大图（`ChartKind.DividendTemperature`，0–100° 固定刻度、五档色带、悬停显示日期/温度/区间）；底部给出区间起止、交易日数、最高/最低/均值与口径说明。验收通过**真实按钮点击**第一张卡片打开（`id=h30269; temp='70.5°'; zone='偏热 · 高估'; verdict='当前 70.5° · 偏热 · 高估 · 权重 100%'`），`12-dividend-temperature-detail.png` 已核对。 |
+| 2. 债市温度计的观察区间也显示 5 年、10 年、全部，红利温度计指数卡片点击弹窗之后的观察区间也显示 5 年、10 年、全部 | ① 债市温度计“历史温度走势”卡片右上角新增“观察区间” chips：`近5年 / 近10年 / 全部`（默认近10年），`SelectThermometerRangeCommand` 仅过滤全量历史温度（`AnalyzeThermometerHistory` 结果）的展示范围并重算区间文字与最高/最低/均值；当前温度与分项仍按近 5 年滚动分位定义（来源行注明“观察区间只切换历史温度的展示范围”）。实测：近10年 2,500 点（2016-12 至 2026-12，最高 98.9° · 最低 22.1° · 均值 69.1°）→ 近5年 1,248 点（2021-12 起，最高 98.9° · 最低 55.7° · 均值 83.0°）→ 全部 2,635 点（2016-06 起，最高 98.9° · 最低 22.1° · 均值 69.8°）→ 切回近10年 2,500 点。② 红利指数温度弹窗新增“观察区间” chips：`近5年 / 近10年 / 全部`（默认近10年），切换后按最新温度日期向前 5/10 年过滤该指数历史温度并重算统计。实测 H30269：近10年 2,443 点（2016-12-21 起，最高 96.4° · 最低 8.8° · 均值 47.9°）、近5年 1,217 点（2021-12-21 起，最高 79.5° · 最低 8.8° · 均值 43.8°）、全部 3,176 点（2013-12-20 起，最高 99.1° · 最低 8.8° · 均值 51.4°）。截图 `10-valuation-history-5y.png`、`10-valuation-history-all.png`、`12-dividend-temperature-detail-5y.png`、`12-dividend-temperature-detail-all.png` 已核对。 |
+| 3. 债市温度计和红利温度计都加上一个用户可以自定义的刻度线，刻度线以下的部分用蓝色显示，表示寒冷 | ① 设置：`AppSettings` 新增 `BondThermometerColdThreshold` / `DividendThermometerColdThreshold`（默认 40°，保存到本机 `settings.json`，重启保留）；两处仪表盘卡片下方各新增“寒冷刻度线”滑块（0–100，步长 1，拖动即时生效）。② 仪表盘：`ThermometerGauge.Threshold`（默认 NaN 隐藏）；刻度线以下轨道染为浅蓝、填充弧 0→刻度为蓝色（>刻度部分为暖色渐变），并在刻度处画蓝色刻度标记。③ 历史曲线：`TimeSeriesChart.ColdThreshold`（仅 `Temperature` / `DividendTemperature` 生效）；刻度线以下覆盖淡蓝色带，曲线位于阈值以下的部分以蓝色曲线 + 蓝色渐变面积重绘，并绘制蓝色虚线及“寒冷刻度 xx°”标签（小卡片只显示“xx°”）；债市历史曲线、红利六张指数卡片小曲线、指数温度弹窗大曲线全部生效。实测：拖动滑块到 30° → 债市 `ColdThreshold=30` 且图表属性为 30、红利 `ColdThreshold=30` 且页面全部 `DividendTemperature` 曲线 `ColdThreshold=30`；再拖回 40°（`settings.json` 回执两项均为 40）。截图 `10-valuation-history-cold30.png`、`12-dividend-temperature-cold30.png`、`10-valuation-top.png` 已核对。 |
+
+### 实现要点（v1.14.0）
+
+- **Controls**：`ThermometerGauge` 新增 `Threshold` DP 与蓝色冷段/刻度标记绘制；`TimeSeriesChart` 新增 `ColdThreshold` DP、`DrawColdOverlay`（裁剪到阈值以下的蓝色面积+曲线重绘、阈值虚线与标签、小图紧凑标签）与冷色带底色。
+- **App / ViewModel**：`ValuationViewModel` 新增 `ThermometerRangeOptions` / `SelectThermometerRangeCommand` / `ColdThreshold` / `ColdThresholdText`（注入 `AppSettings`），`RebuildThermometerHistory` 拆分全量历史与 `ApplyThermometerRange`；`DividendViewModel` 新增 `OpenTemperatureDetailCommand` / `CloseTemperatureDetailCommand` / `SelectTemperatureDetailRangeCommand` / `TemperatureDetailRangeOptions` / `IsTemperatureDetailOpen` / `TemperatureDetail`（`DividendTemperatureDetailUi`）/ `ColdThreshold`，`DividendTemperatureIndexUi` 新增 `IndexId`，`RebuildTemperatureDetail` 按观察区间过滤并生成统计；`MainViewModel` 将 `settings` 传入两个 VM。
+- **Views**：`ValuationView.xaml` 温度计仪表盘卡片加入滑块，历史温度走势头部加入观察区间 chips、底部增加区间文字与统计、图表绑定 `ColdThreshold`；`DividendView.xaml` 仪表盘加入滑块、指数卡片改为可点击按钮并绑定 `ColdThreshold`、新增温度详情弹窗；两个视图更新功能说明文字。
+- **QA 脚本**：`ScreenshotRunner` 记录 `coldThreshold`、`range`、`points`、`rangeText`、`stats`，真实拖动 `Slider` 到 30° 再恢复 40°，点击真实温度卡片打开弹窗；新增截图 `12-dividend-temperature-detail{,-5y,-all}.png`、`12-dividend-temperature-cold30.png`、`10-valuation-history-{5y,all,cold30}.png`、`13-narrow-dividend-temperature-detail.png`。
+- **版本**：`1.14.0` / FileVersion `1.14.0.0`（csproj、build.ps1、侧栏版本行同步）。
+- **测试**：Core 分析未改，`dotnet test` 75 项全部通过（沿用 v1.13.0 用例）；新增交互均由 `--screenshots` 自动界面验收覆盖。
+
+### 最终构建验收（v1.14.0）
+
+| 检查 | 结果 |
+| --- | --- |
+| `dotnet test`（核心库） | **75 通过 / 0 失败 / 0 跳过** |
+| 构建 | 删除 `src`、`tests` 下全部 `bin/obj` 后运行 `build.ps1`；`dist\BondWeather.exe` **63,261,570 字节**，SHA-256 `2FA603DC02F7E0908F6754A47CA2503439E604BA616387291C9CEDF068288D54`（单次干净构建，未做另一路径副本二次复建） |
+| `--screenshots` 自动验收（最终 exe，`artifacts\qa_v1140`，16:51–16:52） | 退出码 **0**；无 `last-error.log`；共 55 个文件；1480×980 与 1240×820 截图全部产出；债券页回归全部通过 |
+| 债市温度计 | `score=79.8; zone='偏热 · 偏高'; components=4`（10年国债 1.515% / 0% / 100 / 34.8°、期限利差 0.467% / 28% / 72 / 14.3°、信用利差 0.512% / 57% / 43 / 10.8°、股债比价 5.02 倍 / 99% / 99 / 19.9°）；观察区间默认近10年（2,500 点，2016-12 至 2026-12，最高 98.9° / 最低 22.1° / 均值 69.1°），近5年 1,248 点（2021-12 起，最高 98.9° / 最低 55.7° / 均值 83.0°），全部 2,635 点（2016-06 起，最高 98.9° / 最低 22.1° / 均值 69.8°），切回近10年 2,500 点；滑块 30° → `ColdThreshold=30`、图表 `coldThreshold=30`，恢复 40° |
+| 红利温度计 | `score='75.8°'; zone='偏热 · 高估'; verdict='综合 6/6 只指数，红利低波整体处于「偏热 · 高估」区间。'; components=7; indexes=6`；卡片点击弹窗 H30269 当前 70.5°（权重 100%），近10年 2,443 点 / 近5年 1,217 点 / 全部 3,176 点；六只指数历史温度点数 3,176 / 1,622 / 2,338 / 1,594 / 414 / 868（标普红利低波50 因数息路估值更新至 2026-12-22 变为 92.7°）；分项：估值位置 20.4% · 88° · +17.8°、股息率 20.4% · 73° · +14.9°、股债利差 20.4% · 82° · +16.6°、年线偏离率 15.3% · 55° · +8.4°、ROE 3.3% · 94° · +3.1°、PE 10.2% · 86° · +8.8°、PB 10.2% · 61° · +6.2°（合计 75.8°）；滑块 30° → `ColdThreshold=30`、全部温度曲线 `chartThresholds='30'`，恢复 40° |
+| 估值 / 刷新 / 窄屏回归 | 估值数据截至 2026-12-22；H30269 行 `4.49% (10年分位 45%) | 8.97 (78%) | 0.85 (61%) | 8.99% (2%) | 9.63% (22%) | 78% (偏高) | +0.66% (36%)`；SPCLLHCP 当日更新 `4.15% (近5.1年分位 1%) | 9.75 (98%) | 0.93 (98%) | — | 8.74% (3%) | 98% | +5.66% (85%)`；刷新后 `withData=6/6; charts=5; valuation='估值数据截至 2026-12-22'; temperature='75.8°'; error=''`（中证日线限流，4 只保留缓存并提示）；1240×820 下 `13-narrow-dividend-temperature-detail.png` 等窄屏截图完整 |
+| 本机设置 | 验收后 `settings.json`：`BondThermometerColdThreshold=40`、`DividendThermometerColdThreshold=40`（滑块拖动已恢复默认值） |
+
+### 已知说明（v1.14.0）
+
+- **观察区间的含义**：债市温度计的观察区间只改变历史温度曲线的展示范围与区间统计，当前温度与分项仍按近 5 年滚动分位定义；红利指数温度弹窗的观察区间只过滤该指数已有历史温度的展示范围，不重新计算温度。
+- **寒冷刻度线**：默认 40°（对应红利温度“偏冷 / 中性”分界）；刻度线与滑块为纯展示设置，不参与温度计算。刻度值分别持久化到本机 `settings.json`，不影响其他设置。
+- **中证日线限流**：验收时（16:51 前后）中证指数日线接口仍对当前 IP 临时限流，4 只中证系指数保留缓存并提示“有 4 只红利指数未更新成功，已保留最近一次可用数据”；估值（易方达 / 数息路）与温度计算不受影响。
+
+---
+
+# 历史验收记录 · v1.13.0
 
 验收时间：2026-12-22（北京时间 15:57–15:58 进行界面验收；A 股与港股均已收盘）  
 验收构建：`dist\BondWeather.exe`，63,254,381 字节  

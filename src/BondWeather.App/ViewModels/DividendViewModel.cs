@@ -136,6 +136,7 @@ public sealed class DividendTemperatureComponentUi
 /// <summary>One index's temperature card under the gauge: current temperature, zone and history curve.</summary>
 public sealed class DividendTemperatureIndexUi
 {
+    public required string IndexId { get; init; }
     public required string Name { get; init; }
     public required string TempText { get; init; }
     public required string ZoneLabel { get; init; }
@@ -147,6 +148,25 @@ public sealed class DividendTemperatureIndexUi
     public bool HasHistory => Points.Count > 1;
     public string HistoryText { get; init; } = "";
     public string ChartMessage { get; init; } = "暂无历史温度";
+}
+
+/// <summary>Popup content opened by clicking a temperature index card: this index's history.</summary>
+public sealed class DividendTemperatureDetailUi
+{
+    public required string IndexId { get; init; }
+    public required string Name { get; init; }
+    public required string FullName { get; init; }
+    public required string CodeAndMarket { get; init; }
+    public required string TempText { get; init; }
+    public required string ZoneLabel { get; init; }
+    public required Brush ZoneBrush { get; init; }
+    public required string VerdictText { get; init; }
+    public required IReadOnlyList<ChartPoint> Points { get; init; }
+    public bool HasChart => Points.Count > 1;
+    public string ChartMessage { get; init; } = "暂无历史温度";
+    public required string RangeText { get; init; }
+    public required string StatsText { get; init; }
+    public string Footnote { get; init; } = "";
 }
 
 /// <summary>
@@ -170,6 +190,7 @@ public sealed class DividendViewModel : PageViewModelBase
     ];
 
     private readonly DividendSession _session;
+    private readonly AppSettings _settings;
     private string _detailRangeKey = DividendAnalytics.DefaultRangeKey;
     private string? _detailIndexId;
     private bool _isDetailOpen;
@@ -197,15 +218,27 @@ public sealed class DividendViewModel : PageViewModelBase
     private IReadOnlyList<DividendTemperatureComponentUi> _temperatureComponents = [];
     private IReadOnlyList<DividendTemperatureIndexUi> _temperatureIndexes = [];
     private string _temperatureNote = "";
+    private double _coldThreshold = 40;
+    private IReadOnlyDictionary<string, DividendIndexTemperature> _temperatureById =
+        new Dictionary<string, DividendIndexTemperature>();
+    private string? _temperatureDetailIndexId;
+    private bool _isTemperatureDetailOpen;
+    private DividendTemperatureDetailUi? _temperatureDetail;
+    private string _temperatureDetailRangeKey = "10y";
 
-    public DividendViewModel(DividendSession session)
+    public DividendViewModel(DividendSession session, AppSettings settings)
     {
         _session = session;
+        _settings = settings;
+        _coldThreshold = Math.Clamp(Math.Round(settings.DividendThermometerColdThreshold), 0, 100);
         Eyebrow = "DIVIDEND  ·  红利";
         Title = "红利";
         foreach (var (key, label) in DetailRangeDefs)
             DetailRangeOptions.Add(new OptionUi { Key = key, Label = label });
         SyncDetailRangeOptions();
+        foreach (var (key, label) in new[] { ("5y", "近5年"), ("10y", "近10年"), ("all", "全部") })
+            TemperatureDetailRangeOptions.Add(new OptionUi { Key = key, Label = label });
+        SyncTemperatureDetailRangeOptions();
         OpenCardCommand = new RelayCommand(p =>
         {
             if (p is not string id || DividendIndexCatalog.All.All(x => x.Id != id)) return;
@@ -222,6 +255,22 @@ public sealed class DividendViewModel : PageViewModelBase
             RebuildValuationDetail();
         });
         CloseValuationDetailCommand = new RelayCommand(_ => IsValuationDetailOpen = false);
+        OpenTemperatureDetailCommand = new RelayCommand(p =>
+        {
+            if (p is not string id || DividendIndexCatalog.All.All(x => x.Id != id)) return;
+            _temperatureDetailIndexId = id;
+            IsTemperatureDetailOpen = true;
+            RebuildTemperatureDetail();
+        });
+        CloseTemperatureDetailCommand = new RelayCommand(_ => IsTemperatureDetailOpen = false);
+        SelectTemperatureDetailRangeCommand = new RelayCommand(p =>
+        {
+            if (p is not string key || key == _temperatureDetailRangeKey) return;
+            if (TemperatureDetailRangeOptions.All(o => o.Key != key)) return;
+            _temperatureDetailRangeKey = key;
+            SyncTemperatureDetailRangeOptions();
+            RebuildTemperatureDetail();
+        });
         SelectDetailRangeCommand = new RelayCommand(p =>
         {
             if (p is not string key || key == _detailRangeKey) return;
@@ -237,11 +286,15 @@ public sealed class DividendViewModel : PageViewModelBase
     }
 
     public ObservableCollection<OptionUi> DetailRangeOptions { get; } = [];
+    public ObservableCollection<OptionUi> TemperatureDetailRangeOptions { get; } = [];
     public ICommand OpenCardCommand { get; }
     public ICommand CloseCardCommand { get; }
     public ICommand SelectDetailRangeCommand { get; }
     public ICommand OpenValuationDetailCommand { get; }
     public ICommand CloseValuationDetailCommand { get; }
+    public ICommand OpenTemperatureDetailCommand { get; }
+    public ICommand CloseTemperatureDetailCommand { get; }
+    public ICommand SelectTemperatureDetailRangeCommand { get; }
 
     // ---- Block 1: intraday trend cards ----
     public IReadOnlyList<DividendIndexCardUi> Cards { get => _cards; private set => SetProperty(ref _cards, value); }
@@ -275,6 +328,26 @@ public sealed class DividendViewModel : PageViewModelBase
     public IReadOnlyList<DividendTemperatureIndexUi> TemperatureIndexes { get => _temperatureIndexes; private set => SetProperty(ref _temperatureIndexes, value); }
     public string TemperatureNote { get => _temperatureNote; private set => SetProperty(ref _temperatureNote, value); }
 
+    /// <summary>User-defined cold threshold (0-100°): below it the gauge arc and history curves are blue.</summary>
+    public double ColdThreshold
+    {
+        get => _coldThreshold;
+        set
+        {
+            var clamped = Math.Clamp(Math.Round(value), 0, 100);
+            if (!SetProperty(ref _coldThreshold, clamped)) return;
+            Raise(nameof(ColdThresholdText));
+            _settings.DividendThermometerColdThreshold = clamped;
+            _settings.Save();
+        }
+    }
+
+    public string ColdThresholdText => $"{_coldThreshold:0}°";
+
+    // ---- Temperature detail popup (click an index temperature card) ----
+    public bool IsTemperatureDetailOpen { get => _isTemperatureDetailOpen; private set => SetProperty(ref _isTemperatureDetailOpen, value); }
+    public DividendTemperatureDetailUi? TemperatureDetail { get => _temperatureDetail; private set => SetProperty(ref _temperatureDetail, value); }
+
     /// <summary>Manual refresh (top-bar “刷新行情”): daily histories, valuation inputs, real-time quotes and minute bars.</summary>
     public override Task RefreshAsync() => _session.RefreshAllAsync(includeIntraday: true);
 
@@ -307,6 +380,11 @@ public sealed class DividendViewModel : PageViewModelBase
         foreach (var option in DetailRangeOptions) option.IsSelected = option.Key == _detailRangeKey;
     }
 
+    private void SyncTemperatureDetailRangeOptions()
+    {
+        foreach (var option in TemperatureDetailRangeOptions) option.IsSelected = option.Key == _temperatureDetailRangeKey;
+    }
+
     private void OnSessionChanged()
     {
         IsBusy = _session.IsBusy;
@@ -316,6 +394,7 @@ public sealed class DividendViewModel : PageViewModelBase
         RebuildValuation();
         if (IsDetailOpen) RebuildDetailCard();
         if (IsValuationDetailOpen) RebuildValuationDetail();
+        if (IsTemperatureDetailOpen) RebuildTemperatureDetail();
     }
 
     private void RebuildDetailCard()
@@ -904,6 +983,7 @@ public sealed class DividendViewModel : PageViewModelBase
             }
             return new DividendTemperatureIndexUi
             {
+                IndexId = info.Id,
                 Name = info.Name,
                 TempText = r.Temperature is null ? "--" : r.Temperature.Value.ToString("F1", Inv) + "°",
                 ZoneLabel = r.ZoneLabel,
@@ -919,6 +999,7 @@ public sealed class DividendViewModel : PageViewModelBase
                 ChartMessage = "暂无历史温度",
             };
         }).ToList();
+        _temperatureById = summary.Indexes.ToDictionary(r => r.IndexId);
 
         TemperatureNote =
             "温度 0° 为极冷（极度低估）、100° 为过热（极度高估）；七项指标先换算为 0–100 的热度分，再按权重合成单只指数温度，最后按各指数权重（本版六只均为 100%）加权平均得到综合温度。" +
@@ -927,9 +1008,70 @@ public sealed class DividendViewModel : PageViewModelBase
             "各指数历史温度曲线为逐日回溯：每个交易日只使用当日及之前可获得的数据，按滚动近 10 年窗口计算各指标分位 / 中位后合成（ROE 按最近一期报告期值延续），可用权重不足 40 的日期不给出温度；曲线末点即当前温度。";
     }
 
-    private void RebuildValuationDetail()
+    private void RebuildTemperatureDetail()
     {
-        if (_valuationDetailIndexId is null)
+        if (_temperatureDetailIndexId is null)
+        {
+            TemperatureDetail = null;
+            return;
+        }
+        var info = DividendIndexCatalog.All.FirstOrDefault(x => x.Id == _temperatureDetailIndexId);
+        if (info is null)
+        {
+            TemperatureDetail = null;
+            return;
+        }
+        _temperatureById.TryGetValue(info.Id, out var row);
+        var history = row?.History ?? [];
+        var years = _temperatureDetailRangeKey switch { "5y" => 5, "10y" => 10, _ => 0 };
+        var cutoff = years > 0 && history.Count > 0 ? history[^1].Date.AddYears(-years) : DateTime.MinValue;
+        var selected = years > 0 ? history.Where(p => p.Date >= cutoff).ToList() : history.ToList();
+        if (selected.Count == 0 && history.Count > 0) selected = history.ToList();
+        var points = new List<ChartPoint>(selected.Count);
+        foreach (var point in selected)
+        {
+            points.Add(new ChartPoint(point.Date, point.Value, point.Value,
+                TooltipLabel: info.Name + " 温度",
+                TooltipValue: point.Value.ToString("F1", Inv) + "°"));
+        }
+
+        string rangeText = "";
+        string statsText = "";
+        if (selected.Count > 0)
+        {
+            var highest = selected.MaxBy(p => p.Value)!;
+            var lowest = selected.MinBy(p => p.Value)!;
+            var average = selected.Average(p => p.Value);
+            rangeText = $"{selected[0].Date:yyyy-MM} 至 {selected[^1].Date:yyyy-MM}  ·  {selected.Count:N0} 个交易日";
+            statsText = $"区间最高 {highest.Value:F1}°（{highest.Date:yyyy-MM-dd}）  ·  最低 {lowest.Value:F1}°（{lowest.Date:yyyy-MM-dd}）  ·  均值 {average:F1}°";
+        }
+
+        var current = row?.Temperature;
+        var verdict = current is null
+            ? "暂无历史温度数据"
+            : $"当前 {current.Value.ToString("F1", Inv)}° · {row!.ZoneLabel} · 权重 {row.AvailableWeight:F0}%";
+        TemperatureDetail = new DividendTemperatureDetailUi
+        {
+            IndexId = info.Id,
+            Name = info.Name,
+            FullName = info.FullName,
+            CodeAndMarket = $"{info.Code} · {info.Market}",
+            TempText = current is null ? "--" : current.Value.ToString("F1", Inv) + "°",
+            ZoneLabel = row?.ZoneLabel ?? "数据不足",
+            ZoneBrush = ZoneBrush(row?.ZoneKey ?? DividendValuationAnalytics.ZoneUnavailable),
+            VerdictText = verdict,
+            Points = points,
+            ChartMessage = "暂无历史温度",
+            RangeText = rangeText,
+            StatsText = statsText,
+            Footnote = "历史温度逐日回溯：每个交易日只使用当日及之前可获得的数据，按滚动近 10 年窗口计算各指标分位 / 中位后合成单指数温度（ROE 按最近一期报告期值延续），可用权重不足 40 的日期不给出温度；曲线末点即当前温度。" +
+                       "SPCLLHCP、HSSCSOY 无 ROE，计算时去掉 ROE 一项，指数权重仍按 100% 计；综合温度由六只指数温度加权平均得到。" +
+                       "观察区间只切换历史温度的展示范围；曲线位于寒冷刻度线以下的部分以蓝色显示。",
+        };
+    }
+
+    private void RebuildValuationDetail()
+    {        if (_valuationDetailIndexId is null)
         {
             ValuationDetail = null;
             return;

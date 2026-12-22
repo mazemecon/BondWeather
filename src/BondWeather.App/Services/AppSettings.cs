@@ -7,6 +7,10 @@ public sealed class AppSettings
 {
     public double DrawdownThresholdPct { get; set; } = 3.0;
     public string SelectedBenchmarkId { get; set; } = "new_composite";
+    /// <summary>User-defined cold threshold (0-100°) of the 债市温度计; below it the arc/curve is blue.</summary>
+    public double BondThermometerColdThreshold { get; set; } = 40;
+    /// <summary>User-defined cold threshold (0-100°) of the 红利温度计; below it the arc/curve is blue.</summary>
+    public double DividendThermometerColdThreshold { get; set; } = 40;
 
     public static AppSettings Load()
     {

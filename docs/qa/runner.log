@@ -1,154 +1,174 @@
-[15:55:56.421] startup args=[--screenshots | artifacts/qa_v1130] screenshot=artifacts/qa_v1130
-[15:55:57.319] clock tick 15:55:57
-[15:55:58.337] Loaded
-[15:57:04.702] InitializeAsync completed
-[15:57:04.706] ScreenshotRunner entered
-[15:57:05.715] clock tick 15:57:05
-[15:57:06.725] clock tick 15:57:06
-[15:57:07.740] clock tick 15:57:07
-[15:57:08.224] clock after initial settle=15:57:07
-[15:57:08.757] clock tick 15:57:08
-[15:57:09.319] QA initial load marketBusy=False; historyBusy=False; valuationBusy=False; thermometer=True; score=79.8; zone='偏热 · 偏高'; verdict='债市偏热 · 估值偏高'; components=4; historyPoints=2635; historyRange='2016-06 至 2026-12  ·  2,635 个交易日'; historyStats='区间最高 98.9°（2024-01-10）  ·  最低 22.1°（2018-02-28）  ·  均值 69.8°'; equity=True; spread='6.10%'; spreadPct='近10年分位 85%'; spreadZone='股票性价比高'; error=''
-[15:57:09.325] QA header market badge='实时快照'; snapshot='数据源快照  2026-12-22 15:55:59'; fetched='本机快照  2026-12-22 15:56:00'; visibleBlocks=292; coverageRemoved=True; marketSubtitleRemoved=True
-[15:57:09.772] clock tick 15:57:09
-[15:57:10.215] QA interactions start
-[15:57:10.723] QA indexCards count=3; chartPoints='248,248,248'; noteLength=152
-[15:57:10.784] clock tick 15:57:10
-[15:57:11.189] QA indexDetail open=True; title=中债-新综合指数; chart=248; period='+4.10%'; upDays='183 / 248（74%）'; range='2025-12-22 → 2026-12-21 · 248 个交易日'; legacyModeWords=0
-[15:57:11.767] QA indexDetailRange all chart=6244; moreThanOneYear=True; range='2002-01-04 → 2026-12-21 · 6,244 个交易日'
-[15:57:11.845] clock tick 15:57:11
-[15:57:12.375] QA indexDetail closed=True
-[15:57:12.386] QA market compactDefault=True; popup=False; compactCellButtons=0
-[15:57:12.399] QA weatherCardButtons visible=3
-[15:57:12.859] clock tick 15:57:12
-[15:57:13.872] clock tick 15:57:13
-[15:57:14.884] clock tick 15:57:14
-[15:57:15.892] clock tick 15:57:15
-[15:57:16.206] QA monthWeather open=True; title=利率债; period=2026年12月; cells=35; tradingDays=15; kinds='晴/阴/雨'; canNext=False; error=False
-[15:57:16.209] QA monthWeatherLabels legacy='none'; dailyPercentLabels=0
-[15:57:16.907] clock tick 15:57:16
-[15:57:17.911] clock tick 15:57:17
-[15:57:18.925] clock tick 15:57:18
-[15:57:19.938] clock tick 15:57:19
-[15:57:20.936] QA monthWeatherPrev period=2026年11月; cells=42; tradingDays=21; canNext=True; error=False; message=''
-[15:57:21.000] clock tick 15:57:21
-[15:57:21.308] QA monthWeatherBack period=2026年12月; cells=35; tradingDays=15; canNext=False
-[15:57:21.575] QA monthWeather closed=True
-[15:57:22.011] clock tick 15:57:22
-[15:57:22.101] QA monthWeather open=True; title=信用债; period=2026年12月; cells=35; tradingDays=15; kinds='晴/多云/阴/雨'; canNext=False; error=False
-[15:57:22.366] QA monthWeather closed=True
-[15:57:22.885] QA monthWeather open=True; title=同业存单; period=2026年12月; cells=35; tradingDays=15; kinds='晴/多云/阴/雨'; canNext=False; error=False
-[15:57:23.022] clock tick 15:57:23
-[15:57:23.147] QA monthWeather closed=True
-[15:57:23.912] QA buttons=113; cellButtons=81; targetVisible=yes
-[15:57:24.037] clock tick 15:57:24
-[15:57:24.519] QA popup open=True; title=利率债 / 国债 / 5–7年; rows=16; allMatch=True; hScroll=Visible; vScroll=Visible
-[15:57:24.845] QA popupSearch term=24 rows=0; narrower=True; allContain=True
-[15:57:25.052] clock tick 15:57:25
-[15:57:25.459] QA compactRestored=True; popupClosed=True
-[15:57:26.066] clock tick 15:57:26
-[15:57:26.241] QA estimates embedded=True; rateCards=4; creditCards=2; cdCards=1; quote='实时行情：2026-12-22 15:55'; eggRanges='碎蛋1~收蛋1个 | 收蛋2~3个 | 收蛋2~3个 | 碎蛋7~14个 | 碎蛋2~14个 | 碎蛋13~28个 | 碎蛋1~收蛋1个'
-[15:57:26.243] QA fundModel benchmarkSource='bond'; integerEggs=True; allRangesPresent=True
-[15:57:26.246] QA estimateLabels legacy='none'; realtimeLines=1; quote24h=False
-[15:57:27.081] clock tick 15:57:27
-[15:57:27.319] QA drawdownSection visible=True; yieldPoints=5204; yieldLatest='1.515%'; yieldChange='日变动 +1.0BP'; yieldSource='中债国债收益率曲线（10年）  ·  2006-03-01 至 2026-12-21  ·  5,204 个交易日'
-[15:57:27.321] QA drawdown defaultThreshold=3; episodes=2
-[15:57:27.793] QA drawdown threshold=2; episodes 2->6; validation=''
-[15:57:28.096] clock tick 15:57:28
-[15:57:28.351] QA episodesPopup open=True; rows=6; columns=7; gridWidth=1168; columnsWidth=1168; hScroll=Collapsed; vScroll=Collapsed; badge='共 6 段'
-[15:57:28.750] QA episodesPopup closed=True
-[15:57:29.108] clock tick 15:57:29
-[15:57:29.293] QA combinedChart drawdownPoints=6244; yieldPoints=5204; sharedDateAxis=True; height=430
-[15:57:29.302] QA drawdownCsv rows=6; fileLines=7; bytes=855
-[15:57:29.514] QA drawdown invalid applied=2; hasValidation=True; message=请输入大于 0 且不超过 50 的数值，例如 1 或 1.5%。
-[15:57:29.794] QA valuation thermometer has=True; score=79.8; zone='偏热 · 偏高'; verdict='债市偏热 · 估值偏高'; components=4; items='10年期国债收益率=1.515%/近5年分位 0%/热度 100/贡献 34.8° | 期限利差（10年 − 1年）=0.467%/近5年分位 28%/热度 72/贡献 14.3° | 信用利差（5年AAA中短票 − 5年国债）=0.512%/近5年分位 57%/热度 43/贡献 10.8° | 股债比价（沪深300盈利收益率 ÷ 10年国债）=5.02 倍/近5年分位 99%/热度 99/贡献 19.9°'; historyPoints=2635; historyRange='2016-06 至 2026-12  ·  2,635 个交易日'; historyStats='区间最高 98.9°（2024-01-10）  ·  最低 22.1°（2018-02-28）  ·  均值 69.8°'; source='数据来源：中债金融估值中心收益率曲线（10年/1年/5年国债、5年AAA中短票）  ·  中证指数有限公司（沪深300市盈率）  ·  近5年滚动分位  ·  截至 2026-12-21'
-[15:57:29.797] QA valuation equity has=True; spread='6.10%'; pct='近10年分位 85%'; zone='股票性价比高'; pe='13.14'; earnings='7.61%'; bond='1.515%'; ratio='5.02'; points=2430; range='区间最低 1.99%  ·  中位 5.04%  ·  最高 7.41%  ·  2,430 个交易日'
-[15:57:30.123] clock tick 15:57:30
-[15:57:31.197] QA temperatureChart visible=True; height=228; points=2635
-[15:57:31.200] clock tick 15:57:31
-[15:57:32.203] clock tick 15:57:32
-[15:57:32.342] QA valuation window5='近5年'; pct='近5年分位 70%'; points=1213; range='区间最低 3.91%  ·  中位 5.74%  ·  最高 7.41%  ·  1,213 个交易日'
-[15:57:32.806] QA valuation windowAll='全部历史'; pct='全部历史分位 80%'; points=3699
-[15:57:33.214] clock tick 15:57:33
-[15:57:33.372] QA interactions completed; restored threshold=3
-[15:57:33.378] QA dividend start
-[15:57:33.593] QA dividend section active=True; title='红利研究工作台'; tagline='红利低波 · 走势 · 估值 · 温度计'; refresh='↻  刷新行情'; footer='实时行情每 60 秒自动刷新一次'; busy=True; cards=6
-[15:57:34.229] clock tick 15:57:34
-[15:57:35.245] clock tick 15:57:35
-[15:57:35.773] QA dividend card id=h30269; code=H30269; name=中证红利低波; hasData=True; hasChart=True; points=242; latest=11279.21; daily='日 +0.89%'; latestAt='分时 15:00'; range='分时 · 截至 15:00'; rangeReturn='+0.89%'; baseline=11179.58; live=False; cache=False; message=''
-[15:57:35.775] QA dividend card id=931446; code=931446; name=东证红利低波; hasData=True; hasChart=True; points=242; latest=3490.47; daily='日 +0.73%'; latestAt='分时 15:00'; range='分时 · 截至 15:00'; rangeReturn='+0.73%'; baseline=3465.31; live=False; cache=False; message=''
-[15:57:35.778] QA dividend card id=930955; code=930955; name=红利低波100; hasData=True; hasChart=True; points=242; latest=11947.83; daily='日 +0.36%'; latestAt='分时 15:00'; range='分时 · 截至 15:00'; rangeReturn='+0.36%'; baseline=11904.45; live=False; cache=False; message=''
-[15:57:35.781] QA dividend card id=spcllhcp; code=SPCLLHCP; name=标普红利低波50; hasData=True; hasChart=False; points=0; latest=4001.78; daily='日 +0.96%'; latestAt='收盘 15:00'; range=''; rangeReturn='+0.96%'; baseline=NaN; live=False; cache=False; message='该指数暂无分时走势'
-[15:57:35.783] QA dividend card id=932422; code=932422; name=中证A500红利低波; hasData=True; hasChart=True; points=242; latest=3225.03; daily='日 +0.52%'; latestAt='分时 15:00'; range='分时 · 截至 15:00'; rangeReturn='+0.52%'; baseline=3208.25; live=False; cache=False; message=''
-[15:57:35.786] QA dividend card id=hsscsoy; code=HSSCSOY; name=恒生港股通央企红利; hasData=True; hasChart=True; points=330; latest=4129.33; daily='日 +1.34%'; latestAt='实时 15:57'; range='分时 · 截至 15:57'; rangeReturn='+1.34%'; baseline=4074.69; live=True; cache=False; message=''
-[15:57:35.790] QA dividend summary badge='实时快照'; snapshot='数据源快照  2026-12-22 15:57'; fetched='本机快照  2026-12-22 15:57:34'; withData=6/6; live=1/6; intradayCharts=5/6; rangeChipsOnCards=0; error=''; notice=''
-[15:57:36.257] clock tick 15:57:36
-[15:57:36.343] QA dividend valuation visible=True; has=True; date='估值数据截至 2026-12-21'; fetch='估值更新  2026-12-22 15:57:33'; rows=6
-[15:57:36.347] QA dividend valuation row=h30269; cells='4.49% (10年分位 45%) | 8.97 (10年分位 78%) | 0.85 (10年分位 61%) | 8.99% (10年分位 2%) | 9.63% (10年分位 22%) | 78% (偏高 · 10年分位) | +0.66% (10年分位 36%)'
-[15:57:36.350] QA dividend valuation row=931446; cells='3.97% (近6.7年分位 21%) | 9.28 (近6.7年分位 91%) | 0.86 (近6.7年分位 75%) | 8.35% (近6.3年分位 4%) | 9.27% (近6.7年分位 15%) | 91% (很高 · 近6.7年分位) | +1.86% (10年分位 34%)'
-[15:57:36.352] QA dividend valuation row=930955; cells='4.64% (10年分位 57%) | 9.77 (10年分位 91%) | 0.86 (10年分位 57%) | 8.35% (近9.3年分位 3%) | 8.72% (10年分位 19%) | 91% (很高 · 10年分位) | +2.09% (10年分位 47%)'
-[15:57:36.354] QA dividend valuation row=spcllhcp; cells='4.35% (近5.1年分位 13%) | 9.83 (近5.1年分位 98%) | 0.94 (近5.1年分位 98%) | — (暂无数据)[缺] | 8.66% (近5.1年分位 2%) | 98% (很高 · 近5.1年分位) | +5.66% (近2年分位 85%)'
-[15:57:36.356] QA dividend valuation row=932422; cells='3.89% (近1.7年分位 25%) | 10.59 (近1.7年分位 89%) | 0.98 (近1.7年分位 17%) | 8.59% (近1.3年分位 17%) | 7.93% (近1.7年分位 24%) | 89% (很高 · 近1.7年分位) | +3.95% (10年分位 53%)'
-[15:57:36.359] QA dividend valuation row=hsscsoy; cells='5.46% (近3.5年分位 14%) | 6.83 (近3.5年分位 79%) | 0.63 (近3.5年分位 57%) | — (暂无数据)[缺] | 13.12% (近3.5年分位 27%) | 79% (偏高 · 近3.5年分位) | -2.51% (近2年分位 8%)'
-[15:57:36.864] QA dividend valuation detail open open=True; id=h30269; verdict='可用权重 100/100 · 温度 70.5° · 偏热 · 高估'; date='估值数据截至 2026-12-21'; indicators=6
-[15:57:36.866] QA dividend valuation detail open indicator=dividend_yield; value='4.49%'; percentile='10年分位 45%'; median='中位 4.76%'; points=3162; hasChart=True; sample='分位窗口 2016-12-21 至 2026-12-21 · 2,428 个交易日（易方达指数直通车）'
-[15:57:36.868] QA dividend valuation detail open indicator=pe; value='8.97'; percentile='10年分位 78%'; median='中位 7.00'; points=3162; hasChart=True; sample='分位窗口 2016-12-21 至 2026-12-21 · 2,428 个交易日（易方达指数直通车）'
-[15:57:36.870] QA dividend valuation detail open indicator=pb; value='0.85'; percentile='10年分位 61%'; median='中位 0.80'; points=3162; hasChart=True; sample='分位窗口 2016-12-21 至 2026-12-21 · 2,428 个交易日（易方达指数直通车）'
-[15:57:36.872] QA dividend valuation detail open indicator=roe; value='8.99%'; percentile='10年分位 2%'; median='中位 10.42%'; points=52; hasChart=True; sample='分位窗口 2016-09-30 至 2026-09-30 · 41 个报告期（易方达指数直通车）'
-[15:57:36.874] QA dividend valuation detail open indicator=spread; value='9.63%'; percentile='10年分位 22%'; median='中位 11.58%'; points=3162; hasChart=True; sample='分位窗口 2016-12-21 至 2026-12-21 · 2,428 个交易日（PE 源 + 10 年期国债）'
-[15:57:36.876] QA dividend valuation detail open indicator=ma_deviation; value='+0.66%'; percentile='10年分位 36%'; median='中位 +2.74%'; points=3387; hasChart=True; sample='分位窗口 2016-12-21 至 2026-12-21 · 2,429 个交易日（指数日线）'
-[15:57:37.272] clock tick 15:57:37
-[15:57:37.333] QA dividend valuation detail spcllhcp open=True; id=spcllhcp; verdict='可用权重 100/100 · 温度 90.6° · 过热 · 极度高估'; date='估值数据截至 2026-12-21'; indicators=6
-[15:57:37.335] QA dividend valuation detail spcllhcp indicator=dividend_yield; value='4.35%'; percentile='近5.1年分位 13%'; median='中位 4.98%'; points=1235; hasChart=True; sample='分位窗口 2021-11-19 至 2026-12-21 · 1,235 个交易日（数息路（平安指数口径））'
-[15:57:37.337] QA dividend valuation detail spcllhcp indicator=pe; value='9.83'; percentile='近5.1年分位 98%'; median='中位 7.00'; points=1594; hasChart=True; sample='分位窗口 2021-11-19 至 2026-12-21 · 1,594 个交易日（数息路（平安指数口径））'
-[15:57:37.338] QA dividend valuation detail spcllhcp indicator=pb; value='0.94'; percentile='近5.1年分位 98%'; median='中位 0.73'; points=1594; hasChart=True; sample='分位窗口 2021-11-19 至 2026-12-21 · 1,594 个交易日（数息路（平安指数口径））'
-[15:57:37.340] QA dividend valuation detail spcllhcp indicator=roe; value='—'; percentile='暂无数据'; median='—'; points=0; hasChart=False; sample=''
-[15:57:37.341] QA dividend valuation detail spcllhcp indicator=spread; value='8.66%'; percentile='近5.1年分位 2%'; median='中位 12.08%'; points=1594; hasChart=True; sample='分位窗口 2021-11-19 至 2026-12-21 · 1,594 个交易日（PE 源 + 10 年期国债）'
-[15:57:37.343] QA dividend valuation detail spcllhcp indicator=ma_deviation; value='+5.66%'; percentile='近2年分位 85%'; median='中位 +2.15%'; points=509; hasChart=True; sample='分位窗口 2024-12-31 至 2026-12-21 · 509 个交易日（指数日线）'
-[15:57:37.664] QA dividend valuation detail closed=True
-[15:57:38.192] QA dividend temperature visible=True; score='75.4°'; zone='偏热 · 高估'; verdict='综合 6/6 只指数，红利低波整体处于「偏热 · 高估」区间。'; components=7; indexes=6
-[15:57:38.195] QA dividend temperature components: 估值位置=20% → 有效 20.4%/88°/+17.8° | 股息率=20% → 有效 20.4%/71°/+14.4° | 股债利差=20% → 有效 20.4%/82°/+16.7° | 年线偏离率=15% → 有效 15.3%/55°/+8.4° | ROE=5% → 有效 3.3%/94°/+3.1° | PE=10% → 有效 10.2%/86°/+8.8° | PB=10% → 有效 10.2%/61°/+6.2°
-[15:57:38.199] QA dividend temperature indexes: 中证红利低波=70.5°/偏热 · 高估/权重 100%/points=3176/first=2013-12-20/last=2026-12-21:70.5° | 东证红利低波=80.4°/过热 · 极度高估/权重 100%/points=1622/first=2020-04-22/last=2026-12-21:80.4° | 红利低波100=71.9°/偏热 · 高估/权重 100%/points=2338/first=2017-05-31/last=2026-12-21:71.9° | 标普红利低波50=90.6°/过热 · 极度高估/权重 100%/points=1593/first=2021-11-21/last=2026-12-21:90.6° | 中证A500红利低波=68.5°/偏热 · 高估/权重 100%/points=414/first=2025-04-10/last=2026-12-21:68.5° | 恒生港股通央企红利=70.8°/偏热 · 高估/权重 100%/points=868/first=2023-06-13/last=2026-12-21:70.8°
-[15:57:38.276] clock tick 15:57:38
-[15:57:39.287] clock tick 15:57:39
-[15:57:39.676] QA dividend detail open open=True; id=h30269; range='近1年'; hasChart=True; points=243; latest=11279.21; daily='日 +0.89%'; latestAt='收盘 15:00'; rangeText='近1年 · 243 个交易日'; rangeReturn='+0.50%'; showAnnualized=True; statColumns=6; annualized='+0.50%'; annualizedSub='按 365 个自然日折算'; high=11620.31; low=9991.03; up=122; down=121; samples='243'; span='数据区间 2025-12-22 至 2026-12-22，共 243 个交易日'; message=''
-[15:57:40.084] QA dividend detail 1m open=True; id=h30269; range='近1月'; hasChart=True; points=22; latest=11279.21; daily='日 +0.89%'; latestAt='收盘 15:00'; rangeText='近1月 · 22 个交易日'; rangeReturn='-1.87%'; showAnnualized=False; statColumns=5; annualized='--'; annualizedSub=''; high=11507.14; low=11179.58; up=8; down=14; samples='22'; span='数据区间 2026-11-23 至 2026-12-22，共 22 个交易日'; message=''
-[15:57:40.301] clock tick 15:57:40
-[15:57:40.472] QA dividend detail 3m open=True; id=h30269; range='近3月'; hasChart=True; points=60; latest=11279.21; daily='日 +0.89%'; latestAt='收盘 15:00'; rangeText='近3月 · 60 个交易日'; rangeReturn='+3.50%'; showAnnualized=False; statColumns=5; annualized='--'; annualizedSub=''; high=11620.31; low=10819.28; up=28; down=32; samples='60'; span='数据区间 2026-09-22 至 2026-12-22，共 60 个交易日'; message=''
-[15:57:40.798] QA dividend detail 6m open=True; id=h30269; range='近6月'; hasChart=True; points=126; latest=11279.21; daily='日 +0.89%'; latestAt='收盘 15:00'; rangeText='近6月 · 126 个交易日'; rangeReturn='+7.41%'; showAnnualized=False; statColumns=5; annualized='--'; annualizedSub=''; high=11620.31; low=9991.03; up=67; down=59; samples='126'; span='数据区间 2026-06-22 至 2026-12-22，共 126 个交易日'; message=''
-[15:57:41.131] QA dividend detail 3y open=True; id=h30269; range='近3年'; hasChart=True; points=726; latest=11279.21; daily='日 +0.89%'; latestAt='收盘 15:00'; rangeText='近3年 · 726 个交易日'; rangeReturn='+19.79%'; showAnnualized=True; statColumns=6; annualized='+6.20%'; annualizedSub='按 1096 个自然日折算'; high=11946.95; low=9301.46; up=389; down=337; samples='726'; span='数据区间 2023-12-22 至 2026-12-22，共 726 个交易日'; message=''
-[15:57:41.317] clock tick 15:57:41
-[15:57:41.471] QA dividend detail 5y open=True; id=h30269; range='近5年'; hasChart=True; points=1212; latest=11279.21; daily='日 +0.89%'; latestAt='收盘 15:00'; rangeText='近5年 · 1,212 个交易日'; rangeReturn='+23.87%'; showAnnualized=True; statColumns=6; annualized='+4.38%'; annualizedSub='按 1826 个自然日折算'; high=11946.95; low=8378.54; up=637; down=575; samples='1,212'; span='数据区间 2021-12-22 至 2026-12-22，共 1,212 个交易日'; message=''
-[15:57:41.796] QA dividend detail 10y open=True; id=h30269; range='近10年'; hasChart=True; points=2429; latest=11279.21; daily='日 +0.89%'; latestAt='收盘 15:00'; rangeText='近10年 · 2,429 个交易日'; rangeReturn='+47.84%'; showAnnualized=True; statColumns=6; annualized='+3.99%'; annualizedSub='按 3652 个自然日折算'; high=11946.95; low=6882.79; up=1,256; down=1,172; samples='2,429'; span='数据区间 2016-12-22 至 2026-12-22，共 2,429 个交易日'; message=''
-[15:57:42.201] QA dividend detail all open=True; id=h30269; range='全部'; hasChart=True; points=3637; latest=11279.21; daily='日 +0.89%'; latestAt='收盘 15:00'; rangeText='全部 · 3,637 个交易日'; rangeReturn='+177.03%'; showAnnualized=True; statColumns=6; annualized='+7.04%'; annualizedSub='按 5469 个自然日折算'; high=11946.95; low=3562.60; up=1,903; down=1,731; samples='3,637'; span='全部可得日线：2012-01-01 至 2026-12-22，共 3,637 个交易日'; message=''
-[15:57:42.326] clock tick 15:57:42
-[15:57:42.590] QA dividend detail intraday open=True; id=h30269; range='分时'; hasChart=True; points=242; latest=11279.21; daily='日 +0.89%'; latestAt='分时 15:00'; rangeText='分时 · 截至 15:00'; rangeReturn='+0.89%'; showAnnualized=False; statColumns=5; annualized='--'; annualizedSub=''; high=11279.21; low=11137.57; up=--; down=--; samples='242 点'; span='分时区间 09:30–15:00，共 242 个分钟点；虚线为昨收 11179.58'; message=''
-[15:57:43.060] QA dividend detail spcllhcp-10y open=True; id=spcllhcp; range='近10年'; hasChart=True; points=759; latest=4001.78; daily='日 +0.96%'; latestAt='收盘 15:00'; rangeText='近10年 · 759 个交易日'; rangeReturn='+35.52%'; showAnnualized=True; statColumns=6; annualized='+10.66%'; annualizedSub='按 1096 个自然日折算'; high=4046.69; low=2952.87; up=375; down=345; samples='759'; span='数据源仅提供 2023-12-22 起的日线，近10年按全部可得数据展示（759 个交易日）'; message=''
-[15:57:43.341] clock tick 15:57:43
-[15:57:43.651] QA dividend detail closed=True
-[15:57:44.354] clock tick 15:57:44
-[15:57:45.367] clock tick 15:57:45
-[15:57:45.525] QA dividend refresh done=True; withData=6/6; live=1/6; charts=5; badge='实时快照'; valuation='估值数据截至 2026-12-21'; temperature='75.4°'; notice='有 4 只红利指数未更新成功，已保留最近一次可用数据。'; error=''
-[15:57:45.788] QA dividend switchedBack bond=True; title='债券研究工作台'
-[15:57:46.381] clock tick 15:57:46
-[15:57:46.451] narrow requested=1240x820 actual=1240x820 state=Normal
-[15:57:47.396] clock tick 15:57:47
-[15:57:48.402] clock tick 15:57:48
-[15:57:49.416] clock tick 15:57:49
-[15:57:50.424] clock tick 15:57:50
-[15:57:51.442] clock tick 15:57:51
-[15:57:51.618] QA narrow episodesPopup open=True; rows=2; threshold=3
-[15:57:52.041] QA narrow layouts captured at 1240x820
-[15:57:52.468] clock tick 15:57:52
-[15:57:52.556] QA narrow dividend active=True; actual=1240x820; withData=6/6; charts=5/6; live=1/6; valuationRows=6; temperature='75.4°'
-[15:57:53.490] clock tick 15:57:53
-[15:57:53.583] QA dividend valuation detail narrow open=True; id=h30269; verdict='可用权重 100/100 · 温度 70.5° · 偏热 · 高估'; date='估值数据截至 2026-12-21'; indicators=6
-[15:57:53.586] QA dividend valuation detail narrow indicator=dividend_yield; value='4.49%'; percentile='10年分位 45%'; median='中位 4.76%'; points=3162; hasChart=True; sample='分位窗口 2016-12-21 至 2026-12-21 · 2,428 个交易日（易方达指数直通车）'
-[15:57:53.588] QA dividend valuation detail narrow indicator=pe; value='8.97'; percentile='10年分位 78%'; median='中位 7.00'; points=3162; hasChart=True; sample='分位窗口 2016-12-21 至 2026-12-21 · 2,428 个交易日（易方达指数直通车）'
-[15:57:53.589] QA dividend valuation detail narrow indicator=pb; value='0.85'; percentile='10年分位 61%'; median='中位 0.80'; points=3162; hasChart=True; sample='分位窗口 2016-12-21 至 2026-12-21 · 2,428 个交易日（易方达指数直通车）'
-[15:57:53.591] QA dividend valuation detail narrow indicator=roe; value='8.99%'; percentile='10年分位 2%'; median='中位 10.42%'; points=52; hasChart=True; sample='分位窗口 2016-09-30 至 2026-09-30 · 41 个报告期（易方达指数直通车）'
-[15:57:53.592] QA dividend valuation detail narrow indicator=spread; value='9.63%'; percentile='10年分位 22%'; median='中位 11.58%'; points=3162; hasChart=True; sample='分位窗口 2016-12-21 至 2026-12-21 · 2,428 个交易日（PE 源 + 10 年期国债）'
-[15:57:53.594] QA dividend valuation detail narrow indicator=ma_deviation; value='+0.66%'; percentile='10年分位 36%'; median='中位 +2.74%'; points=3387; hasChart=True; sample='分位窗口 2016-12-21 至 2026-12-21 · 2,429 个交易日（指数日线）'
-[15:57:54.512] clock tick 15:57:54
-[15:57:55.531] clock tick 15:57:55
-[15:57:56.001] ScreenshotRunner completed
+[16:49:47.116] startup args=[--screenshots | artifacts/qa_v1140] screenshot=artifacts/qa_v1140
+[16:49:48.122] clock tick 16:49:48
+[16:49:49.262] Loaded
+[16:51:06.210] InitializeAsync completed
+[16:51:06.215] ScreenshotRunner entered
+[16:51:07.223] clock tick 16:51:07
+[16:51:08.231] clock tick 16:51:08
+[16:51:09.242] clock tick 16:51:09
+[16:51:09.723] clock after initial settle=16:51:09
+[16:51:10.256] clock tick 16:51:10
+[16:51:10.738] QA initial load marketBusy=False; historyBusy=False; valuationBusy=False; thermometer=True; score=79.8; zone='偏热 · 偏高'; verdict='债市偏热 · 估值偏高'; components=4; historyPoints=2500; historyRange='2016-12 至 2026-12  ·  2,500 个交易日'; historyStats='区间最高 98.9°（2024-01-10）  ·  最低 22.1°（2018-02-28）  ·  均值 69.1°'; equity=True; spread='6.10%'; spreadPct='近10年分位 85%'; spreadZone='股票性价比高'; error=''
+[16:51:10.746] QA header market badge='实时快照'; snapshot='数据源快照  2026-12-22 16:49:49'; fetched='本机快照  2026-12-22 16:49:50'; visibleBlocks=300; coverageRemoved=True; marketSubtitleRemoved=True
+[16:51:11.268] clock tick 16:51:11
+[16:51:11.635] QA interactions start
+[16:51:12.142] QA indexCards count=3; chartPoints='248,248,248'; noteLength=152
+[16:51:12.278] clock tick 16:51:12
+[16:51:12.601] QA indexDetail open=True; title=中债-新综合指数; chart=248; period='+4.10%'; upDays='183 / 248（74%）'; range='2025-12-22 → 2026-12-21 · 248 个交易日'; legacyModeWords=0
+[16:51:13.175] QA indexDetailRange all chart=6244; moreThanOneYear=True; range='2002-01-04 → 2026-12-21 · 6,244 个交易日'
+[16:51:13.283] clock tick 16:51:13
+[16:51:13.781] QA indexDetail closed=True
+[16:51:13.784] QA market compactDefault=True; popup=False; compactCellButtons=0
+[16:51:13.788] QA weatherCardButtons visible=3
+[16:51:14.299] clock tick 16:51:14
+[16:51:15.307] clock tick 16:51:15
+[16:51:16.316] clock tick 16:51:16
+[16:51:17.299] QA monthWeather open=True; title=利率债; period=2026年12月; cells=35; tradingDays=15; kinds='晴/阴/雨'; canNext=False; error=False
+[16:51:17.302] QA monthWeatherLabels legacy='none'; dailyPercentLabels=0
+[16:51:17.358] clock tick 16:51:17
+[16:51:18.374] clock tick 16:51:18
+[16:51:19.392] clock tick 16:51:19
+[16:51:20.405] clock tick 16:51:20
+[16:51:21.267] QA monthWeatherPrev period=2026年11月; cells=42; tradingDays=21; canNext=True; error=False; message=''
+[16:51:21.423] clock tick 16:51:21
+[16:51:21.640] QA monthWeatherBack period=2026年12月; cells=35; tradingDays=15; canNext=False
+[16:51:21.902] QA monthWeather closed=True
+[16:51:22.418] QA monthWeather open=True; title=信用债; period=2026年12月; cells=35; tradingDays=15; kinds='晴/多云/阴/雨'; canNext=False; error=False
+[16:51:22.432] clock tick 16:51:22
+[16:51:22.677] QA monthWeather closed=True
+[16:51:23.194] QA monthWeather open=True; title=同业存单; period=2026年12月; cells=35; tradingDays=15; kinds='晴/多云/阴/雨'; canNext=False; error=False
+[16:51:23.442] clock tick 16:51:23
+[16:51:23.459] QA monthWeather closed=True
+[16:51:24.221] QA buttons=113; cellButtons=81; targetVisible=yes
+[16:51:24.454] clock tick 16:51:24
+[16:51:24.835] QA popup open=True; title=利率债 / 国债 / 5–7年; rows=17; allMatch=True; hScroll=Visible; vScroll=Visible
+[16:51:25.167] QA popupSearch term=24 rows=0; narrower=True; allContain=True
+[16:51:25.473] clock tick 16:51:25
+[16:51:25.784] QA compactRestored=True; popupClosed=True
+[16:51:26.481] clock tick 16:51:26
+[16:51:26.559] QA estimates embedded=True; rateCards=4; creditCards=2; cdCards=1; quote='实时行情：2026-12-22 16:49'; eggRanges='碎蛋1~收蛋1个 | 收蛋3~5个 | 收蛋2~4个 | 碎蛋6~13个 | 碎蛋2~16个 | 碎蛋13~28个 | 碎蛋1~收蛋1个'
+[16:51:26.562] QA fundModel benchmarkSource='bond'; integerEggs=True; allRangesPresent=True
+[16:51:26.565] QA estimateLabels legacy='none'; realtimeLines=1; quote24h=False
+[16:51:27.498] clock tick 16:51:27
+[16:51:27.638] QA drawdownSection visible=True; yieldPoints=5204; yieldLatest='1.515%'; yieldChange='日变动 +1.0BP'; yieldSource='中债国债收益率曲线（10年）  ·  2006-03-01 至 2026-12-21  ·  5,204 个交易日'
+[16:51:27.640] QA drawdown defaultThreshold=3; episodes=2
+[16:51:28.163] QA drawdown threshold=2; episodes 2->6; validation=''
+[16:51:28.507] clock tick 16:51:28
+[16:51:28.711] QA episodesPopup open=True; rows=6; columns=7; gridWidth=1168; columnsWidth=1168; hScroll=Collapsed; vScroll=Collapsed; badge='共 6 段'
+[16:51:29.115] QA episodesPopup closed=True
+[16:51:29.521] clock tick 16:51:29
+[16:51:29.664] QA combinedChart drawdownPoints=6244; yieldPoints=5204; sharedDateAxis=True; height=430
+[16:51:29.671] QA drawdownCsv rows=6; fileLines=7; bytes=855
+[16:51:29.882] QA drawdown invalid applied=2; hasValidation=True; message=请输入大于 0 且不超过 50 的数值，例如 1 或 1.5%。
+[16:51:30.160] QA valuation thermometer has=True; score=79.8; zone='偏热 · 偏高'; verdict='债市偏热 · 估值偏高'; components=4; items='10年期国债收益率=1.515%/近5年分位 0%/热度 100/贡献 34.8° | 期限利差（10年 − 1年）=0.467%/近5年分位 28%/热度 72/贡献 14.3° | 信用利差（5年AAA中短票 − 5年国债）=0.512%/近5年分位 57%/热度 43/贡献 10.8° | 股债比价（沪深300盈利收益率 ÷ 10年国债）=5.02 倍/近5年分位 99%/热度 99/贡献 19.9°'; historyPoints=2500; historyRange='2016-12 至 2026-12  ·  2,500 个交易日'; historyStats='区间最高 98.9°（2024-01-10）  ·  最低 22.1°（2018-02-28）  ·  均值 69.1°'; source='数据来源：中债金融估值中心收益率曲线（10年/1年/5年国债、5年AAA中短票）  ·  中证指数有限公司（沪深300市盈率）  ·  温度按近5年滚动分位计算，观察区间只切换历史温度的展示范围  ·  截至 2026-12-21'
+[16:51:30.164] QA valuation equity has=True; spread='6.10%'; pct='近10年分位 85%'; zone='股票性价比高'; pe='13.14'; earnings='7.61%'; bond='1.515%'; ratio='5.02'; points=2430; range='区间最低 1.99%  ·  中位 5.04%  ·  最高 7.41%  ·  2,430 个交易日'
+[16:51:30.526] clock tick 16:51:30
+[16:51:31.555] QA temperatureChart visible=True; height=228; points=2500; coldThreshold=40
+[16:51:31.558] QA thermometer coldThreshold='40°' value=40; rangeOptions=近5年,近10年*,全部
+[16:51:31.561] clock tick 16:51:31
+[16:51:31.868] QA thermometer range=5y; points=1248; rangeText='2021-12 至 2026-12  ·  1,248 个交易日'; stats='区间最高 98.9°（2024-01-10）  ·  最低 55.7°（2023-01-28）  ·  均值 83.0°'
+[16:51:32.241] QA thermometer range=all; points=2635; rangeText='2016-06 至 2026-12  ·  2,635 个交易日'; stats='区间最高 98.9°（2024-01-10）  ·  最低 22.1°（2018-02-28）  ·  均值 69.8°'
+[16:51:32.566] clock tick 16:51:32
+[16:51:32.625] QA thermometer range=10y; points=2500; rangeText='2016-12 至 2026-12  ·  2,500 个交易日'; stats='区间最高 98.9°（2024-01-10）  ·  最低 22.1°（2018-02-28）  ·  均值 69.1°'
+[16:51:32.955] QA thermometer coldThreshold changed='30°' value=30; viaSlider=True; slider=30
+[16:51:33.281] QA thermometer coldThreshold restored='40°' value=40; slider=40
+[16:51:33.581] clock tick 16:51:33
+[16:51:34.420] QA valuation window5='近5年'; pct='近5年分位 70%'; points=1213; range='区间最低 3.91%  ·  中位 5.74%  ·  最高 7.41%  ·  1,213 个交易日'
+[16:51:34.592] clock tick 16:51:34
+[16:51:34.886] QA valuation windowAll='全部历史'; pct='全部历史分位 80%'; points=3699
+[16:51:35.474] QA interactions completed; restored threshold=3
+[16:51:35.488] QA dividend start
+[16:51:35.601] clock tick 16:51:35
+[16:51:35.740] QA dividend section active=True; title='红利研究工作台'; tagline='红利低波 · 走势 · 估值 · 温度计'; refresh='↻  刷新行情'; footer='实时行情每 60 秒自动刷新一次'; busy=True; cards=6
+[16:51:36.607] clock tick 16:51:36
+[16:51:37.621] clock tick 16:51:37
+[16:51:38.090] QA dividend card id=h30269; code=H30269; name=中证红利低波; hasData=True; hasChart=True; points=242; latest=11279.21; daily='日 +0.89%'; latestAt='分时 15:00'; range='分时 · 截至 15:00'; rangeReturn='+0.89%'; baseline=11179.58; live=False; cache=False; message=''
+[16:51:38.094] QA dividend card id=931446; code=931446; name=东证红利低波; hasData=True; hasChart=True; points=242; latest=3490.47; daily='日 +0.73%'; latestAt='分时 15:00'; range='分时 · 截至 15:00'; rangeReturn='+0.73%'; baseline=3465.31; live=False; cache=False; message=''
+[16:51:38.098] QA dividend card id=930955; code=930955; name=红利低波100; hasData=True; hasChart=True; points=242; latest=11947.83; daily='日 +0.36%'; latestAt='分时 15:00'; range='分时 · 截至 15:00'; rangeReturn='+0.36%'; baseline=11904.45; live=False; cache=False; message=''
+[16:51:38.100] QA dividend card id=spcllhcp; code=SPCLLHCP; name=标普红利低波50; hasData=True; hasChart=False; points=0; latest=4001.78; daily='日 +0.96%'; latestAt='收盘 15:00'; range=''; rangeReturn='+0.96%'; baseline=NaN; live=False; cache=False; message='该指数暂无分时走势'
+[16:51:38.101] QA dividend card id=932422; code=932422; name=中证A500红利低波; hasData=True; hasChart=True; points=242; latest=3225.03; daily='日 +0.52%'; latestAt='分时 15:00'; range='分时 · 截至 15:00'; rangeReturn='+0.52%'; baseline=3208.25; live=False; cache=False; message=''
+[16:51:38.103] QA dividend card id=hsscsoy; code=HSSCSOY; name=恒生港股通央企红利; hasData=True; hasChart=True; points=332; latest=4132.42; daily='日 +1.42%'; latestAt='分时 16:00'; range='分时 · 截至 16:00'; rangeReturn='+1.42%'; baseline=4074.69; live=False; cache=False; message=''
+[16:51:38.106] QA dividend summary badge='实时快照'; snapshot='数据源快照  2026-12-22 15:00'; fetched='本机快照  2026-12-22 16:51:37'; withData=6/6; live=0/6; intradayCharts=5/6; rangeChipsOnCards=0; error=''; notice='有 4 只红利指数未更新成功，已保留最近一次可用数据。'
+[16:51:38.650] QA dividend valuation visible=True; has=True; date='估值数据截至 2026-12-22'; fetch='估值更新  2026-12-22 16:51:36'; rows=6
+[16:51:38.653] QA dividend valuation row=h30269; cells='4.49% (10年分位 45%) | 8.97 (10年分位 78%) | 0.85 (10年分位 61%) | 8.99% (10年分位 2%) | 9.63% (10年分位 22%) | 78% (偏高 · 10年分位) | +0.66% (10年分位 36%)'
+[16:51:38.655] QA dividend valuation row=931446; cells='3.97% (近6.7年分位 21%) | 9.28 (近6.7年分位 91%) | 0.86 (近6.7年分位 75%) | 8.35% (近6.3年分位 4%) | 9.27% (近6.7年分位 15%) | 91% (很高 · 近6.7年分位) | +1.86% (10年分位 34%)'
+[16:51:38.656] QA dividend valuation row=930955; cells='4.64% (10年分位 57%) | 9.77 (10年分位 91%) | 0.86 (10年分位 57%) | 8.35% (近9.3年分位 3%) | 8.72% (10年分位 19%) | 91% (很高 · 10年分位) | +2.09% (10年分位 47%)'
+[16:51:38.658] QA dividend valuation row=spcllhcp; cells='4.15% (近5.1年分位 1%) | 9.75 (近5.1年分位 98%) | 0.93 (近5.1年分位 98%) | — (暂无数据)[缺] | 8.74% (近5.1年分位 3%) | 98% (很高 · 近5.1年分位) | +5.66% (近2年分位 85%)'
+[16:51:38.659] QA dividend valuation row=932422; cells='3.89% (近1.7年分位 25%) | 10.59 (近1.7年分位 89%) | 0.98 (近1.7年分位 17%) | 8.59% (近1.3年分位 17%) | 7.93% (近1.7年分位 24%) | 89% (很高 · 近1.7年分位) | +3.95% (10年分位 53%)'
+[16:51:38.661] QA dividend valuation row=hsscsoy; cells='5.46% (近3.5年分位 14%) | 6.83 (近3.5年分位 79%) | 0.63 (近3.5年分位 57%) | — (暂无数据)[缺] | 13.12% (近3.5年分位 27%) | 79% (偏高 · 近3.5年分位) | -2.51% (近2年分位 8%)'
+[16:51:38.666] clock tick 16:51:38
+[16:51:39.178] QA dividend valuation detail open open=True; id=h30269; verdict='可用权重 100/100 · 温度 70.5° · 偏热 · 高估'; date='估值数据截至 2026-12-21'; indicators=6
+[16:51:39.182] QA dividend valuation detail open indicator=dividend_yield; value='4.49%'; percentile='10年分位 45%'; median='中位 4.76%'; points=3162; hasChart=True; sample='分位窗口 2016-12-21 至 2026-12-21 · 2,428 个交易日（易方达指数直通车）'
+[16:51:39.183] QA dividend valuation detail open indicator=pe; value='8.97'; percentile='10年分位 78%'; median='中位 7.00'; points=3162; hasChart=True; sample='分位窗口 2016-12-21 至 2026-12-21 · 2,428 个交易日（易方达指数直通车）'
+[16:51:39.185] QA dividend valuation detail open indicator=pb; value='0.85'; percentile='10年分位 61%'; median='中位 0.80'; points=3162; hasChart=True; sample='分位窗口 2016-12-21 至 2026-12-21 · 2,428 个交易日（易方达指数直通车）'
+[16:51:39.186] QA dividend valuation detail open indicator=roe; value='8.99%'; percentile='10年分位 2%'; median='中位 10.42%'; points=52; hasChart=True; sample='分位窗口 2016-09-30 至 2026-09-30 · 41 个报告期（易方达指数直通车）'
+[16:51:39.188] QA dividend valuation detail open indicator=spread; value='9.63%'; percentile='10年分位 22%'; median='中位 11.58%'; points=3162; hasChart=True; sample='分位窗口 2016-12-21 至 2026-12-21 · 2,428 个交易日（PE 源 + 10 年期国债）'
+[16:51:39.189] QA dividend valuation detail open indicator=ma_deviation; value='+0.66%'; percentile='10年分位 36%'; median='中位 +2.74%'; points=3387; hasChart=True; sample='分位窗口 2016-12-21 至 2026-12-21 · 2,429 个交易日（指数日线）'
+[16:51:39.650] QA dividend valuation detail spcllhcp open=True; id=spcllhcp; verdict='可用权重 100/100 · 温度 92.7° · 过热 · 极度高估'; date='估值数据截至 2026-12-22'; indicators=6
+[16:51:39.654] QA dividend valuation detail spcllhcp indicator=dividend_yield; value='4.15%'; percentile='近5.1年分位 1%'; median='中位 4.98%'; points=1236; hasChart=True; sample='分位窗口 2021-11-19 至 2026-12-22 · 1,236 个交易日（数息路（平安指数口径））'
+[16:51:39.656] QA dividend valuation detail spcllhcp indicator=pe; value='9.75'; percentile='近5.1年分位 98%'; median='中位 7.00'; points=1595; hasChart=True; sample='分位窗口 2021-11-19 至 2026-12-22 · 1,595 个交易日（数息路（平安指数口径））'
+[16:51:39.657] QA dividend valuation detail spcllhcp indicator=pb; value='0.93'; percentile='近5.1年分位 98%'; median='中位 0.73'; points=1595; hasChart=True; sample='分位窗口 2021-11-19 至 2026-12-22 · 1,595 个交易日（数息路（平安指数口径））'
+[16:51:39.659] QA dividend valuation detail spcllhcp indicator=roe; value='—'; percentile='暂无数据'; median='—'; points=0; hasChart=False; sample=''
+[16:51:39.661] QA dividend valuation detail spcllhcp indicator=spread; value='8.74%'; percentile='近5.1年分位 3%'; median='中位 12.08%'; points=1595; hasChart=True; sample='分位窗口 2021-11-19 至 2026-12-22 · 1,595 个交易日（PE 源 + 10 年期国债）'
+[16:51:39.665] QA dividend valuation detail spcllhcp indicator=ma_deviation; value='+5.66%'; percentile='近2年分位 85%'; median='中位 +2.15%'; points=509; hasChart=True; sample='分位窗口 2024-12-31 至 2026-12-21 · 509 个交易日（指数日线）'
+[16:51:39.725] clock tick 16:51:39
+[16:51:39.985] QA dividend valuation detail closed=True
+[16:51:40.532] QA dividend temperature visible=True; score='75.8°'; zone='偏热 · 高估'; verdict='综合 6/6 只指数，红利低波整体处于「偏热 · 高估」区间。'; components=7; indexes=6
+[16:51:40.534] QA dividend temperature components: 估值位置=20% → 有效 20.4%/88°/+17.8° | 股息率=20% → 有效 20.4%/73°/+14.9° | 股债利差=20% → 有效 20.4%/82°/+16.6° | 年线偏离率=15% → 有效 15.3%/55°/+8.4° | ROE=5% → 有效 3.3%/94°/+3.1° | PE=10% → 有效 10.2%/86°/+8.8° | PB=10% → 有效 10.2%/61°/+6.2°
+[16:51:40.536] QA dividend temperature indexes: 中证红利低波=70.5°/偏热 · 高估/权重 100%/points=3176/first=2013-12-20/last=2026-12-21:70.5° | 东证红利低波=80.4°/过热 · 极度高估/权重 100%/points=1622/first=2020-04-22/last=2026-12-21:80.4° | 红利低波100=71.9°/偏热 · 高估/权重 100%/points=2338/first=2017-05-31/last=2026-12-21:71.9° | 标普红利低波50=92.7°/过热 · 极度高估/权重 100%/points=1594/first=2021-11-21/last=2026-12-22:92.7° | 中证A500红利低波=68.5°/偏热 · 高估/权重 100%/points=414/first=2025-04-10/last=2026-12-21:68.5° | 恒生港股通央企红利=70.8°/偏热 · 高估/权重 100%/points=868/first=2023-06-13/last=2026-12-21:70.8°
+[16:51:40.730] clock tick 16:51:40
+[16:51:41.077] QA dividend temperature coldThreshold='40°' value=40
+[16:51:41.541] QA dividend temperature detail open open=True; id=h30269; temp='70.5°'; zone='偏热 · 高估'; verdict='当前 70.5° · 偏热 · 高估 · 权重 100%'; range='近10年'; points=2443; hasChart=True; first=2016-12-21; last=2026-12-21:70.5°; rangeText='2016-12 至 2026-12  ·  2,443 个交易日'; stats='区间最高 96.4°（2017-06-27）  ·  最低 8.8°（2022-10-31）  ·  均值 47.9°'
+[16:51:41.750] clock tick 16:51:41
+[16:51:41.962] QA dividend temperature detail 5y open=True; id=h30269; temp='70.5°'; zone='偏热 · 高估'; verdict='当前 70.5° · 偏热 · 高估 · 权重 100%'; range='近5年'; points=1217; hasChart=True; first=2021-12-21; last=2026-12-21:70.5°; rangeText='2021-12 至 2026-12  ·  1,217 个交易日'; stats='区间最高 79.5°（2026-11-20）  ·  最低 8.8°（2022-10-31）  ·  均值 43.8°'
+[16:51:42.383] QA dividend temperature detail all open=True; id=h30269; temp='70.5°'; zone='偏热 · 高估'; verdict='当前 70.5° · 偏热 · 高估 · 权重 100%'; range='全部'; points=3176; hasChart=True; first=2013-12-20; last=2026-12-21:70.5°; rangeText='2013-12 至 2026-12  ·  3,176 个交易日'; stats='区间最高 99.1°（2015-06-08）  ·  最低 8.8°（2022-10-31）  ·  均值 51.4°'
+[16:51:42.759] clock tick 16:51:42
+[16:51:42.805] QA dividend temperature detail 10y open=True; id=h30269; temp='70.5°'; zone='偏热 · 高估'; verdict='当前 70.5° · 偏热 · 高估 · 权重 100%'; range='近10年'; points=2443; hasChart=True; first=2016-12-21; last=2026-12-21:70.5°; rangeText='2016-12 至 2026-12  ·  2,443 个交易日'; stats='区间最高 96.4°（2017-06-27）  ·  最低 8.8°（2022-10-31）  ·  均值 47.9°'
+[16:51:43.067] QA dividend temperature detail closed=True
+[16:51:43.333] QA dividend temperature coldThreshold changed='30°' value=30; viaSlider=True; slider=30; chartThresholds='30'
+[16:51:43.771] clock tick 16:51:43
+[16:51:44.095] QA dividend temperature coldThreshold restored='40°' value=40; slider=40
+[16:51:44.786] clock tick 16:51:44
+[16:51:45.083] QA dividend detail open open=True; id=h30269; range='近1年'; hasChart=True; points=243; latest=11279.21; daily='日 +0.89%'; latestAt='收盘 15:00'; rangeText='近1年 · 243 个交易日'; rangeReturn='+0.50%'; showAnnualized=True; statColumns=6; annualized='+0.50%'; annualizedSub='按 365 个自然日折算'; high=11620.31; low=9991.03; up=122; down=121; samples='243'; span='数据区间 2025-12-22 至 2026-12-22，共 243 个交易日'; message=''
+[16:51:45.471] QA dividend detail 1m open=True; id=h30269; range='近1月'; hasChart=True; points=22; latest=11279.21; daily='日 +0.89%'; latestAt='收盘 15:00'; rangeText='近1月 · 22 个交易日'; rangeReturn='-1.87%'; showAnnualized=False; statColumns=5; annualized='--'; annualizedSub=''; high=11507.14; low=11179.58; up=8; down=14; samples='22'; span='数据区间 2026-11-23 至 2026-12-22，共 22 个交易日'; message=''
+[16:51:45.800] clock tick 16:51:45
+[16:51:45.860] QA dividend detail 3m open=True; id=h30269; range='近3月'; hasChart=True; points=60; latest=11279.21; daily='日 +0.89%'; latestAt='收盘 15:00'; rangeText='近3月 · 60 个交易日'; rangeReturn='+3.50%'; showAnnualized=False; statColumns=5; annualized='--'; annualizedSub=''; high=11620.31; low=10819.28; up=28; down=32; samples='60'; span='数据区间 2026-09-22 至 2026-12-22，共 60 个交易日'; message=''
+[16:51:46.199] QA dividend detail 6m open=True; id=h30269; range='近6月'; hasChart=True; points=126; latest=11279.21; daily='日 +0.89%'; latestAt='收盘 15:00'; rangeText='近6月 · 126 个交易日'; rangeReturn='+7.41%'; showAnnualized=False; statColumns=5; annualized='--'; annualizedSub=''; high=11620.31; low=9991.03; up=67; down=59; samples='126'; span='数据区间 2026-06-22 至 2026-12-22，共 126 个交易日'; message=''
+[16:51:46.527] QA dividend detail 3y open=True; id=h30269; range='近3年'; hasChart=True; points=726; latest=11279.21; daily='日 +0.89%'; latestAt='收盘 15:00'; rangeText='近3年 · 726 个交易日'; rangeReturn='+19.79%'; showAnnualized=True; statColumns=6; annualized='+6.20%'; annualizedSub='按 1096 个自然日折算'; high=11946.95; low=9301.46; up=389; down=337; samples='726'; span='数据区间 2023-12-22 至 2026-12-22，共 726 个交易日'; message=''
+[16:51:46.813] clock tick 16:51:46
+[16:51:46.868] QA dividend detail 5y open=True; id=h30269; range='近5年'; hasChart=True; points=1212; latest=11279.21; daily='日 +0.89%'; latestAt='收盘 15:00'; rangeText='近5年 · 1,212 个交易日'; rangeReturn='+23.87%'; showAnnualized=True; statColumns=6; annualized='+4.38%'; annualizedSub='按 1826 个自然日折算'; high=11946.95; low=8378.54; up=637; down=575; samples='1,212'; span='数据区间 2021-12-22 至 2026-12-22，共 1,212 个交易日'; message=''
+[16:51:47.196] QA dividend detail 10y open=True; id=h30269; range='近10年'; hasChart=True; points=2429; latest=11279.21; daily='日 +0.89%'; latestAt='收盘 15:00'; rangeText='近10年 · 2,429 个交易日'; rangeReturn='+47.84%'; showAnnualized=True; statColumns=6; annualized='+3.99%'; annualizedSub='按 3652 个自然日折算'; high=11946.95; low=6882.79; up=1,256; down=1,172; samples='2,429'; span='数据区间 2016-12-22 至 2026-12-22，共 2,429 个交易日'; message=''
+[16:51:47.607] QA dividend detail all open=True; id=h30269; range='全部'; hasChart=True; points=3637; latest=11279.21; daily='日 +0.89%'; latestAt='收盘 15:00'; rangeText='全部 · 3,637 个交易日'; rangeReturn='+177.03%'; showAnnualized=True; statColumns=6; annualized='+7.04%'; annualizedSub='按 5469 个自然日折算'; high=11946.95; low=3562.60; up=1,903; down=1,731; samples='3,637'; span='全部可得日线：2012-01-01 至 2026-12-22，共 3,637 个交易日'; message=''
+[16:51:47.834] clock tick 16:51:47
+[16:51:48.009] QA dividend detail intraday open=True; id=h30269; range='分时'; hasChart=True; points=242; latest=11279.21; daily='日 +0.89%'; latestAt='分时 15:00'; rangeText='分时 · 截至 15:00'; rangeReturn='+0.89%'; showAnnualized=False; statColumns=5; annualized='--'; annualizedSub=''; high=11279.21; low=11137.57; up=--; down=--; samples='242 点'; span='分时区间 09:30–15:00，共 242 个分钟点；虚线为昨收 11179.58'; message=''
+[16:51:48.477] QA dividend detail spcllhcp-10y open=True; id=spcllhcp; range='近10年'; hasChart=True; points=759; latest=4001.78; daily='日 +0.96%'; latestAt='收盘 15:00'; rangeText='近10年 · 759 个交易日'; rangeReturn='+35.52%'; showAnnualized=True; statColumns=6; annualized='+10.66%'; annualizedSub='按 1096 个自然日折算'; high=4046.69; low=2952.87; up=375; down=345; samples='759'; span='数据源仅提供 2023-12-22 起的日线，近10年按全部可得数据展示（759 个交易日）'; message=''
+[16:51:48.851] clock tick 16:51:48
+[16:51:49.069] QA dividend detail closed=True
+[16:51:49.870] clock tick 16:51:49
+[16:51:50.882] clock tick 16:51:50
+[16:51:50.960] QA dividend refresh done=True; withData=6/6; live=0/6; charts=5; badge='实时快照'; valuation='估值数据截至 2026-12-22'; temperature='75.8°'; notice='有 4 只红利指数未更新成功，已保留最近一次可用数据。'; error=''
+[16:51:51.227] QA dividend switchedBack bond=True; title='债券研究工作台'
+[16:51:51.862] narrow requested=1240x820 actual=1240x820 state=Normal
+[16:51:51.893] clock tick 16:51:51
+[16:51:52.948] clock tick 16:51:52
+[16:51:53.963] clock tick 16:51:53
+[16:51:54.969] clock tick 16:51:54
+[16:51:55.987] clock tick 16:51:55
+[16:51:57.003] clock tick 16:51:57
+[16:51:57.063] QA narrow episodesPopup open=True; rows=2; threshold=3
+[16:51:57.472] QA narrow layouts captured at 1240x820
+[16:51:57.983] QA narrow dividend active=True; actual=1240x820; withData=6/6; charts=5/6; live=0/6; valuationRows=6; temperature='75.8°'
+[16:51:58.023] clock tick 16:51:58
+[16:51:58.996] QA dividend valuation detail narrow open=True; id=h30269; verdict='可用权重 100/100 · 温度 70.5° · 偏热 · 高估'; date='估值数据截至 2026-12-21'; indicators=6
+[16:51:58.998] QA dividend valuation detail narrow indicator=dividend_yield; value='4.49%'; percentile='10年分位 45%'; median='中位 4.76%'; points=3162; hasChart=True; sample='分位窗口 2016-12-21 至 2026-12-21 · 2,428 个交易日（易方达指数直通车）'
+[16:51:59.000] QA dividend valuation detail narrow indicator=pe; value='8.97'; percentile='10年分位 78%'; median='中位 7.00'; points=3162; hasChart=True; sample='分位窗口 2016-12-21 至 2026-12-21 · 2,428 个交易日（易方达指数直通车）'
+[16:51:59.001] QA dividend valuation detail narrow indicator=pb; value='0.85'; percentile='10年分位 61%'; median='中位 0.80'; points=3162; hasChart=True; sample='分位窗口 2016-12-21 至 2026-12-21 · 2,428 个交易日（易方达指数直通车）'
+[16:51:59.003] QA dividend valuation detail narrow indicator=roe; value='8.99%'; percentile='10年分位 2%'; median='中位 10.42%'; points=52; hasChart=True; sample='分位窗口 2016-09-30 至 2026-09-30 · 41 个报告期（易方达指数直通车）'
+[16:51:59.004] QA dividend valuation detail narrow indicator=spread; value='9.63%'; percentile='10年分位 22%'; median='中位 11.58%'; points=3162; hasChart=True; sample='分位窗口 2016-12-21 至 2026-12-21 · 2,428 个交易日（PE 源 + 10 年期国债）'
+[16:51:59.006] QA dividend valuation detail narrow indicator=ma_deviation; value='+0.66%'; percentile='10年分位 36%'; median='中位 +2.74%'; points=3387; hasChart=True; sample='分位窗口 2016-12-21 至 2026-12-21 · 2,429 个交易日（指数日线）'
+[16:51:59.073] clock tick 16:51:59
+[16:52:00.087] clock tick 16:52:00
+[16:52:00.848] QA dividend temperature detail narrow open=True; id=h30269; temp='70.5°'; zone='偏热 · 高估'; verdict='当前 70.5° · 偏热 · 高估 · 权重 100%'; range='近10年'; points=2443; hasChart=True; first=2016-12-21; last=2026-12-21:70.5°; rangeText='2016-12 至 2026-12  ·  2,443 个交易日'; stats='区间最高 96.4°（2017-06-27）  ·  最低 8.8°（2022-10-31）  ·  均值 47.9°'
+[16:52:01.097] clock tick 16:52:01
+[16:52:02.240] clock tick 16:52:02
+[16:52:02.253] ScreenshotRunner completed

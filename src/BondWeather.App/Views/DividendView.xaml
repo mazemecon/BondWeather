@@ -252,7 +252,7 @@
                         </StackPanel>
                         <TextBlock FontSize="11.5" Foreground="#81918F" Margin="0,7,0,0" TextWrapping="Wrap" LineHeight="18"
                                    MaxWidth="820" HorizontalAlignment="Left"
-                                   Text="综合估值板块的七项指标给出 0–100° 的红利温度：温度越低越便宜（冷），越高越贵（热）。权重由本工具设定：估值位置 20%、股息率 20%、股债利差 20%、年线偏离率 15%、ROE 5%、PE 10%、PB 10%；SPCLLHCP、HSSCSOY 无 ROE，计算时去掉 ROE 一项、指数权重仍按 100% 计。下方先展示每只指数单独的历史温度曲线与当前温度，再按各指数温度加权算出综合温度。" />
+                                   Text="综合估值板块的七项指标给出 0–100° 的红利温度：温度越低越便宜（冷），越高越贵（热）。权重由本工具设定：估值位置 20%、股息率 20%、股债利差 20%、年线偏离率 15%、ROE 5%、PE 10%、PB 10%；SPCLLHCP、HSSCSOY 无 ROE，计算时去掉 ROE 一项、指数权重仍按 100% 计。下方先展示每只指数单独的历史温度曲线与当前温度，再按各指数温度加权算出综合温度。点击指数卡片可打开新窗口查看该指数的历史温度（观察区间 近5年 / 近10年 / 全部）；仪表盘与曲线都有可自定义的寒冷刻度线，刻度线以下以蓝色显示，表示寒冷。" />
 
                         <Grid Margin="0,12,0,0">
                             <Grid.ColumnDefinitions>
@@ -261,9 +261,10 @@
                             </Grid.ColumnDefinitions>
 
                             <!-- Gauge -->
-                            <Border Background="#F7FAF8" CornerRadius="14" Padding="10,12,10,12" Margin="0,0,12,0">
+                            <Border Background="#F7FAF8" CornerRadius="14" Padding="10,12,10,10" Margin="0,0,12,0">
                                 <StackPanel>
                                     <controls:ThermometerGauge Score="{Binding TemperatureScore}" Height="212"
+                                                               Threshold="{Binding ColdThreshold}"
                                                                ZoneLabel="{Binding TemperatureZoneLabel}"
                                                                ZoneBrush="{Binding TemperatureZoneBrush}" />
                                     <TextBlock Text="{Binding TemperatureVerdictText}" FontSize="12" FontWeight="SemiBold"
@@ -275,6 +276,22 @@
                                         <TextBlock Text="偏热" FontSize="9.5" Foreground="#D2783C" HorizontalAlignment="Center" />
                                         <TextBlock Text="过热" FontSize="9.5" Foreground="#C94D38" HorizontalAlignment="Center" />
                                     </UniformGrid>
+                                    <Border Background="#F1F7FB" BorderBrush="#D5E5F1" BorderThickness="1" CornerRadius="10"
+                                            Padding="10,5,10,5" Margin="2,8,2,0">
+                                        <StackPanel>
+                                            <Grid>
+                                                <TextBlock Text="寒冷刻度线" FontSize="10.5" FontWeight="SemiBold" Foreground="#2B6C9A"
+                                                           VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding ColdThresholdText}" FontSize="13" FontWeight="Bold" Foreground="#2B6C9A"
+                                                           HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                            </Grid>
+                                            <Slider Minimum="0" Maximum="100" TickFrequency="1" SmallChange="1" LargeChange="5"
+                                                    IsSnapToTickEnabled="True" VerticalAlignment="Center" Margin="0,1,0,0"
+                                                    Value="{Binding ColdThreshold, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                            <TextBlock Text="拖动自定义刻度，刻度线以下以蓝色显示（寒冷）" FontSize="9" Foreground="#6D8CA0"
+                                                       Margin="0,1,0,0" />
+                                        </StackPanel>
+                                    </Border>
                                 </StackPanel>
                             </Border>
 
@@ -336,7 +353,7 @@
                         <StackPanel x:Name="TemperatureIndexesPanel" Margin="0,14,0,0">
                             <Grid Margin="0,0,0,8">
                                 <TextBlock Text="各指数历史温度与当前温度" FontSize="13" FontWeight="SemiBold" Foreground="#25484E" />
-                                <TextBlock Text="曲线为逐日回溯的单指数温度（0–100°），悬停查看历史日期与温度；右上角为当前温度与档位" FontSize="9.5"
+                                <TextBlock Text="曲线为逐日回溯的单指数温度（0–100°），点击卡片查看该指数的历史温度（近5年 / 近10年 / 全部）" FontSize="9.5"
                                            Foreground="#8A9B98" HorizontalAlignment="Right" VerticalAlignment="Bottom" />
                             </Grid>
                             <ItemsControl ItemsSource="{Binding TemperatureIndexes}" Margin="0,0,-12,0">
@@ -345,34 +362,43 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Background="#F7FAF8" CornerRadius="14" Padding="13,10,11,8" Margin="0,0,12,10">
-                                            <StackPanel>
-                                                <Grid>
-                                                    <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" Foreground="#2C4650"
-                                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding TempText}" FontSize="16" FontWeight="Bold"
-                                                                   Foreground="{Binding Brush}" VerticalAlignment="Center" />
-                                                        <TextBlock Text="{Binding ZoneLabel}" FontSize="9.5" Foreground="#7E908D"
-                                                                   VerticalAlignment="Center" Margin="6,0,0,0" />
-                                                    </StackPanel>
-                                                </Grid>
-                                                <Grid Height="86" Margin="0,2,0,0">
-                                                    <controls:TimeSeriesChart Points="{Binding Points}" Kind="DividendTemperature"
-                                                                              AccentBrush="{Binding Brush}" Height="86"
-                                                                              Visibility="{Binding HasHistory, Converter={StaticResource VisibleWhenTrue}}" />
-                                                    <TextBlock Text="{Binding ChartMessage}" FontSize="10.5" Foreground="#8A9B98"
-                                                               HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                               Visibility="{Binding HasHistory, Converter={StaticResource VisibleWhenFalse}}" />
-                                                </Grid>
-                                                <Grid Margin="1,2,1,0">
-                                                    <TextBlock Text="{Binding HistoryText}" FontSize="9" Foreground="#93A2A0"
-                                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock Text="{Binding Note}" FontSize="9" FontWeight="SemiBold" Foreground="#67807B"
-                                                               HorizontalAlignment="Right" VerticalAlignment="Center" />
-                                                </Grid>
-                                            </StackPanel>
-                                        </Border>
+                                        <Button Style="{StaticResource ClickableCardButtonStyle}"
+                                                Command="{Binding DataContext.OpenTemperatureDetailCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                                CommandParameter="{Binding IndexId}">
+                                            <Border Background="#F7FAF8" CornerRadius="14" Padding="13,10,11,8" Margin="0,0,12,10">
+                                                <StackPanel>
+                                                    <Grid>
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" Foreground="#2C4650"
+                                                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text=" 历史 ›" FontSize="9.5" FontWeight="SemiBold" Foreground="#187A73"
+                                                                       VerticalAlignment="Center" />
+                                                        </StackPanel>
+                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding TempText}" FontSize="16" FontWeight="Bold"
+                                                                       Foreground="{Binding Brush}" VerticalAlignment="Center" />
+                                                            <TextBlock Text="{Binding ZoneLabel}" FontSize="9.5" Foreground="#7E908D"
+                                                                       VerticalAlignment="Center" Margin="6,0,0,0" />
+                                                        </StackPanel>
+                                                    </Grid>
+                                                    <Grid Height="86" Margin="0,2,0,0">
+                                                        <controls:TimeSeriesChart Points="{Binding Points}" Kind="DividendTemperature"
+                                                                                  AccentBrush="{Binding Brush}" Height="86"
+                                                                                  ColdThreshold="{Binding DataContext.ColdThreshold, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                                                                  Visibility="{Binding HasHistory, Converter={StaticResource VisibleWhenTrue}}" />
+                                                        <TextBlock Text="{Binding ChartMessage}" FontSize="10.5" Foreground="#8A9B98"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                   Visibility="{Binding HasHistory, Converter={StaticResource VisibleWhenFalse}}" />
+                                                    </Grid>
+                                                    <Grid Margin="1,2,1,0">
+                                                        <TextBlock Text="{Binding HistoryText}" FontSize="9" Foreground="#93A2A0"
+                                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding Note}" FontSize="9" FontWeight="SemiBold" Foreground="#67807B"
+                                                                   HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                                    </Grid>
+                                                </StackPanel>
+                                            </Border>
+                                        </Button>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
@@ -617,6 +643,107 @@
                     </ScrollViewer>
 
                     <TextBlock Grid.Row="2" Text="{Binding Footnote}" FontSize="10" Foreground="#8A9B98" TextWrapping="Wrap"
+                               LineHeight="16" Margin="2,8,2,0" />
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ============ Temperature detail popup (click an index temperature card): this index's history ============ -->
+        <Grid Panel.ZIndex="26" Background="#99112632"
+              Visibility="{Binding IsTemperatureDetailOpen, Converter={StaticResource VisibleWhenTrue}}">
+            <Border Background="White" BorderBrush="#D7E3DE" BorderThickness="1" CornerRadius="18"
+                    MaxWidth="980" Margin="40,24,40,24" Padding="22,15,20,13"
+                    HorizontalAlignment="Stretch" VerticalAlignment="Center" DataContext="{Binding TemperatureDetail}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Header -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Name}" FontSize="20" FontWeight="Bold" Foreground="#17343F" />
+                                <Border Background="#EEF4F1" CornerRadius="9" Padding="9,3" Margin="10,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding CodeAndMarket}" FontSize="10.5" FontWeight="SemiBold" Foreground="#3D5A60" />
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Text="{Binding FullName}" FontSize="10.5" Foreground="#7B8D8A" Margin="0,4,0,0" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                            <Border Background="#F3F7F4" CornerRadius="11" Padding="11,6" Margin="0,0,10,0" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse Width="7" Height="7" Fill="{Binding ZoneBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <TextBlock Text="{Binding TempText}" FontSize="15" FontWeight="Bold" Foreground="{Binding ZoneBrush}"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding ZoneLabel}" FontSize="10.5" Foreground="#5F7673" VerticalAlignment="Center"
+                                               Margin="6,0,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <Button Content="关闭" Style="{StaticResource OutlineButtonStyle}" Padding="15,7"
+                                    Command="{Binding DataContext.CloseTemperatureDetailCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Verdict + observation range chips -->
+                    <Grid Grid.Row="1" Margin="0,11,0,8">
+                        <TextBlock Text="{Binding VerdictText}" FontSize="11" Foreground="#5F7673" VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <TextBlock Text="观察区间" FontSize="10.5" Foreground="#7B8D8A" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <ItemsControl ItemsSource="{Binding DataContext.TemperatureDetailRangeOptions, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <RadioButton Style="{StaticResource ChipRadioStyle}" GroupName="TemperatureDetailRange"
+                                                     Content="{Binding Label}" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                     Command="{Binding DataContext.SelectTemperatureDetailRangeCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                                     CommandParameter="{Binding Key}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- History curve -->
+                    <Border Grid.Row="2" Background="#F8FAF8" BorderBrush="#E8EFEA" BorderThickness="1" CornerRadius="14"
+                            Padding="12,10,12,8">
+                        <Grid Height="300">
+                            <controls:TimeSeriesChart Points="{Binding Points}" Kind="DividendTemperature" Height="300"
+                                                      AccentBrush="{Binding ZoneBrush}"
+                                                      ColdThreshold="{Binding DataContext.ColdThreshold, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                                      Visibility="{Binding HasChart, Converter={StaticResource VisibleWhenTrue}}" />
+                            <TextBlock Text="{Binding ChartMessage}" FontSize="12" Foreground="#8A9B98"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Visibility="{Binding HasChart, Converter={StaticResource VisibleWhenFalse}}" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Range stats -->
+                    <Grid Grid.Row="3" Margin="2,9,2,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,14,0">
+                            <TextBlock Text="{Binding RangeText}" FontSize="10.5" FontWeight="SemiBold" Foreground="#5F7673" />
+                            <TextBlock Text="{Binding StatsText}" FontSize="10.5" Foreground="#778A87" TextWrapping="Wrap"
+                                       Margin="0,2,0,0" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Text="悬停曲线查看历史日期与温度" FontSize="10" Foreground="#97A5A2"
+                                   VerticalAlignment="Top" />
+                    </Grid>
+
+                    <TextBlock Grid.Row="4" Text="{Binding Footnote}" FontSize="10" Foreground="#8A9B98" TextWrapping="Wrap"
                                LineHeight="16" Margin="2,8,2,0" />
                 </Grid>
             </Border>

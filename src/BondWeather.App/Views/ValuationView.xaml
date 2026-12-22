@@ -58,7 +58,7 @@
                         </StackPanel>
                         <TextBlock FontSize="11.5" Foreground="#81918F" Margin="0,7,0,0" TextWrapping="Wrap" LineHeight="18"
                                    MaxWidth="860" HorizontalAlignment="Left"
-                                   Text="综合 10 年期国债收益率（35%）、期限利差（10年 − 1年，20%）、信用利差（5年AAA中短票 − 5年国债，25%）与股债比价（沪深300盈利收益率 ÷ 10年国债，20%）在近 5 年中的相对位置，折算为 0–100° 的估值温度：收益率越低、利差越窄、股债比价越高，温度越高，代表债市越贵。" />
+                                   Text="综合 10 年期国债收益率（35%）、期限利差（10年 − 1年，20%）、信用利差（5年AAA中短票 − 5年国债，25%）与股债比价（沪深300盈利收益率 ÷ 10年国债，20%）在近 5 年中的相对位置，折算为 0–100° 的估值温度：收益率越低、利差越窄、股债比价越高，温度越高，代表债市越贵。仪表盘与历史曲线都支持自定义寒冷刻度线，刻度线以下以蓝色显示，表示寒冷。" />
                     </StackPanel>
                     <Border HorizontalAlignment="Right" VerticalAlignment="Top" Background="#E5F2ED" CornerRadius="13"
                             Padding="11,5" Margin="20,1,0,0">
@@ -100,12 +100,29 @@
                             Padding="6,4,6,8" Margin="0,0,16,0">
                         <StackPanel VerticalAlignment="Center">
                             <controls:ThermometerGauge Height="258" Score="{Binding ThermometerScore}"
+                                                       Threshold="{Binding ColdThreshold}"
                                                        ZoneLabel="{Binding ThermometerZoneLabel}"
                                                        ZoneBrush="{Binding ThermometerZoneBrush}" />
                             <Grid Margin="14,0,14,2">
                                 <TextBlock Text="0°  便宜 · 低估" FontSize="9.5" Foreground="#7896A8" HorizontalAlignment="Left" />
                                 <TextBlock Text="100°  昂贵 · 高估" FontSize="9.5" Foreground="#C0705F" HorizontalAlignment="Right" />
                             </Grid>
+                            <Border Background="#F1F7FB" BorderBrush="#D5E5F1" BorderThickness="1" CornerRadius="10"
+                                    Padding="10,5,10,5" Margin="10,6,10,0">
+                                <StackPanel>
+                                    <Grid>
+                                        <TextBlock Text="寒冷刻度线" FontSize="10.5" FontWeight="SemiBold" Foreground="#2B6C9A"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding ColdThresholdText}" FontSize="13" FontWeight="Bold" Foreground="#2B6C9A"
+                                                   HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <Slider Minimum="0" Maximum="100" TickFrequency="1" SmallChange="1" LargeChange="5"
+                                            IsSnapToTickEnabled="True" VerticalAlignment="Center" Margin="0,1,0,0"
+                                            Value="{Binding ColdThreshold, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Text="拖动自定义刻度，刻度线以下以蓝色显示（寒冷）" FontSize="9" Foreground="#6D8CA0"
+                                               Margin="0,1,0,0" />
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
                     </Border>
                     <StackPanel Grid.Column="1">
@@ -152,24 +169,51 @@
                         Visibility="{Binding HasThermometerHistory, Converter={StaticResource VisibleWhenTrue}}">
                     <StackPanel>
                         <Grid>
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
                                 <TextBlock Text="历史温度走势" FontSize="14.5" FontWeight="SemiBold" Foreground="#203D47" />
                                 <Border Width="18" Height="3" CornerRadius="2" Background="#187A73" VerticalAlignment="Center" Margin="14,0,6,0" />
-                                <TextBlock Text="债市温度（0–100°）  ·  背景色带由低到高为冰点 / 偏冷 / 中性 / 偏热 / 过热" FontSize="10.5"
+                                <TextBlock Text="债市温度（0–100°）  ·  色带由低到高为冰点 / 偏冷 / 中性 / 偏热 / 过热" FontSize="10.5"
                                            Foreground="#7A8C89" VerticalAlignment="Center" />
                             </StackPanel>
-                            <TextBlock Text="{Binding ThermometerHistoryRangeText}" FontSize="10.5" Foreground="#7F918E"
-                                       HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <TextBlock Text="观察区间" FontSize="10.5" Foreground="#7B8D8A" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <ItemsControl ItemsSource="{Binding ThermometerRangeOptions}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <RadioButton Style="{StaticResource ChipRadioStyle}" GroupName="ThermometerRange"
+                                                         Content="{Binding Label}" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                         Command="{Binding DataContext.SelectThermometerRangeCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                                         CommandParameter="{Binding Key}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
                         </Grid>
                         <Grid Margin="0,7,0,0" MinHeight="228">
                             <controls:TimeSeriesChart Kind="Temperature" Points="{Binding ThermometerHistoryPoints}"
-                                                      AccentBrush="#187A73" Height="228" />
+                                                      AccentBrush="#187A73" Height="228"
+                                                      ColdThreshold="{Binding ColdThreshold}" />
                         </Grid>
                         <Grid Margin="2,3,2,0">
-                            <TextBlock Text="{Binding ThermometerHistoryStats}" FontSize="10.5" Foreground="#778A87"
-                                       TextWrapping="Wrap" />
-                            <TextBlock Text="悬停曲线查看当日温度与区间" FontSize="10" Foreground="#97A5A2"
-                                       HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,14,0">
+                                <TextBlock Text="{Binding ThermometerHistoryRangeText}" FontSize="10.5" FontWeight="SemiBold"
+                                           Foreground="#5F7673" />
+                                <TextBlock Text="{Binding ThermometerHistoryStats}" FontSize="10.5" Foreground="#778A87"
+                                           TextWrapping="Wrap" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" Text="悬停曲线查看当日温度与区间" FontSize="10" Foreground="#97A5A2"
+                                       VerticalAlignment="Top" />
                         </Grid>
                     </StackPanel>
                 </Border>

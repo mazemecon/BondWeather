@@ -37,8 +37,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Estimate = new EstimateViewModel(marketSession);
         History = new HistoryViewModel(historySession);
         Drawdown = new DrawdownViewModel(historySession, settings);
-        Valuation = new ValuationViewModel(valuationSession);
-        Dividend = new DividendViewModel(dividendSession);
+        Valuation = new ValuationViewModel(valuationSession, settings);
+        Dividend = new DividendViewModel(dividendSession, settings);
         Market = new MarketViewModel(marketSession, Estimate, historySession, History, Drawdown, Valuation);
         _currentPage = Market;
 
