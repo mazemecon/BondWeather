@@ -70,7 +70,16 @@ public sealed record DividendValuationMetrics
 
     /// <summary>0 (cold / cheap) to 100 (hot / expensive); null when too few indicators are available.</summary>
     public double? Temperature { get; init; }
-    /// <summary>Sum of the base weights of the available indicators (0-100).</summary>
+    /// <summary>
+    /// Daily history of <see cref="Temperature"/>: each point is rebuilt from the data
+    /// available on that day (rolling 10-year percentile / median, ROE forward-filled).
+    /// </summary>
+    public IReadOnlyList<DividendMetricPoint> TemperatureHistory { get; init; } = [];
+    /// <summary>
+    /// Sum of the base weights of the available indicators (0-100). An index whose only
+    /// missing indicator is ROE (SPCLLHCP / HSSCSOY) keeps the full weight 100: ROE is
+    /// simply dropped from its calculation instead of diluting the index weight.
+    /// </summary>
     public double AvailableWeight { get; init; }
     public string ZoneKey { get; init; } = DividendValuationAnalytics.ZoneUnavailable;
     public string ZoneLabel { get; init; } = DividendValuationAnalytics.ZoneUnavailableLabel;
@@ -83,7 +92,11 @@ public sealed record DividendIndexTemperature(
     double? Temperature,
     string ZoneKey,
     string ZoneLabel,
-    double AvailableWeight);
+    double AvailableWeight)
+{
+    /// <summary>Daily history of this index's temperature (ascending).</summary>
+    public IReadOnlyList<DividendMetricPoint> History { get; init; } = [];
+}
 
 /// <summary>
 /// One indicator's share in the composite 红利温度计: base weight, effective
@@ -251,6 +264,9 @@ public static class DividendValuationAnalytics
         // not the price series or the quarterly ROE, so it never runs ahead of the daily fundamentals.
         var valuationDate = MaxDate(pe.Date, pb.Date, dy.Date, raw?.ValuationDate);
 
+        // Daily history of the index temperature, rebuilt from the data available on each day.
+        var temperatureHistory = BuildTemperatureHistory(peSeries, pbSeries, dySeries, roeSeries, spreadSeries, maSeries);
+
         // ---- Temperature ----
         var peDeviation = pe.Value is not null && pe.Median is > 0 ? (pe.Value.Value / pe.Median.Value - 1) * 100 : (double?)null;
         var candidates = new List<(string Key, string Name, double Weight, double? Raw, double? Score)>
@@ -275,6 +291,11 @@ public static class DividendValuationAnalytics
         };
         var available = candidates.Where(c => c.Score is not null).ToList();
         var availableWeight = available.Sum(c => c.Weight);
+        // Missing ROE alone (SPCLLHCP / HSSCSOY) is not a data gap: the indicator is dropped
+        // from the calculation and the index still counts at full weight 100 in the composite.
+        var indexWeight = !available.Any(c => c.Key == "roe") && availableWeight >= 100 - WeightRoe - 1e-9
+            ? 100
+            : availableWeight;
         double? temperature = null;
         var components = new List<DividendTemperatureComponent>(candidates.Count);
         if (availableWeight >= MinimumWeightForTemperature - 1e-9)
@@ -318,7 +339,8 @@ public static class DividendValuationAnalytics
             ValuationDate = valuationDate,
             Source = raw?.Source ?? "",
             Temperature = temperature,
-            AvailableWeight = availableWeight,
+            TemperatureHistory = temperatureHistory,
+            AvailableWeight = indexWeight,
             ZoneKey = zoneKey,
             ZoneLabel = ZoneLabelFor(zoneKey),
             Components = components,
@@ -334,7 +356,10 @@ public static class DividendValuationAnalytics
         double weight = 0;
         foreach (var m in metrics)
         {
-            rows.Add(new DividendIndexTemperature(m.IndexId, m.Temperature, m.ZoneKey, m.ZoneLabel, m.AvailableWeight));
+            rows.Add(new DividendIndexTemperature(m.IndexId, m.Temperature, m.ZoneKey, m.ZoneLabel, m.AvailableWeight)
+            {
+                History = m.TemperatureHistory,
+            });
             if (m.Temperature is null) continue;
             included.Add(m);
             weight += m.AvailableWeight;
@@ -451,6 +476,162 @@ public static class DividendValuationAnalytics
             byDate[p.Date.Date] = p.Value;
         }
         return byDate.OrderBy(x => x.Key).Select(x => new DividendMetricPoint(x.Key, x.Value)).ToList();
+    }
+
+    /// <summary>
+    /// Snapshot of a trailing 10-year window at one timeline date: latest value on or
+    /// before that date, its percentile / median inside the window ending at that value's
+    /// own date (so the last timeline point reproduces <see cref="ComputeStats"/> exactly).
+    /// </summary>
+    private readonly record struct WindowSnapshot(double? Value, double? Percentile, double? Median, int Count)
+    {
+        public static readonly WindowSnapshot Empty = new(null, null, null, 0);
+    }
+
+    /// <summary>
+    /// Maintains the trailing 10-year window of one daily / periodic series while the
+    /// query date moves forward. Percentile and median are served by a Fenwick tree over
+    /// coordinate-compressed values (O(log n) per update and query).
+    /// </summary>
+    private sealed class RollingWindowStats
+    {
+        private readonly List<DividendMetricPoint> _series;
+        private readonly double[] _coords;
+        private readonly int[] _ranks;
+        private readonly int[] _tree;
+        private int _left, _right;
+
+        public RollingWindowStats(List<DividendMetricPoint> series)
+        {
+            _series = series;
+            _coords = series.Select(p => p.Value).Distinct().OrderBy(v => v).ToArray();
+            _ranks = new int[series.Count];
+            for (var i = 0; i < series.Count; i++)
+                _ranks[i] = Array.BinarySearch(_coords, series[i].Value) + 1;
+            _tree = new int[_coords.Length + 1];
+        }
+
+        public WindowSnapshot Advance(DateTime date)
+        {
+            var day = date.Date;
+            while (_right < _series.Count && _series[_right].Date.Date <= day)
+            {
+                Add(_ranks[_right], 1);
+                _right++;
+            }
+            if (_right == 0) return WindowSnapshot.Empty;
+            var current = _series[_right - 1];
+            var windowStart = current.Date.Date.AddYears(-PercentileYears);
+            while (_left < _right && _series[_left].Date.Date < windowStart)
+            {
+                Add(_ranks[_left], -1);
+                _left++;
+            }
+            var count = _right - _left;
+            if (count <= 0 || current.Date.Date < windowStart) return WindowSnapshot.Empty;
+            var countLe = PrefixSum(_ranks[_right - 1]);
+            double? percentile = count >= 2 ? countLe * 100.0 / count : null;
+            double median = count % 2 == 1
+                ? _coords[Kth(count / 2 + 1) - 1]
+                : (_coords[Kth(count / 2) - 1] + _coords[Kth(count / 2 + 1) - 1]) / 2.0;
+            return new WindowSnapshot(current.Value, percentile, median, count);
+        }
+
+        private void Add(int index, int delta)
+        {
+            for (var i = index; i < _tree.Length; i += i & -i) _tree[i] += delta;
+        }
+
+        private int PrefixSum(int index)
+        {
+            var sum = 0;
+            for (var i = index; i > 0; i -= i & -i) sum += _tree[i];
+            return sum;
+        }
+
+        /// <summary>Smallest coordinate index whose prefix count is at least <paramref name="k"/> (1-based).</summary>
+        private int Kth(int k)
+        {
+            var index = 0;
+            for (var step = 1 << (int)Math.Floor(Math.Log2(_tree.Length)); step > 0; step >>= 1)
+            {
+                var next = index + step;
+                if (next < _tree.Length && _tree[next] < k)
+                {
+                    index = next;
+                    k -= _tree[next];
+                }
+            }
+            return index + 1;
+        }
+    }
+
+    /// <summary>
+    /// Rebuild the index temperature day by day from the data that was available on that
+    /// day: each indicator is scored from its own trailing 10-year window as of the latest
+    /// observation on or before the date, the available weights are renormalised exactly as
+    /// in <see cref="Evaluate"/>, and days whose available weight is below 40 are skipped.
+    /// The last point equals the current temperature returned by <see cref="Evaluate"/>.
+    /// </summary>
+    private static List<DividendMetricPoint> BuildTemperatureHistory(
+        List<DividendMetricPoint> peSeries,
+        List<DividendMetricPoint> pbSeries,
+        List<DividendMetricPoint> dySeries,
+        List<DividendMetricPoint> roeSeries,
+        List<DividendMetricPoint> spreadSeries,
+        List<DividendMetricPoint> maSeries)
+    {
+        var dates = new SortedSet<DateTime>();
+        AddDates(peSeries); AddDates(pbSeries); AddDates(dySeries);
+        AddDates(roeSeries); AddDates(spreadSeries); AddDates(maSeries);
+        if (dates.Count == 0) return [];
+
+        var peWindow = peSeries.Count > 0 ? new RollingWindowStats(peSeries) : null;
+        var pbWindow = pbSeries.Count > 0 ? new RollingWindowStats(pbSeries) : null;
+        var dyWindow = dySeries.Count > 0 ? new RollingWindowStats(dySeries) : null;
+        var roeWindow = roeSeries.Count > 0 ? new RollingWindowStats(roeSeries) : null;
+        var spreadWindow = spreadSeries.Count > 0 ? new RollingWindowStats(spreadSeries) : null;
+
+        var history = new List<DividendMetricPoint>();
+        var maIndex = 0;
+        double? maValue = null;
+        foreach (var date in dates)
+        {
+            while (maIndex < maSeries.Count && maSeries[maIndex].Date.Date <= date)
+            {
+                maValue = maSeries[maIndex].Value;
+                maIndex++;
+            }
+            var pe = peWindow?.Advance(date) ?? WindowSnapshot.Empty;
+            var pb = pbWindow?.Advance(date) ?? WindowSnapshot.Empty;
+            var dy = dyWindow?.Advance(date) ?? WindowSnapshot.Empty;
+            var roe = roeWindow?.Advance(date) ?? WindowSnapshot.Empty;
+            var spread = spreadWindow?.Advance(date) ?? WindowSnapshot.Empty;
+
+            double weight = 0, weighted = 0;
+            void Add(double w, double score)
+            {
+                weight += w;
+                weighted += w * Math.Clamp(score, 0, 100);
+            }
+            if (pe.Percentile is not null) Add(WeightValuationPosition, pe.Percentile.Value);
+            if (dy.Percentile is not null) Add(WeightDividendYield, 100 - dy.Percentile.Value);
+            if (spread.Percentile is not null) Add(WeightSpread, 100 - spread.Percentile.Value);
+            if (maValue is not null) Add(WeightMaDeviation, LinearScore(maValue.Value, MaScalePct));
+            if (roe.Percentile is not null) Add(WeightRoe, 100 - roe.Percentile.Value);
+            if (pe.Value is not null && pe.Median is > 0)
+                Add(WeightPe, LinearScore((pe.Value.Value / pe.Median.Value - 1) * 100, PeScale * 100));
+            if (pb.Percentile is not null) Add(WeightPb, pb.Percentile.Value);
+
+            if (weight >= MinimumWeightForTemperature - 1e-9)
+                history.Add(new DividendMetricPoint(date, Math.Clamp(weighted / weight, 0, 100)));
+        }
+        return history;
+
+        void AddDates(List<DividendMetricPoint> series)
+        {
+            foreach (var point in series) dates.Add(point.Date.Date);
+        }
     }
 
     /// <summary>

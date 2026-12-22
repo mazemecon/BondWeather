@@ -49,10 +49,14 @@ public sealed class DividendIndexCardUi
     public string TradingDaysText { get; init; } = "--";
     public string SpanNote { get; init; } = "";
     public string DailyTitle { get; init; } = "当日涨跌";
-    /// <summary>Calendar-day annualised return (CAGR) of the visible range; "--" when not computable.</summary>
+    /// <summary>Calendar-day annualised return (CAGR) of the visible range; only shown for ranges of one year or more.</summary>
     public string AnnualizedReturnText { get; init; } = "--";
     public Brush AnnualizedReturnBrush { get; init; } = UiPalette.Muted;
     public string AnnualizedSubText { get; init; } = "按区间首尾点位折算 · 年化（CAGR）";
+    /// <summary>False for ranges shorter than one year (分时 / 近1月 / 近3月 / 近6月): the card is hidden.</summary>
+    public bool ShowAnnualized { get; init; }
+    /// <summary>Number of stat cards to show in the detail popup (6 with 年化收益, 5 without).</summary>
+    public int StatColumns => ShowAnnualized ? 6 : 5;
 }
 
 /// <summary>One metric cell of the valuation table.</summary>
@@ -67,21 +71,21 @@ public sealed class DividendValuationCellUi
     public bool HasValue { get; init; }
 }
 
-/// <summary>One index row of the valuation table: 股息率 / PB / ROE / PE / 股债利差 / 估值位置 / 年线偏离率.</summary>
+/// <summary>One index row of the valuation table: 股息率 / PE / PB / ROE / 股债利差 / 估值位置 / 年线偏离率.</summary>
 public sealed class DividendValuationRowUi
 {
     public required string IndexId { get; init; }
     public required string Name { get; init; }
     public required string Code { get; init; }
     public required DividendValuationCellUi CellDividendYield { get; init; }
+    public required DividendValuationCellUi CellPe { get; init; }
     public required DividendValuationCellUi CellPb { get; init; }
     public required DividendValuationCellUi CellRoe { get; init; }
-    public required DividendValuationCellUi CellPe { get; init; }
     public required DividendValuationCellUi CellSpread { get; init; }
     public required DividendValuationCellUi CellPosition { get; init; }
     public required DividendValuationCellUi CellMaDeviation { get; init; }
     public IReadOnlyList<DividendValuationCellUi> Cells =>
-        [CellDividendYield, CellPb, CellRoe, CellPe, CellSpread, CellPosition, CellMaDeviation];
+        [CellDividendYield, CellPe, CellPb, CellRoe, CellSpread, CellPosition, CellMaDeviation];
 }
 
 /// <summary>One indicator row inside the valuation-detail popup (percentile + curve).</summary>
@@ -129,16 +133,20 @@ public sealed class DividendTemperatureComponentUi
     public bool Available { get; init; }
 }
 
-/// <summary>One index's temperature row under the gauge.</summary>
+/// <summary>One index's temperature card under the gauge: current temperature, zone and history curve.</summary>
 public sealed class DividendTemperatureIndexUi
 {
     public required string Name { get; init; }
     public required string TempText { get; init; }
     public required string ZoneLabel { get; init; }
     public required Brush Brush { get; init; }
-    public double BarWidth { get; init; }
     public string Note { get; init; } = "";
     public bool HasValue { get; init; }
+    /// <summary>Daily history of this index's temperature as chart points (Kind = DividendTemperature).</summary>
+    public IReadOnlyList<ChartPoint> Points { get; init; } = [];
+    public bool HasHistory => Points.Count > 1;
+    public string HistoryText { get; init; } = "";
+    public string ChartMessage { get; init; } = "暂无历史温度";
 }
 
 /// <summary>
@@ -624,9 +632,18 @@ public sealed class DividendViewModel : PageViewModelBase
         var periodReturn = summary.PeriodReturnPct;
         var annualized = DividendAnalytics.AnnualizedReturnPct(bars[0].Date, bars[0].Close, last.Date, last.Close);
         var spanDays = (last.Date - bars[0].Date).TotalDays;
-        var annualizedSubText = annualized is not null
+        // Annualised return is only shown for windows of one year or more: the 分时 / 近1月 /
+        // 近3月 / 近6月 ranges (and any window whose available data spans less than a year)
+        // hide the 年化收益 card entirely.
+        var showAnnualized = rangeKey is "1y" or "3y" or "5y" or "10y" or "all"
+                             && spanDays >= 360 && annualized is not null;
+        var annualizedSubText = showAnnualized
             ? $"按 {spanDays:F0} 个自然日折算"
-            : $"不足 {DividendAnalytics.MinAnnualizeDays} 个自然日不折算";
+            : "";
+        var annualizedText = showAnnualized ? UiFormat.SignedPct(annualized!.Value, 2) : "--";
+        var annualizedNote = showAnnualized
+            ? $"，年化收益 {annualizedText}（{spanDays:F0} 个自然日）"
+            : "";
         var quoteNote = hasSessionQuote
             ? $"\n{quoteTag}：{quote!.Current:F2}（{stamp:HH:mm}，较昨收 {UiFormat.SignedPct(quote.ChangePct, 2)}）· 来源：{quote.Source}"
             : "";
@@ -685,11 +702,12 @@ public sealed class DividendViewModel : PageViewModelBase
             TradingDaysText = bars.Count.ToString("N0", Inv),
             SpanNote = spanNote,
             DailyTitle = "最新一日涨跌",
-            AnnualizedReturnText = annualized is null ? "--" : UiFormat.SignedPct(annualized.Value, 2),
-            AnnualizedReturnBrush = UiPalette.ReturnBrush(annualized),
+            AnnualizedReturnText = annualizedText,
+            AnnualizedReturnBrush = showAnnualized ? UiPalette.ReturnBrush(annualized) : UiPalette.Muted,
             AnnualizedSubText = annualizedSubText,
+            ShowAnnualized = showAnnualized,
             Tooltip = $"{info.FullName}（{info.Code}）\n{info.Market} · {info.Currency} · {info.Source}{quoteNote}\n" +
-                      $"{label}：{bars.Count:N0} 个交易日，区间涨跌 {UiFormat.SignedPct(periodReturn, 2)}，年化收益 {(annualized is null ? "--" : UiFormat.SignedPct(annualized.Value, 2))}（{bars[0].Date:yyyy-MM-dd} → {last.Date:yyyy-MM-dd}，{spanDays:F0} 个自然日），最新点位 {last.Close:F2}（{last.Date:yyyy-MM-dd}）\n" +
+                      $"{label}：{bars.Count:N0} 个交易日，区间涨跌 {UiFormat.SignedPct(periodReturn, 2)}{annualizedNote}（{bars[0].Date:yyyy-MM-dd} → {last.Date:yyyy-MM-dd}），最新点位 {last.Close:F2}（{last.Date:yyyy-MM-dd}）\n" +
                       "价格指数，不含股息；走势仅作研究参考。",
         };
     }
@@ -772,7 +790,8 @@ public sealed class DividendViewModel : PageViewModelBase
             TradingDaysText = snapshot.Count.ToString("N0", Inv) + " 点",
             SpanNote = $"分时区间 09:30–{snapshot.LastTime:HH:mm}，共 {snapshot.Count} 个分钟点；虚线为昨收 {snapshot.PrevClose:F2}",
             DailyTitle = "当日涨跌",
-            AnnualizedSubText = "分时区间不折算年化",
+            AnnualizedSubText = "",
+            ShowAnnualized = false,
             Tooltip = $"{info.FullName}（{info.Code}）\n{info.Market} · {info.Currency} · 分时来源：雪球行情（1 分钟）\n" +
                       $"昨收 {snapshot.PrevClose:F2}，最新 {snapshot.LastValue:F2}（{UiFormat.SignedPct(snapshot.LastPct, 2)}）\n" +
                       "价格为价格指数，不含股息；走势仅作研究参考。",
@@ -876,25 +895,36 @@ public sealed class DividendViewModel : PageViewModelBase
         TemperatureIndexes = summary.Indexes.Select(r =>
         {
             var info = DividendIndexCatalog.Get(r.IndexId);
+            var points = new List<ChartPoint>(r.History.Count);
+            foreach (var point in r.History)
+            {
+                points.Add(new ChartPoint(point.Date, point.Value, point.Value,
+                    TooltipLabel: info.Name + " 温度",
+                    TooltipValue: point.Value.ToString("F1", Inv) + "°"));
+            }
             return new DividendTemperatureIndexUi
             {
                 Name = info.Name,
                 TempText = r.Temperature is null ? "--" : r.Temperature.Value.ToString("F1", Inv) + "°",
                 ZoneLabel = r.ZoneLabel,
                 Brush = ZoneBrush(r.ZoneKey),
-                BarWidth = r.Temperature is null ? 4 : Math.Max(6, Math.Min(110, r.Temperature.Value / 100.0 * 110)),
                 HasValue = r.Temperature is not null,
                 Note = r.Temperature is null
-                    ? (r.AvailableWeight > 0 ? $"权重 {r.AvailableWeight:F0} · 未纳入" : "无估值 · 未纳入")
-                    : r.AvailableWeight < 99.5 ? $"权重 {r.AvailableWeight:F0}" : "",
+                    ? (r.AvailableWeight > 0 ? $"权重 {r.AvailableWeight:F0}% · 未纳入" : "无估值 · 未纳入")
+                    : $"权重 {r.AvailableWeight:F0}%",
+                Points = points,
+                HistoryText = points.Count > 0
+                    ? $"历史温度 {points[0].Date:yyyy-MM-dd} 起 · {points.Count:N0} 个交易日"
+                    : "暂无历史温度",
+                ChartMessage = "暂无历史温度",
             };
         }).ToList();
 
         TemperatureNote =
-            "温度 0° 为极冷（极度低估）、100° 为过热（极度高估）；七项指标先换算为 0–100 的热度分，再按权重合成。" +
+            "温度 0° 为极冷（极度低估）、100° 为过热（极度高估）；七项指标先换算为 0–100 的热度分，再按权重合成单只指数温度，最后按各指数权重（本版六只均为 100%）加权平均得到综合温度。" +
             "ROE 取历史分位反向计分（100 − 分位）：ROE 处于历史高位代表盈利质量强、安全边际更足，温度更低。" +
-            "六只指数均已有 PE、PB、股息率、股债利差与年线偏离率；SPCLLHCP、HSSCSOY 暂无公开 ROE（权重 5），" +
-            "按可用指标权重（95）归一化后计入，其余四只按完整权重（100）计入。";
+            "六只指数均已有 PE、PB、股息率、股债利差与年线偏离率；SPCLLHCP、HSSCSOY 暂无公开 ROE，计算时直接去掉 ROE 这一项，指数权重仍按 100% 计，其余四只按七项完整指标计算。" +
+            "各指数历史温度曲线为逐日回溯：每个交易日只使用当日及之前可获得的数据，按滚动近 10 年窗口计算各指标分位 / 中位后合成（ROE 按最近一期报告期值延续），可用权重不足 40 的日期不给出温度；曲线末点即当前温度。";
     }
 
     private void RebuildValuationDetail()
@@ -943,6 +973,9 @@ public sealed class DividendViewModel : PageViewModelBase
                 dy.Percentile is null ? null : 100 - dy.Percentile,
                 "股息率 = 近 12 个月现金分红 / 指数点位；分位越高代表股息率处于历史高位、估值越冷，热度分 = 100 − 分位。",
                 "交易日", src),
+            BuildIndicator("pe", "市盈率 PE", "越高越热", pe, F2, pe.Percentile,
+                "市盈率 PE(TTM)；分位越高代表估值越贵。温度计中 PE 另按相对近 10 年中位数的偏离计分（±30% 对应 0–100），与「估值位置」共同刻画 PE。",
+                "交易日", src),
             BuildIndicator("pb", "市净率 PB", "越高越热", pb, F2, pb.Percentile,
                 "市净率 = 指数总市值 / 归母净资产（LF）；分位越高代表估值越贵，热度分 = 分位。",
                 "交易日", src),
@@ -952,9 +985,6 @@ public sealed class DividendViewModel : PageViewModelBase
                     ? "ROE = 近四个报告期归母净利润 / 归母净资产（季度值）；分位越高代表盈利质量越强、安全边际越足，热度分 = 100 − 分位。"
                     : "公开数据源暂未提供该指数的 ROE：易方达指数直通车覆盖四只中证系指数，数息路不提供 ROE。",
                 "报告期", src),
-            BuildIndicator("pe", "市盈率 PE", "越高越热", pe, F2, pe.Percentile,
-                "市盈率 PE(TTM)；分位越高代表估值越贵。温度计中 PE 另按相对近 10 年中位数的偏离计分（±30% 对应 0–100），与「估值位置」共同刻画 PE。",
-                "交易日", src),
             BuildIndicator("spread", "股债利差", "越高越冷", spread, Pct,
                 spread.Percentile is null ? null : 100 - spread.Percentile,
                 m.TenYearYieldPct is { } ty && spread.Value is { } sv
@@ -1043,9 +1073,9 @@ public sealed class DividendViewModel : PageViewModelBase
         Name = info.Name,
         Code = info.Code,
         CellDividendYield = BuildDividendYieldCell(info, m),
+        CellPe = BuildPeCell(info, m),
         CellPb = BuildPbCell(info, m),
         CellRoe = BuildRoeCell(info, m),
-        CellPe = BuildPeCell(info, m),
         CellSpread = BuildSpreadCell(info, m),
         CellPosition = BuildPositionCell(info, m),
         CellMaDeviation = BuildMaDeviationCell(info, m),

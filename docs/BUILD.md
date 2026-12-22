@@ -1,4 +1,4 @@
-# 从源码重建 BondWeather v1.12.0
+# 从源码重建 BondWeather v1.13.0
 
 本文说明如何从本仓库重新编译出与发布版**完全一致**的完整 Windows 单文件 exe。
 
@@ -7,9 +7,9 @@
 | 项目 | 值 |
 | --- | --- |
 | 输出文件 | `dist\BondWeather.exe` |
-| 版本 | 1.12.0（FileVersion 1.12.0.0） |
-| 大小 | **63,249,195 字节** |
-| SHA-256 | `E00F48CD9E986D8715BE6B136E71E9F103C3B80880A36408E221C36457E2BFE6` |
+| 版本 | 1.13.0（FileVersion 1.13.0.0） |
+| 大小 | **63,254,381 字节** |
+| SHA-256 | `7B4C0D91A9C51D26040FD452CA5680EC6B54D1A05FCD82267F273C28F002AB7C` |
 | 运行环境 | Windows 10/11 x64；自包含，目标电脑无需安装 .NET |
 
 > 仓库不提交约 63 MB 的编译产物 exe；它由源码按固定 SDK 与固定发布参数可复现地生成。
@@ -39,7 +39,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 脚本会依次：
 
 1. 打印并使用由 `global.json` 固定的 SDK 9.0.302；
-2. 运行 `tests\BondWeather.Core.Tests`（74 项测试）；
+2. 运行 `tests\BondWeather.Core.Tests`（75 项测试）；
 3. 以固定参数 `dotnet publish` 到 `dist\BondWeather.exe`；
 4. 输出文件大小和 SHA-256。
 
@@ -65,7 +65,7 @@ dotnet publish .\src\BondWeather.App\BondWeather.App.csproj `
   -p:IncludeNativeLibrariesForSelfExtract=true `
   -p:EnableCompressionInSingleFile=true `
   -p:DebugType=None -p:DebugSymbols=false `
-  -p:Version=1.12.0 -p:FileVersion=1.12.0.0 `
+  -p:Version=1.13.0 -p:FileVersion=1.13.0.0 `
   -o .\dist --nologo -v minimal
 ```
 
@@ -81,11 +81,11 @@ Get-FileHash .\dist\BondWeather.exe -Algorithm SHA256
 应得到：
 
 ```text
-Length  63249195
-Hash    E00F48CD9E986D8715BE6B136E71E9F103C3B80880A36408E221C36457E2BFE6
+Length  63254381
+Hash    7B4C0D91A9C51D26040FD452CA5680EC6B54D1A05FCD82267F273C28F002AB7C
 ```
 
-这个结果已经实测验证：在 2026-12-22 的当前源码上，删除 `src`、`tests` 下全部 `bin/obj` 后进行了一次干净构建，得到上述文件大小与 SHA-256，同次构建 74 项核心测试全部通过。v1.11.1 及更早版本曾用“不含 `bin/obj/dist/artifacts` 的源码副本放到另一路径构建”复核两路一致；**本轮 v1.12.0 仅做了单次干净构建，未再做另一路径副本的二次复建交叉验证**（如需最高把握，可按同样方法自行复建比对）。
+这个结果已经实测验证：在 2026-12-22 的当前源码上，删除 `src`、`tests` 下全部 `bin/obj` 后进行了一次干净构建，得到上述文件大小与 SHA-256，同次构建 75 项核心测试全部通过。v1.11.1 及更早版本曾用“不含 `bin/obj/dist/artifacts` 的源码副本放到另一路径构建”复核两路一致；**本轮 v1.13.0 仅做了单次干净构建，未再做另一路径副本的二次复建交叉验证**（如需最高把握，可按同样方法自行复建比对）。
 
 > 注意：**同一目录在改过源码后直接增量重建，可能与全新构建的哈希不同**（旧 `obj` 中的中间产物被复用）。校验哈希前请先删除 `src`、`tests` 下的 `bin` 与 `obj`（或直接从干净的 Git 克隆构建）；`build.ps1` 在 git 克隆的干净目录中运行即等价于全新构建。
 
@@ -94,7 +94,7 @@ Hash    E00F48CD9E986D8715BE6B136E71E9F103C3B80880A36408E221C36457E2BFE6
 - `global.json`：固定 SDK 9.0.302。
 - `Directory.Build.props`：`Deterministic=true`、`ContinuousIntegrationBuild=true`。
 - `Directory.Build.props`：`IncludeSourceRevisionInInformationalVersion=false`，不把本地 Git 提交号嵌入程序集；否则同一份源码在克隆仓库后构建会得到不同哈希。
-- 项目文件的版本号固定为 `1.12.0` / `1.12.0.0`。
+- 项目文件的版本号固定为 `1.13.0` / `1.13.0.0`。
 - 发布参数固定：`Release`、`win-x64`、`self-contained`、单文件、包含原生库自解压、压缩、`DebugType=None`、`DebugSymbols=false`。
 - `BondWeather.Core` 中 `ChinaMoneyClient` 的期限匹配正则使用普通 `static readonly Regex`，**不使用** `[GeneratedRegex]` 源生成器（后者的生成类型名会让不同构建的二进制不一致）。
 - 构建前不要手工编辑生成的 `obj`，并先删除 `src`、`tests` 下的 `bin`/`obj`；Git 克隆本身就是干净的（`bin/obj` 被 `.gitignore` 忽略）。增量重建（复用旧 `obj`）不保证与全新构建一致。
@@ -114,7 +114,7 @@ Hash    E00F48CD9E986D8715BE6B136E71E9F103C3B80880A36408E221C36457E2BFE6
 .\dist\BondWeather.exe --screenshots .\artifacts\shots
 ```
 
-该开关只用于 QA：真实启动 WPF 界面、加载实时数据、截图并运行交互检查后退出（含红利板块的六只分时指数卡、卡片详情弹窗的 分时/近1月/近3月/近6月/近1年/近3年/近5年/近10年/全部 区间切换与“年化收益”、估值板块 8 列、点击估值行打开的“各指标百分位与历史曲线”详情弹窗（含 ROE）、红利温度计七项权重、刷新与 1240×820 窄屏检查）。日志写入输出目录的 `runner.log`。不传此参数时不产生任何截图或 QA 日志。由于每月晴雨、红利指数（日线、实时报价与分时）、红利估值（易方达指数直通车 / 数息路）与 10 年收益率需要联网抓取公开接口，建议在联网环境下运行。
+该开关只用于 QA：真实启动 WPF 界面、加载实时数据、截图并运行交互检查后退出（含红利板块的六只分时指数卡、卡片详情弹窗的 分时/近1月/近3月/近6月/近1年/近3年/近5年/近10年/全部 区间切换、小于一年区间隐藏“年化收益”卡片、估值板块 8 列（股息率 / PE / PB / ROE / 股债利差 / 估值位置 / 年线偏离率）、点击估值行打开的“各指标百分位与历史曲线”详情弹窗（含 ROE）、红利温度计的七项权重与六只指数各自的历史温度曲线卡片、刷新与 1240×820 窄屏检查）。日志写入输出目录的 `runner.log`。不传此参数时不产生任何截图或 QA 日志。由于每月晴雨、红利指数（日线、实时报价与分时）、红利估值（易方达指数直通车 / 数息路）与 10 年收益率需要联网抓取公开接口，建议在联网环境下运行。
 
 ## 常见问题
 
@@ -123,4 +123,4 @@ Hash    E00F48CD9E986D8715BE6B136E71E9F103C3B80880A36408E221C36457E2BFE6
 - **运行 `build.ps1` 提示禁止运行脚本**：使用上面的 `powershell -ExecutionPolicy Bypass -File .\build.ps1`。
 - **发布时报 `The process cannot access the file 'dist\BondWeather.exe'`**：关闭仍在运行的 `BondWeather.exe` 后重新运行（`Get-Process BondWeather | Stop-Process`）。
 - **重建出的哈希不同**：首先确认 SDK 正好是 9.0.302、`Directory.Build.props`/`global.json` 未被修改、发布参数完整；删除 `src`、`tests` 下的 `bin`/`obj` 后重新运行脚本。若仍不一致，请提交 issue 并附上 `dotnet --version` 与构建日志。
-- **红利板块有卡片或估值格显示“缓存”/“暂无数据”**：中证指数日线/分时接口与 10 年国债接口对短时间高频访问会临时返回 403（WAF 限流），应用已把请求限制为每只指数单次请求、最多 2 并发、间隔 400ms，并在失败时自动回退到本地缓存；易方达指数直通车与数息路为公开静态文件接口，失败时同样保留上次成功缓存（`dividend-valuations.json`）。等待一段时间后自动刷新或点“刷新行情”即可恢复。标普红利低波50 与恒生港股通央企红利目前无公开 ROE，估值格显示“—”，温度计按可用权重归一化（这两只为 95）。
+- **红利板块有卡片或估值格显示“缓存”/“暂无数据”**：中证指数日线/分时接口与 10 年国债接口对短时间高频访问会临时返回 403（WAF 限流），应用已把请求限制为每只指数单次请求、最多 2 并发、间隔 400ms，并在失败时自动回退到本地缓存；易方达指数直通车与数息路为公开静态文件接口，失败时同样保留上次成功缓存（`dividend-valuations.json`）。等待一段时间后自动刷新或点“刷新行情”即可恢复。标普红利低波50 与恒生港股通央企红利目前无公开 ROE，估值格显示“—”，温度计计算时直接去掉 ROE 这一项、指数权重仍按 100% 计。

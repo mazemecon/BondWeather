@@ -1,4 +1,63 @@
-# 验收记录 · BondWeather v1.12.0
+# 验收记录 · BondWeather v1.13.0
+
+验收时间：2026-12-22（北京时间 15:57–15:58 进行界面验收；A 股与港股均已收盘）  
+验收构建：`dist\BondWeather.exe`，63,254,381 字节  
+SHA-256：`7B4C0D91A9C51D26040FD452CA5680EC6B54D1A05FCD82267F273C28F002AB7C`  
+环境：Windows x64，.NET 9 SDK 9.0.302；WPF Release 自包含单文件发布。
+
+## v1.13.0 本轮需求验收
+
+| 本次指令 | 实现与验证 |
+| --- | --- |
+| 1. 红利指数走势里的卡片点开详情，小于一年的数据年化收益不显示 | 详情弹窗仅在区间为 **近1年 / 近3年 / 近5年 / 近10年 / 全部** 且区间数据跨度 ≥ 360 个自然日时显示“年化收益”统计卡（6 列）；**分时 / 近1月 / 近3月 / 近6月**（以及数据不足 360 天的区间）不显示该卡片，其余 5 张统计卡自动排为 5 列（`ShowAnnualized=false, StatColumns=5`）。实测 H30269：近1年 `showAnnualized=True, statColumns=6`，年化 +0.50%（按 365 个自然日折算）；近1月（22 个交易日，−1.87%）、近3月（60 日，+3.50%）、近6月（126 日，+7.41%）、分时（242 点，+0.89%）均 `showAnnualized=False, statColumns=5, annualized='--', annualizedSub=''`；近3年 +6.20%、近5年 +4.38%（1826 天）、近10年 +3.99%（3652 天）、全部 +7.04%（5469 天）仍显示；SPCLLHCP 近10年 +10.66%（按 1096 天，数据仅约 3 年）。截图 `12-dividend-detail-1m.png`（5 卡）与 `12-dividend-detail.png`（6 卡）已核对。 |
+| 2. 恒生港股通央企红利和标普红利50虽然没有 ROE，但是温度计权重还是要设置为 100%，去掉 ROE 那一项计算即可 | `DividendValuationAnalytics.Evaluate`：当缺失的只有 ROE（其余六项可用，合计 95）时，单指数计算直接去掉 ROE 一项、其余六项按 95 归一化（估值位置 20/95、年线偏离率 15/95 等），同时该指数的权重 `AvailableWeight` 记为 **100**，不再按 95 折减计入综合温度。实测 SPCLLHCP 与 HSSCSOY 卡片均显示“权重 100%”，估值详情徽章为“可用权重 100/100 · 温度 90.6° · 过热 · 极度高估”/“可用权重 100/100 · 温度 70.8° · 偏热 · 高估”；综合温度按六只等权（各 100）加权。单元测试同步断言 100 权重、归一化权重合计 1、20/95 与 15/95、综合权重 100。 |
+| 3. 估值板块的顺序要改一下，改成：指数——股息率——PE——PB——ROE，其他不变 | 表头与行模板、`DividendValuationRowUi.Cells` 顺序改为 **指数｜股息率｜PE｜PB｜ROE｜股债利差｜估值位置｜年线偏离率**（后三项位置不变）；估值详情弹窗同步为 股息率 / PE / PB / ROE / 股债利差 / 年线偏离率。实测 H30269 行：`4.49% (10年分位 45%) | 8.97 (10年分位 78%) | 0.85 (10年分位 61%) | 8.99% (10年分位 2%) | 9.63% (10年分位 22%) | 78% (偏高 · 10年分位) | +0.66% (10年分位 36%)`，其余五只数值不变仅列序调整。 |
+| 4. 鼠标悬停在估值板块的卡上的时候，不要弹出那个蓝色框 | 移除估值表格单元格模板 `ValuationCellTemplate` 的 `ToolTip="{Binding Tip}"`、估值行按钮的 `ToolTip="点击查看…"`，以及估值详情弹窗指标行的 `ToolTip="{Binding Note}"`；估值板块说明文字同步去掉“悬停单元格查看计算口径”。点击任意一行仍打开估值详情弹窗。 |
+| 5. 红利温度计显示每一只指数单独的历史温度曲线和当前温度，然后再算出综合温度 | 核心新增逐日回溯的单指数温度历史 `DividendValuationMetrics.TemperatureHistory`（经 `Summarize` 挂到 `DividendIndexTemperature.History`）：每个交易日只使用当日及之前可得的数据，各指标按该序列最近观测日的滚动近 10 年窗口计算分位 / 中位与热度分（ROE 按最近一期报告期延续、年线偏离率用当日 250 日均线偏离），可用权重不足 40 的日期跳过，末点与当前温度一致；滑动窗口用坐标压缩 + 树状数组（Fenwick）求分位与中位数，O(n log n)。界面温度计下方新增“各指数历史温度与当前温度”3 列 × 2 行卡片：名称、当前温度（按档位配色）与档位、0–100° 历史温度曲线（新增 `ChartKind.DividendTemperature`：固定 0/50/100° 刻度、五档色带、悬停显示日期·温度·所处区间）、历史起点 / 交易日数 / 权重 100%。综合温度仍由各指数温度按权重加权得到，仪表盘与“指标权重与贡献”保留。最上方三栏布局调整为 仪表盘 + 综合指标权重与贡献。 |
+
+### 各指数历史温度曲线实测（2026-12-22 15:57 验收）
+
+| 指数 | 当前温度 | 档位 | 历史曲线点数 | 历史起点 | 曲线末点 | 权重 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 中证红利低波 H30269 | 70.5° | 偏热 · 高估 | 3,176 | 2013-12-20 | 70.5° | 100% |
+| 东证红利低波 931446 | 80.4° | 过热 · 极度高估 | 1,622 | 2020-04-22 | 80.4° | 100% |
+| 红利低波100 930955 | 71.9° | 偏热 · 高估 | 2,338 | 2017-05-31 | 71.9° | 100% |
+| 标普红利低波50 SPCLLHCP | 90.6° | 过热 · 极度高估 | 1,593 | 2021-11-21 | 90.6° | 100% |
+| 中证A500红利低波 932422 | 68.5° | 偏热 · 高估 | 414 | 2025-04-10 | 68.5° | 100% |
+| 恒生港股通央企红利 HSSCSOY | 70.8° | 偏热 · 高估 | 868 | 2023-06-13 | 70.8° | 100% |
+
+综合温度 **75.4°（偏热 · 高估）**，综合 6/6；分项（有效权重 / 热度分 / 贡献）：估值位置 20.4% / 88° / +17.8°、股息率 20.4% / 71° / +14.4°、股债利差 20.4% / 82° / +16.7°、年线偏离率 15.3% / 55° / +8.4°、ROE 3.3% / 94° / +3.1°、PE 10.2% / 86° / +8.8°、PB 10.2% / 61° / +6.2°（合计 75.4°）。
+
+### 最终构建验收（v1.13.0）
+
+| 检查 | 结果 |
+| --- | --- |
+| `dotnet test`（核心库） | **75 通过 / 0 失败 / 0 跳过**（v1.12.0 的 74 项 + 新增 `Dividend_temperature_history_is_rebuilt_from_data_available_on_each_day`；更新 `Dividend_temperature_renormalises_partial_data_and_excludes_insufficient_indexes` 的无 ROE 权重断言为 100） |
+| 构建 | 删除 `src`、`tests` 下全部 `bin/obj` 后运行 `build.ps1`；`dist\BondWeather.exe` **63,254,381 字节**，SHA-256 `7B4C0D91A9C51D26040FD452CA5680EC6B54D1A05FCD82267F273C28F002AB7C`（单次干净构建，未做另一路径副本二次复建） |
+| `--screenshots` 自动验收（最终 exe，`artifacts\qa_v1130`，15:57–15:58） | 退出码 **0**；无 `last-error.log`；共 47 个文件；1480×980 与 1240×820 截图全部产出（新增 `12-dividend-detail-1m.png`、`12-dividend-temperature-indexes.png`、`13-narrow-dividend-temperature-indexes.png`） |
+| 估值板块 | `估值数据截至 2026-12-21`；8 列表头顺序 指数 / 股息率 / PE / PB / ROE / 股债利差 / 估值位置 / 年线偏离率；六行数值同 v1.12.0 仅 PE 与 PB 位置互换；单元格与行无 ToolTip 绑定（XAML 静态核对） |
+| 估值详情弹窗 | H30269 指标顺序 股息率 / PE / PB / ROE / 股债利差 / 年线偏离率，曲线点数 3,162 / 3,162 / 3,162 / 52 期 / 3,162 / 3,387；SPCLLHCP `verdict='可用权重 100/100 · 温度 90.6° · 过热 · 极度高估'`，ROE 仍“暂无公开数据” |
+| 红利温度计 | `score='75.4°'; zone='偏热 · 高估'; verdict='综合 6/6 只指数…'; components=7; indexes=6`；六张历史温度卡片（见上表）曲线均正常渲染，末点等于当前温度 |
+| 刷新 | `done=True; withData=6/6; charts=5; valuation='估值数据截至 2026-12-21'; temperature='75.4°'; error=''`；本轮验收期间中证日线接口限流，提示“有 4 只红利指数未更新成功，已保留最近一次可用数据”，估值与温度不受影响 |
+| 窄屏 1240×820 | `withData=6/6; charts=5/6; valuationRows=6; temperature='75.4°'`；8 列估值表、温度计顶部（仪表盘 + 综合贡献）、六张指数历史温度卡片（3 列 × 2 行）、详情弹窗 5/6 统计卡与估值详情弹窗均完整显示 |
+| 债券页回归 | 全部通过（见 `docs/qa/runner.log`） |
+
+### 实现要点（v1.13.0）
+
+- **Core `DividendValuationAnalytics`**：`DividendValuationMetrics.TemperatureHistory` 与 `DividendIndexTemperature.History`；`WindowSnapshot` + `RollingWindowStats`（坐标压缩 + 树状数组维护滑动 10 年窗口，求分位与中位数）；`BuildTemperatureHistory` 按日期并集逐日汇总七项得分（同 Evaluate 的权重与 40 门槛）；`AvailableWeight` 在“仅缺 ROE”时为 100。
+- **App**：`ChartKind.DividendTemperature`（`TimeSeriesChart` 中 0–100 固定轴/0-50-100 刻度/五档色带/紧凑边距/悬停显示指数温度与所处区间）；`DividendTemperatureIndexUi` 新增 `Points / HasHistory / HistoryText / ChartMessage`；`DividendView.xaml` 温度计区重排为“仪表盘 + 综合指标权重与贡献”一行与 `TemperatureIndexesPanel`（3×2 卡片，`TimeSeriesChart Kind="DividendTemperature"`，高 86）；详情弹窗 `UniformGrid Columns="{Binding StatColumns}"` 且年化卡片绑定 `ShowAnnualized`；估值表列与详情指标重排、移除悬停 ToolTip。
+- **QA 脚本**：`LogDetail` 记录 `showAnnualized / statColumns`；区间遍历新增 1m / 3m / 6m 并截 `12-dividend-detail-1m.png`；温度指数日志增加 `points / first / last`；新增 `12-dividend-temperature-indexes.png`、`13-narrow-dividend-temperature-indexes.png`。
+- **版本**：`1.13.0` / FileVersion `1.13.0.0`（csproj、build.ps1、侧栏版本行同步）。
+
+### 已知说明（v1.13.0）
+
+- **中证日线限流**：验收时（15:57–16:00）中证指数日线接口对当前 IP 临时限流，4 只中证系指数的日线刷新失败并保留缓存，页面提示“有 4 只红利指数未更新成功，已保留最近一次可用数据”；估值（易方达 / 数息路）与温度计不受影响，六只历史温度曲线仍正常基于缓存日线计算。
+- **历史温度从可用权重 ≥ 40 的日期开始**：中证A500红利低波自 2025-04-10（414 点）、标普红利低波50 自 2021-11-21（1,593 点）；ROE 缺失的指数在 ROE 报告期出现前按其余六项计算（已归一化）。
+- **历史温度为模型回溯值**：基于当前可得的历史序列按固定规则逐日重算，不含当时尚未发布的修订数据；仅用于观察估值冷热变化，不构成投资建议。
+
+---
+
+# 历史验收记录 · v1.12.0
 
 验收时间：2026-12-22（北京时间 15:16–15:17 进行界面验收；A 股已收盘，港股仍在交易时段）  
 验收构建：`dist\BondWeather.exe`，63,249,195 字节  

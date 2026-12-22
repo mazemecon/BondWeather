@@ -6,7 +6,7 @@
     <UserControl.Resources>
         <!-- One valuation cell: main value + sub note, tinted by the indicator's heat score. -->
         <DataTemplate x:Key="ValuationCellTemplate">
-            <Border Background="{Binding Background}" CornerRadius="10" Padding="10,7" Margin="3,3" ToolTip="{Binding Tip}">
+            <Border Background="{Binding Background}" CornerRadius="10" Padding="10,7" Margin="3,3">
                 <StackPanel>
                     <TextBlock Text="{Binding Text}" FontSize="15" FontWeight="SemiBold" Foreground="{Binding TextBrush}" />
                     <TextBlock Text="{Binding SubText}" FontSize="9.5" Foreground="#71837F" Margin="0,2,0,0"
@@ -159,7 +159,7 @@
                                 </StackPanel>
                                 <TextBlock FontSize="11.5" Foreground="#81918F" Margin="0,7,0,0" TextWrapping="Wrap" LineHeight="18"
                                            MaxWidth="720" HorizontalAlignment="Left"
-                                           Text="六只指数的股息率、PB、ROE、PE、股债利差、估值位置与年线偏离率，每项均标注分位（近 10 年窗口，历史不足按全部可得数据）；底色为热度色：偏蓝代表便宜（冷），偏红代表偏贵（热）。点击任意一行查看该指数各指标的百分位与历史曲线，悬停单元格查看计算口径；暂无公开数据的指标以 “—” 显示。" />
+                                           Text="六只指数的股息率、PE、PB、ROE、股债利差、估值位置与年线偏离率，每项均标注分位（近 10 年窗口，历史不足按全部可得数据）；底色为热度色：偏蓝代表便宜（冷），偏红代表偏贵（热）。点击任意一行查看该指数各指标的百分位与历史曲线；暂无公开数据的指标以 “—” 显示。" />
                             </StackPanel>
                             <StackPanel Grid.Column="1" VerticalAlignment="Top" Margin="18,6,0,0">
                                 <TextBlock Text="{Binding ValuationDateText}" FontSize="10.5" FontWeight="SemiBold" Foreground="#25484E"
@@ -184,9 +184,9 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="指数" FontSize="11" FontWeight="SemiBold" Foreground="#5E7370" Margin="14,0,0,0" VerticalAlignment="Center" />
                                 <TextBlock Grid.Column="1" Text="股息率" FontSize="11" FontWeight="SemiBold" Foreground="#5E7370" Margin="13,0,0,0" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="2" Text="PB" FontSize="11" FontWeight="SemiBold" Foreground="#5E7370" Margin="13,0,0,0" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="3" Text="ROE" FontSize="11" FontWeight="SemiBold" Foreground="#5E7370" Margin="13,0,0,0" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="4" Text="PE" FontSize="11" FontWeight="SemiBold" Foreground="#5E7370" Margin="13,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Text="PE" FontSize="11" FontWeight="SemiBold" Foreground="#5E7370" Margin="13,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="3" Text="PB" FontSize="11" FontWeight="SemiBold" Foreground="#5E7370" Margin="13,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="4" Text="ROE" FontSize="11" FontWeight="SemiBold" Foreground="#5E7370" Margin="13,0,0,0" VerticalAlignment="Center" />
                                 <TextBlock Grid.Column="5" Text="股债利差" FontSize="11" FontWeight="SemiBold" Foreground="#5E7370" Margin="13,0,0,0" VerticalAlignment="Center" />
                                 <TextBlock Grid.Column="6" Text="估值位置" FontSize="11" FontWeight="SemiBold" Foreground="#5E7370" Margin="13,0,0,0" VerticalAlignment="Center" />
                                 <TextBlock Grid.Column="7" Text="年线偏离率" FontSize="11" FontWeight="SemiBold" Foreground="#5E7370" Margin="13,0,0,0" VerticalAlignment="Center" />
@@ -198,7 +198,7 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border BorderBrush="#EEF3EF" BorderThickness="0,1,0,0">
-                                        <Button Style="{StaticResource ClickableCardButtonStyle}" ToolTip="点击查看该指数各指标的百分位与历史曲线"
+                                        <Button Style="{StaticResource ClickableCardButtonStyle}"
                                                 Command="{Binding DataContext.OpenValuationDetailCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
                                                 CommandParameter="{Binding IndexId}">
                                             <Grid>
@@ -221,9 +221,9 @@
                                                     </StackPanel>
                                                 </StackPanel>
                                                 <ContentControl Grid.Column="1" Content="{Binding CellDividendYield}" ContentTemplate="{StaticResource ValuationCellTemplate}" />
-                                                <ContentControl Grid.Column="2" Content="{Binding CellPb}" ContentTemplate="{StaticResource ValuationCellTemplate}" />
-                                                <ContentControl Grid.Column="3" Content="{Binding CellRoe}" ContentTemplate="{StaticResource ValuationCellTemplate}" />
-                                                <ContentControl Grid.Column="4" Content="{Binding CellPe}" ContentTemplate="{StaticResource ValuationCellTemplate}" />
+                                                <ContentControl Grid.Column="2" Content="{Binding CellPe}" ContentTemplate="{StaticResource ValuationCellTemplate}" />
+                                                <ContentControl Grid.Column="3" Content="{Binding CellPb}" ContentTemplate="{StaticResource ValuationCellTemplate}" />
+                                                <ContentControl Grid.Column="4" Content="{Binding CellRoe}" ContentTemplate="{StaticResource ValuationCellTemplate}" />
                                                 <ContentControl Grid.Column="5" Content="{Binding CellSpread}" ContentTemplate="{StaticResource ValuationCellTemplate}" />
                                                 <ContentControl Grid.Column="6" Content="{Binding CellPosition}" ContentTemplate="{StaticResource ValuationCellTemplate}" />
                                                 <ContentControl Grid.Column="7" Content="{Binding CellMaDeviation}" ContentTemplate="{StaticResource ValuationCellTemplate}" />
@@ -251,13 +251,12 @@
                                        VerticalAlignment="Center" Margin="9,0,0,0" />
                         </StackPanel>
                         <TextBlock FontSize="11.5" Foreground="#81918F" Margin="0,7,0,0" TextWrapping="Wrap" LineHeight="18"
-                                   MaxWidth="760" HorizontalAlignment="Left"
-                                   Text="综合估值板块的七项指标给出 0–100° 的红利温度：温度越低越便宜（冷），越高越贵（热）。权重由本工具设定：估值位置 20%、股息率 20%、股债利差 20%、年线偏离率 15%、ROE 5%、PE 10%、PB 10%；缺失指标按可用权重归一化。" />
+                                   MaxWidth="820" HorizontalAlignment="Left"
+                                   Text="综合估值板块的七项指标给出 0–100° 的红利温度：温度越低越便宜（冷），越高越贵（热）。权重由本工具设定：估值位置 20%、股息率 20%、股债利差 20%、年线偏离率 15%、ROE 5%、PE 10%、PB 10%；SPCLLHCP、HSSCSOY 无 ROE，计算时去掉 ROE 一项、指数权重仍按 100% 计。下方先展示每只指数单独的历史温度曲线与当前温度，再按各指数温度加权算出综合温度。" />
 
                         <Grid Margin="0,12,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="300" />
-                                <ColumnDefinition Width="272" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
 
@@ -279,42 +278,14 @@
                                 </StackPanel>
                             </Border>
 
-                            <!-- Per-index temperatures -->
-                            <Border Grid.Column="1" Background="#F7FAF8" CornerRadius="14" Padding="14,12,14,10" Margin="0,0,12,0">
-                                <StackPanel>
-                                    <TextBlock Text="各指数温度" FontSize="12" FontWeight="SemiBold" Foreground="#25484E" Margin="0,0,0,8" />
-                                    <ItemsControl ItemsSource="{Binding TemperatureIndexes}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <StackPanel Margin="0,0,0,8">
-                                                    <Grid>
-                                                        <TextBlock Text="{Binding Name}" FontSize="12" Foreground="#2C4650" VerticalAlignment="Center" />
-                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding TempText}" FontSize="12.5" FontWeight="SemiBold"
-                                                                       Foreground="{Binding Brush}" VerticalAlignment="Center" />
-                                                            <TextBlock Text="{Binding ZoneLabel}" FontSize="9.5" Foreground="#7E908D"
-                                                                       VerticalAlignment="Center" Margin="6,0,0,0" />
-                                                        </StackPanel>
-                                                    </Grid>
-                                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                                        <Border Width="110" Height="6" CornerRadius="3" Background="#E3ECE8">
-                                                            <Border Width="{Binding BarWidth}" Height="6" CornerRadius="3"
-                                                                    Background="{Binding Brush}" HorizontalAlignment="Left" />
-                                                        </Border>
-                                                        <TextBlock Text="{Binding Note}" FontSize="9" Foreground="#93A2A0"
-                                                                   VerticalAlignment="Center" Margin="8,0,0,0" />
-                                                    </StackPanel>
-                                                </StackPanel>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </StackPanel>
-                            </Border>
-
                             <!-- Indicator weights and contributions -->
-                            <Border Grid.Column="2" Background="#F7FAF8" CornerRadius="14" Padding="14,12,14,10">
+                            <Border Grid.Column="1" Background="#F7FAF8" CornerRadius="14" Padding="14,12,14,10">
                                 <StackPanel>
-                                    <TextBlock Text="指标权重与贡献" FontSize="12" FontWeight="SemiBold" Foreground="#25484E" Margin="0,0,0,6" />
+                                    <Grid Margin="0,0,0,6">
+                                        <TextBlock Text="指标权重与贡献（综合温度）" FontSize="12" FontWeight="SemiBold" Foreground="#25484E" />
+                                        <TextBlock Text="各指数温度按权重合成综合温度：Σ 有效权重 × 热度分 = 综合温度" FontSize="9.5" Foreground="#8A9B98"
+                                                   HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+                                    </Grid>
                                     <Grid Margin="0,0,0,4">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="78" />
@@ -361,6 +332,52 @@
                             </Border>
                         </Grid>
 
+                        <!-- Per-index temperature history curves and current temperature -->
+                        <StackPanel x:Name="TemperatureIndexesPanel" Margin="0,14,0,0">
+                            <Grid Margin="0,0,0,8">
+                                <TextBlock Text="各指数历史温度与当前温度" FontSize="13" FontWeight="SemiBold" Foreground="#25484E" />
+                                <TextBlock Text="曲线为逐日回溯的单指数温度（0–100°），悬停查看历史日期与温度；右上角为当前温度与档位" FontSize="9.5"
+                                           Foreground="#8A9B98" HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding TemperatureIndexes}" Margin="0,0,-12,0">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#F7FAF8" CornerRadius="14" Padding="13,10,11,8" Margin="0,0,12,10">
+                                            <StackPanel>
+                                                <Grid>
+                                                    <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" Foreground="#2C4650"
+                                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding TempText}" FontSize="16" FontWeight="Bold"
+                                                                   Foreground="{Binding Brush}" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{Binding ZoneLabel}" FontSize="9.5" Foreground="#7E908D"
+                                                                   VerticalAlignment="Center" Margin="6,0,0,0" />
+                                                    </StackPanel>
+                                                </Grid>
+                                                <Grid Height="86" Margin="0,2,0,0">
+                                                    <controls:TimeSeriesChart Points="{Binding Points}" Kind="DividendTemperature"
+                                                                              AccentBrush="{Binding Brush}" Height="86"
+                                                                              Visibility="{Binding HasHistory, Converter={StaticResource VisibleWhenTrue}}" />
+                                                    <TextBlock Text="{Binding ChartMessage}" FontSize="10.5" Foreground="#8A9B98"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                               Visibility="{Binding HasHistory, Converter={StaticResource VisibleWhenFalse}}" />
+                                                </Grid>
+                                                <Grid Margin="1,2,1,0">
+                                                    <TextBlock Text="{Binding HistoryText}" FontSize="9" Foreground="#93A2A0"
+                                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding Note}" FontSize="9" FontWeight="SemiBold" Foreground="#67807B"
+                                                               HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                                </Grid>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+
                         <TextBlock Text="{Binding TemperatureNote}" FontSize="10" Foreground="#7D8F8C" TextWrapping="Wrap"
                                    LineHeight="17" Margin="2,10,2,0" />
                     </StackPanel>
@@ -371,7 +388,7 @@
                     <StackPanel>
                         <TextBlock Text="口径说明" FontSize="11.5" FontWeight="SemiBold" Foreground="#25484E" />
                         <TextBlock FontSize="10.5" Foreground="#607675" TextWrapping="Wrap" LineHeight="17" Margin="0,4,0,0"
-                                   Text="六只指数：中证红利低波（H30269）、东证红利低波（931446，中证东方红红利低波动指数）、红利低波100（930955）、标普红利低波50（SPCLLHCP）、中证A500红利低波（932422）、恒生港股通央企红利（HSSCSOY，恒生港股通中国央企指数）。走势卡片只显示今日分时（雪球 1 分钟行情，虚线为昨收；SPCLLHCP 暂无分时），点击卡片查看日线详情。日线：H30269、931446、930955、932422 取中证指数有限公司官方指数行情接口（2012 年起全部历史，一次请求），SPCLLHCP 与 HSSCSOY 经 CNBC 公开行情接口取数（仅约近三年日线，故近5年 / 近10年 / 全部按全部可得数据展示）；日线与估值每 3 小时自动更新一次，盘中实时行情每 60 秒刷新，A 股指数 15:00 收盘后停止更新并停在收盘价，HSSCSOY 按港股 16:00 收盘。估值口径：股息率、PB、PE(TTM) 与 ROE 取易方达指数直通车公开数据（指数估值文件，覆盖 H30269、931446、930955、932422、HSSCSOY；ROE 为季度报告期值，HSSCSOY 暂无 ROE）；SPCLLHCP 的 PE(TTM)、PB、股息率取数息路（平安指数口径，无 ROE）。各指标分位与中位由本工具按近 10 年窗口（数据不足 10 年按全部可得数据）自行计算：分位 = 窗口内不大于当前值的样本占比，中位为窗口样本中位数；股债利差 = 盈利收益率（1/PE）− 10 年期国债收益率（按 PE 序列逐日对齐国债收益率）；年线偏离率 = 最新点位 / 250 日移动平均线 − 1，其分位按 250 日均线偏离序列计算。点击估值表任意一行可查看该指数股息率、PB、ROE、PE、股债利差与年线偏离率的分位、中位与历史曲线。红利温度计各项热度分：估值位置与 PB 取各自分位；股息率、股债利差与 ROE 取 (100 − 分位)（ROE 处于历史高位代表盈利质量强、温度更低）；PE 取相对 10 年中位数的偏离（±30% 对应 0–100）；年线偏离率按 ±20% 偏离折算；权重为估值位置 20%、股息率 20%、股债利差 20%、年线偏离率 15%、ROE 5%、PE 10%、PB 10%，可用指标权重不足 40 的指数不计入温度（SPCLLHCP、HSSCSOY 无 ROE，按可用权重 95 归一化）。年化收益 =（区间末值 / 区间初值）^(365.25 / 区间自然日数) − 1，按所选区间首个与最新交易日点位折算；区间不足 25 个自然日（含分时、当日）不折算，显示 “--”。全部为价格指数，不含股息再投资；HSSCSOY 以港币计价。以上仅作研究参考，不构成投资建议。" />
+                                   Text="六只指数：中证红利低波（H30269）、东证红利低波（931446，中证东方红红利低波动指数）、红利低波100（930955）、标普红利低波50（SPCLLHCP）、中证A500红利低波（932422）、恒生港股通央企红利（HSSCSOY，恒生港股通中国央企指数）。走势卡片只显示今日分时（雪球 1 分钟行情，虚线为昨收；SPCLLHCP 暂无分时），点击卡片查看日线详情。日线：H30269、931446、930955、932422 取中证指数有限公司官方指数行情接口（2012 年起全部历史，一次请求），SPCLLHCP 与 HSSCSOY 经 CNBC 公开行情接口取数（仅约近三年日线，故近5年 / 近10年 / 全部按全部可得数据展示）；日线与估值每 3 小时自动更新一次，盘中实时行情每 60 秒刷新，A 股指数 15:00 收盘后停止更新并停在收盘价，HSSCSOY 按港股 16:00 收盘。估值口径：股息率、PE(TTM)、PB 与 ROE 取易方达指数直通车公开数据（指数估值文件，覆盖 H30269、931446、930955、932422、HSSCSOY；ROE 为季度报告期值，HSSCSOY 暂无 ROE）；SPCLLHCP 的 PE(TTM)、PB、股息率取数息路（平安指数口径，无 ROE）。各指标分位与中位由本工具按近 10 年窗口（数据不足 10 年按全部可得数据）自行计算：分位 = 窗口内不大于当前值的样本占比，中位为窗口样本中位数；股债利差 = 盈利收益率（1/PE）− 10 年期国债收益率（按 PE 序列逐日对齐国债收益率）；年线偏离率 = 最新点位 / 250 日移动平均线 − 1，其分位按 250 日均线偏离序列计算。点击估值表任意一行可查看该指数股息率、PE、PB、ROE、股债利差与年线偏离率的分位、中位与历史曲线。红利温度计各项热度分：估值位置与 PB 取各自分位；股息率、股债利差与 ROE 取 (100 − 分位)（ROE 处于历史高位代表盈利质量强、温度更低）；PE 取相对 10 年中位数的偏离（±30% 对应 0–100）；年线偏离率按 ±20% 偏离折算；权重为估值位置 20%、股息率 20%、股债利差 20%、年线偏离率 15%、ROE 5%、PE 10%、PB 10%，可用指标权重不足 40 的指数不计入温度；SPCLLHCP、HSSCSOY 无 ROE，计算时去掉 ROE 一项，指数权重仍按 100% 计。各指数历史温度曲线为逐日回溯：每个交易日只使用当日及之前可获得的数据，按滚动近 10 年窗口计算各指标分位 / 中位后合成单指数温度，再按各指数温度加权平均得到综合温度。年化收益 =（区间末值 / 区间初值）^(365.25 / 区间自然日数) − 1，按所选区间首个与最新交易日点位折算；仅近1年及以上区间且区间自然日数不少于 360 天时显示，分时、近1月、近3月、近6月等小于一年的区间不显示年化收益。全部为价格指数，不含股息再投资；HSSCSOY 以港币计价。以上仅作研究参考，不构成投资建议。" />
                     </StackPanel>
                 </Border>
             </StackPanel>
@@ -432,7 +449,7 @@
                     </Grid>
 
                     <!-- Stat cards -->
-                    <UniformGrid Grid.Row="2" Columns="6" Margin="0,0,-10,0">
+                    <UniformGrid Grid.Row="2" Columns="{Binding StatColumns}" Margin="0,0,-10,0">
                         <Border Background="#F7FAF8" BorderBrush="#E5ECE8" BorderThickness="1" CornerRadius="13" Padding="13,9" Margin="0,0,10,0">
                             <StackPanel>
                                 <TextBlock Text="最新点位" FontSize="10.5" Foreground="#788B88" />
@@ -454,7 +471,8 @@
                                 <TextBlock Text="按所选区间首个交易日收盘至最新点位" FontSize="9.5" Foreground="#8F9F9C" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
                             </StackPanel>
                         </Border>
-                        <Border Background="#F7FAF8" BorderBrush="#E5ECE8" BorderThickness="1" CornerRadius="13" Padding="13,9" Margin="0,0,10,0">
+                        <Border Background="#F7FAF8" BorderBrush="#E5ECE8" BorderThickness="1" CornerRadius="13" Padding="13,9" Margin="0,0,10,0"
+                                Visibility="{Binding ShowAnnualized, Converter={StaticResource VisibleWhenTrue}}">
                             <StackPanel>
                                 <TextBlock Text="年化收益" FontSize="10.5" Foreground="#788B88" />
                                 <TextBlock Text="{Binding AnnualizedReturnText}" FontSize="21" FontWeight="Bold" Foreground="{Binding AnnualizedReturnBrush}"
@@ -563,7 +581,7 @@
                                                 <ColumnDefinition Width="252" />
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
-                                            <StackPanel VerticalAlignment="Center" Margin="2,0,14,0" ToolTip="{Binding Note}">
+                                            <StackPanel VerticalAlignment="Center" Margin="2,0,14,0">
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" Foreground="#17343F" VerticalAlignment="Center" />
                                                     <Border Background="#F3F7F4" CornerRadius="8" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">

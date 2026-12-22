@@ -114,7 +114,13 @@ public static class ScreenshotRunner
         }
         app?.TraceQa($"QA dividend temperature visible={temperatureBlock is not null}; score='{dividend.TemperatureScoreText}'; zone='{dividend.TemperatureZoneLabel}'; verdict='{dividend.TemperatureVerdictText}'; components={dividend.TemperatureComponents.Count}; indexes={dividend.TemperatureIndexes.Count}");
         app?.TraceQa("QA dividend temperature components: " + string.Join(" | ", dividend.TemperatureComponents.Select(c => $"{c.Name}={c.WeightText}/{c.ScoreText}/{c.ContributionText}")));
-        app?.TraceQa("QA dividend temperature indexes: " + string.Join(" | ", dividend.TemperatureIndexes.Select(i => $"{i.Name}={i.TempText}/{i.ZoneLabel}/{i.Note}")));
+        app?.TraceQa("QA dividend temperature indexes: " + string.Join(" | ", dividend.TemperatureIndexes.Select(i => $"{i.Name}={i.TempText}/{i.ZoneLabel}/{i.Note}/points={i.Points.Count}" + (i.Points.Count > 0 ? $"/first={i.Points[0].Date:yyyy-MM-dd}/last={i.Points[^1].Date:yyyy-MM-dd}:{i.Points[^1].Value.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)}°" : ""))));
+        var temperatureIndexesPanel = FindByName<StackPanel>(window, "TemperatureIndexesPanel");
+        if (temperatureIndexesPanel is not null)
+        {
+            await ScrollElementIntoViewAsync(window, temperatureIndexesPanel, 10);
+            Capture(window, Path.Combine(directory, "12-dividend-temperature-indexes.png"));
+        }
 
         var scroll = FindBestScrollViewer(window);
         if (scroll is not null && scroll.ScrollableHeight > 40)
@@ -136,13 +142,13 @@ public static class ScreenshotRunner
         LogDetail(dividend, app, "open");
         Capture(window, Path.Combine(directory, "12-dividend-detail.png"));
 
-        foreach (var key in new[] { "3y", "5y", "10y", "all", "intraday" })
+        foreach (var key in new[] { "1m", "3m", "6m", "3y", "5y", "10y", "all", "intraday" })
         {
             dividend.SelectDetailRangeCommand.Execute(key);
             await Task.Delay(320);
             window.UpdateLayout();
             LogDetail(dividend, app, key);
-            if (key is "10y" or "all" or "intraday")
+            if (key is "1m" or "10y" or "all" or "intraday")
                 Capture(window, Path.Combine(directory, $"12-dividend-detail-{key}.png"));
         }
 
@@ -179,7 +185,7 @@ public static class ScreenshotRunner
             app?.TraceQa($"QA dividend detail {stage} open={dividend.IsDetailOpen}; card=null");
             return;
         }
-        app?.TraceQa($"QA dividend detail {stage} open={dividend.IsDetailOpen}; id={d.IndexId}; range='{dividend.DetailRangeLabel}'; hasChart={d.HasChart}; points={d.ChartPoints.Count}; latest={d.LatestValueText}; daily='{d.DailyText}'; latestAt='{d.LatestDateText}'; rangeText='{d.RangeText}'; rangeReturn='{d.RangeReturnText}'; annualized='{d.AnnualizedReturnText}'; annualizedSub='{d.AnnualizedSubText}'; high={d.PeriodHighText}; low={d.PeriodLowText}; up={d.UpDaysText}; down={d.DownDaysText}; samples='{d.TradingDaysText}'; span='{d.SpanNote}'; message='{d.ChartMessage}'");
+        app?.TraceQa($"QA dividend detail {stage} open={dividend.IsDetailOpen}; id={d.IndexId}; range='{dividend.DetailRangeLabel}'; hasChart={d.HasChart}; points={d.ChartPoints.Count}; latest={d.LatestValueText}; daily='{d.DailyText}'; latestAt='{d.LatestDateText}'; rangeText='{d.RangeText}'; rangeReturn='{d.RangeReturnText}'; showAnnualized={d.ShowAnnualized}; statColumns={d.StatColumns}; annualized='{d.AnnualizedReturnText}'; annualizedSub='{d.AnnualizedSubText}'; high={d.PeriodHighText}; low={d.PeriodLowText}; up={d.UpDaysText}; down={d.DownDaysText}; samples='{d.TradingDaysText}'; span='{d.SpanNote}'; message='{d.ChartMessage}'");
     }
 
     private static void LogValuationDetail(DividendViewModel dividend, App? app, string stage)
@@ -227,7 +233,13 @@ public static class ScreenshotRunner
             await ScrollElementIntoViewAsync(window, temperatureBlock, 10);
             Capture(window, Path.Combine(directory, "13-narrow-dividend-temperature.png"));
         }
-        // Narrow detail popup: the 9 range chips and 5 stat cards must fit at 1240px.
+        var narrowTemperatureIndexes = FindByName<StackPanel>(window, "TemperatureIndexesPanel");
+        if (narrowTemperatureIndexes is not null)
+        {
+            await ScrollElementIntoViewAsync(window, narrowTemperatureIndexes, 10);
+            Capture(window, Path.Combine(directory, "13-narrow-dividend-temperature-indexes.png"));
+        }
+        // Narrow detail popup: the 9 range chips and 5 stat cards (6 for ranges >= 1 year) must fit at 1240px.
         dividend.OpenCardCommand.Execute("h30269");
         await Task.Delay(400);
         window.UpdateLayout();

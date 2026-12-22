@@ -1440,12 +1440,19 @@ public class DividendIndexTests
         Assert.Equal("数据不足", thin.ZoneLabel);
         Assert.All(thin.Components, c => Assert.Null(c.Contribution));
 
-        // A complete index with ROE missing still reaches weight 95 (e.g. SPCLLHCP / HSSCSOY).
+        // A complete index without ROE drops ROE from the calculation but still counts as full
+        // weight 100 (SPCLLHCP / HSSCSOY): the remaining six indicators are renormalised (÷95).
         var noRoe = raw with { RoeSeries = [] };
         var almost = DividendValuationAnalytics.Evaluate(DividendIndexCatalog.Get("hsscsoy"), noRoe, prices, yields);
-        Assert.Equal(95.0, almost.AvailableWeight, 8);
+        Assert.Equal(100.0, almost.AvailableWeight, 8);
         Assert.NotNull(almost.Temperature);
         Assert.False(almost.Components.First(c => c.Key == "roe").Available);
+        Assert.Equal(1.0, almost.Components.Where(c => c.Available).Sum(c => c.NormalizedWeight), 8);
+        Assert.Equal(20.0 / 95.0, almost.Components.First(c => c.Key == "valuation_position").NormalizedWeight, 8);
+        Assert.Equal(15.0 / 95.0, almost.Components.First(c => c.Key == "ma_deviation").NormalizedWeight, 8);
+        var noRoeSummary = DividendValuationAnalytics.Summarize([almost]);
+        Assert.Equal(100.0, noRoeSummary.IncludedWeight, 8);
+        Assert.Equal(almost.Temperature!.Value, noRoeSummary.Score!.Value, 8);
 
         // Composite: full (weight 100) + partial (weight 65) count; the thin index is excluded.
         var full = DividendValuationAnalytics.Evaluate(DividendIndexCatalog.Get("h30269"), raw, prices, yields);
@@ -1463,6 +1470,42 @@ public class DividendIndexTests
         Assert.Equal("h30269", summary.Indexes[0].IndexId);
         Assert.Null(summary.Indexes[2].Temperature);
         Assert.Equal(DividendValuationAnalytics.ZoneLabelFor(summary.ZoneKey), summary.ZoneLabel);
+    }
+
+    [Fact]
+    public void Dividend_temperature_history_is_rebuilt_from_data_available_on_each_day()
+    {
+        var info = DividendIndexCatalog.Get("h30269");
+        var (raw, prices, yields) = SampleValuationInputs();
+        var m = DividendValuationAnalytics.Evaluate(info, raw, prices, yields);
+        var history = m.TemperatureHistory;
+
+        Assert.NotEmpty(history);
+        Assert.True(history.Count > 10);
+        Assert.True(history.Zip(history.Skip(1), (a, b) => b.Date > a.Date).All(x => x));
+        Assert.All(history, p => Assert.InRange(p.Value, 0, 100));
+        // The last history point is the current temperature and uses every indicator.
+        Assert.Equal(m.Temperature!.Value, history[^1].Value, 6);
+        Assert.Equal(m.ValuationDate, history[^1].Date);
+        // 2010 has only a single PE / PB observation -> available weight far below 40 -> no point.
+        Assert.DoesNotContain(history, p => p.Date == new DateTime(2010, 1, 4));
+
+        // 2019-01-02: only PE / PB / dividend yield / spread exist (no MA deviation yet, ROE not
+        // reported yet); each window contains just the observations up to that day.
+        var point = history.Single(p => p.Date == new DateTime(2019, 1, 2));
+        var expected =
+            (20.0 * 100.0                            // PE percentile 3/3
+             + 20.0 * 50.0                           // dividend yield heat = 100 - 1/2*100
+             + 20.0 * (100.0 - 100.0 / 3.0)          // spread heat = 100 - 1/3*100
+             + 10.0 * DividendValuationAnalytics.LinearScore((12.0 / 10.0 - 1) * 100, 30)   // PE vs median 10
+             + 10.0 * (2.0 / 3.0 * 100))             // PB percentile 2/3
+            / 80.0;
+        Assert.Equal(expected, point.Value, 6);
+
+        // The history of each index is carried through Summarize for the thermometer cards.
+        var summary = DividendValuationAnalytics.Summarize([m]);
+        Assert.Equal(history.Count, summary.Indexes[0].History.Count);
+        Assert.Equal(m.Temperature!.Value, summary.Indexes[0].History[^1].Value, 8);
     }
 
     [Fact]

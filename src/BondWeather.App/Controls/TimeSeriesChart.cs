@@ -185,7 +185,7 @@ public sealed class TimeSeriesChart : FrameworkElement
             ? plot.Left + plot.Width / 2
             : plot.Left + plot.Width * index / (points.Count - 1.0);
 
-        if (Kind == ChartKind.Temperature) DrawTemperatureBands(dc, plot, Y);
+        if (Kind is ChartKind.Temperature or ChartKind.DividendTemperature) DrawTemperatureBands(dc, plot, Y);
         DrawYAxis(dc, plot, axisMin, axisMax, step, Y);
         DrawXAxis(dc, plot, points, X);
         if (!double.IsNaN(BaselineValue) && !double.IsInfinity(BaselineValue)
@@ -196,6 +196,7 @@ public sealed class TimeSeriesChart : FrameworkElement
             dc.DrawLine(ZeroPen, new Point(plot.Left, Y(0)), new Point(plot.Right, Y(0)));
 
         var baseline = Kind is ChartKind.Index or ChartKind.Yield or ChartKind.Spread or ChartKind.Temperature
+                or ChartKind.DividendTemperature
             ? plot.Bottom
             : Y(0);
         baseline = Math.Clamp(baseline, plot.Top, plot.Bottom);
@@ -266,7 +267,7 @@ public sealed class TimeSeriesChart : FrameworkElement
                     value.ToString("F" + Math.Max(2, decimals), CultureInfo.InvariantCulture), axisFont, UiPalette.Muted, false),
                 ChartKind.Metric => Text(
                     value.ToString("F" + Math.Max(1, decimals), CultureInfo.InvariantCulture), axisFont, UiPalette.Muted, false),
-                ChartKind.Temperature => Text(
+                ChartKind.Temperature or ChartKind.DividendTemperature => Text(
                     value.ToString("F0", CultureInfo.InvariantCulture) + "°", axisFont, UiPalette.Muted, false),
                 _ => Text(value.ToString("F" + decimals, CultureInfo.InvariantCulture) + "%", axisFont, UiPalette.Muted, false),
             };
@@ -416,6 +417,11 @@ public sealed class TimeSeriesChart : FrameworkElement
             lines.Add(("债市温度", p.Value.ToString("F1", CultureInfo.InvariantCulture) + "°"));
             lines.Add(("所处区间", TemperatureZone(p.Value)));
         }
+        else if (Kind == ChartKind.DividendTemperature)
+        {
+            lines.Add((p.TooltipLabel ?? "红利温度", p.Value.ToString("F1", CultureInfo.InvariantCulture) + "°"));
+            lines.Add(("所处区间", DividendZone(p.Value)));
+        }
         else if (Kind == ChartKind.Metric)
         {
             lines.Add((p.TooltipLabel ?? "数值", p.TooltipValue ?? p.Value.ToString("F2", CultureInfo.InvariantCulture)));
@@ -462,6 +468,7 @@ public sealed class TimeSeriesChart : FrameworkElement
     private (double Min, double Max, double Step) ComputeAxis(IReadOnlyList<ChartPoint> points)
     {
         if (Kind == ChartKind.Temperature) return (0, 100, 20);
+        if (Kind == ChartKind.DividendTemperature) return (0, 100, 50);
         var min = double.PositiveInfinity;
         var max = double.NegativeInfinity;
         foreach (var point in points)
@@ -541,7 +548,7 @@ public sealed class TimeSeriesChart : FrameworkElement
         var compact = IsCompact;
         var left = compact ? 48.0 : LeftMargin;
         var right = compact ? 11.0 : RightMargin;
-        if (Kind == ChartKind.Metric)
+        if (Kind is ChartKind.Metric or ChartKind.DividendTemperature)
         {
             // Slim sparkline-like band: keep room for the y-axis and a single x-axis label row.
             var top = compact ? 8.0 : 10.0;
@@ -575,6 +582,15 @@ public sealed class TimeSeriesChart : FrameworkElement
             dc.DrawRectangle(fill, null, new Rect(plot.Left, top, plot.Width, Math.Max(0, bottom - top)));
         }
     }
+
+    private static string DividendZone(double score) => score switch
+    {
+        < 20 => "冰点 · 极度低估",
+        < 40 => "偏冷 · 低估",
+        < 60 => "中性",
+        < 80 => "偏热 · 高估",
+        _ => "过热 · 极度高估",
+    };
 
     private static string TemperatureZone(double score) => score switch
     {
