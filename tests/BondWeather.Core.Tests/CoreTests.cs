@@ -1293,26 +1293,49 @@ public class DividendIndexTests
     private static (DividendValuationRaw Raw, List<DividendIndexPoint> Prices, List<GovernmentYieldPoint> Yields) SampleValuationInputs()
     {
         // PE history inside the 10-year window: 10, 12, 8, 10, 11, 14, 11.2 (latest).
-        var peDates = new[]
+        var dates = new[]
         {
             new DateTime(2017, 1, 2), new DateTime(2019, 1, 2), new DateTime(2021, 1, 2),
             new DateTime(2023, 1, 2), new DateTime(2026, 1, 2), new DateTime(2026, 6, 1), new DateTime(2026, 12, 18),
         };
-        var peValues = new[] { 10.0, 12.0, 8.0, 10.0, 11.0, 14.0, 11.2 };
-        var peHistory = peDates.Select((d, i) => new DividendPePoint(d, peValues[i])).ToList();
+        var peSeries = new List<DividendMetricPoint>
+        {
+            new(new DateTime(2017, 1, 2), 10.0),
+            new(new DateTime(2019, 1, 2), 12.0),
+            new(new DateTime(2021, 1, 2), 8.0),
+            new(new DateTime(2023, 1, 2), 10.0),
+            new(new DateTime(2026, 1, 2), 11.0),
+            new(new DateTime(2026, 6, 1), 14.0),
+            new(new DateTime(2026, 12, 18), 11.2),
+        };
         // An observation older than 10 years must be ignored by the percentile window.
-        peHistory.Insert(0, new DividendPePoint(new DateTime(2010, 1, 4), 4.0));
+        peSeries.Insert(0, new DividendMetricPoint(new DateTime(2010, 1, 4), 4.0));
+        // PB: 4 of 7 window values (0.7, 0.8, 0.85, 0.86) are <= 0.86 -> 57.14%, median 0.86.
+        var pbSeries = dates.Select((d, i) => new DividendMetricPoint(d, new[] { 0.9, 1.0, 0.7, 0.8, 0.85, 0.95, 0.86 }[i]))
+            .Prepend(new DividendMetricPoint(new DateTime(2010, 1, 4), 1.5))
+            .ToList();
+        // Dividend yield (%): 4 of 7 window values (4.5, 4.6, 4.2, 4.62) are <= 4.62 -> 57.14%, median 4.62.
+        var dySeries = dates.Select((d, i) => new DividendMetricPoint(d, new[] { 5.0, 4.5, 5.5, 4.8, 4.6, 4.2, 4.62 }[i]))
+            .ToList();
+        // ROE (%): 8 quarterly reports; 4 of 8 values are <= 8.9851 -> 50%.
+        var roeSeries = new List<DividendMetricPoint>
+        {
+            new(new DateTime(2024, 12, 31), 7.0),
+            new(new DateTime(2025, 3, 31), 8.0),
+            new(new DateTime(2025, 6, 30), 9.0),
+            new(new DateTime(2025, 9, 30), 10.0),
+            new(new DateTime(2025, 12, 31), 9.5),
+            new(new DateTime(2026, 3, 31), 8.5),
+            new(new DateTime(2026, 6, 30), 9.2),
+            new(new DateTime(2026, 9, 30), 8.9851),
+        };
         var raw = new DividendValuationRaw
         {
             IndexId = "h30269",
-            Pe = 11.2,
-            PeHistory = peHistory,
-            Pb = 0.86,
-            PbPercentile = 62.01,
-            PbAverage = 0.92,
-            DividendYieldPct = 4.62,
-            DividendYieldPercentile = 43.8,
-            DividendYieldAverage = 4.82,
+            PeSeries = peSeries,
+            PbSeries = pbSeries,
+            DividendYieldSeries = dySeries,
+            RoeSeries = roeSeries,
             ValuationDate = new DateTime(2026, 12, 18),
             Source = "test",
         };
@@ -1336,23 +1359,41 @@ public class DividendIndexTests
         var (raw, prices, yields) = SampleValuationInputs();
         var m = DividendValuationAnalytics.Evaluate(info, raw, prices, yields);
 
-        Assert.Equal(11.2, m.Pe!.Value, 8);
-        Assert.Equal(new DateTime(2026, 12, 18), m.PeDate);
-        Assert.Equal(new DateTime(2017, 1, 2), m.PeStartDate);   // 2010 observation is outside the 10-year window
-        Assert.Equal(7, m.PeSampleDays);
-        // 5 of 7 window values (10, 8, 10, 11, 11.2) are <= 11.2; 12 and 14 are above.
-        Assert.Equal(5.0 / 7.0 * 100, m.PePercentile!.Value, 8);
-        Assert.Equal(11.0, m.PeMedian!.Value, 8);
+        // PE: 5 of 7 window values (10, 8, 10, 11, 11.2) are <= 11.2; 2010 observation is outside the window.
+        Assert.Equal(11.2, m.PeStats.Value!.Value, 8);
+        Assert.Equal(new DateTime(2026, 12, 18), m.PeStats.Date);
+        Assert.Equal(new DateTime(2017, 1, 2), m.PeStats.StartDate);
+        Assert.Equal(7, m.PeStats.SampleCount);
+        Assert.Equal(5.0 / 7.0 * 100, m.PeStats.Percentile!.Value, 8);
+        Assert.Equal(11.0, m.PeStats.Median!.Value, 8);
+        Assert.Equal(8, m.PeStats.Series.Count); // full history incl. the 2010 point for the curve
 
-        // Equity-bond spread = 100 / 11.2 - 1.5 (10Y yield on 2026-12-18).
+        // PB / dividend yield / ROE are computed from their own series with the same 10-year window.
+        Assert.Equal(0.86, m.PbStats.Value!.Value, 8);
+        Assert.Equal(4.0 / 7.0 * 100, m.PbStats.Percentile!.Value, 8);
+        Assert.Equal(0.86, m.PbStats.Median!.Value, 8);
+        Assert.Equal(4.62, m.DividendYieldStats.Value!.Value, 8);
+        Assert.Equal(4.0 / 7.0 * 100, m.DividendYieldStats.Percentile!.Value, 8);
+        Assert.Equal(4.62, m.DividendYieldStats.Median!.Value, 8);
+        Assert.Equal(8.9851, m.RoeStats.Value!.Value, 8);
+        Assert.Equal(50.0, m.RoeStats.Percentile!.Value, 8);
+        Assert.Equal(8, m.RoeStats.SampleCount);
+        Assert.Equal(new DateTime(2024, 12, 31), m.RoeStats.StartDate);
+        Assert.Equal(8.99255, m.RoeStats.Median!.Value, 8);
+
+        // Equity-bond spread = 100 / 11.2 - 1.5 (10Y yield on 2026-12-18); 4 of 7 spreads are <= it.
         Assert.Equal(1.5, m.TenYearYieldPct!.Value, 8);
-        Assert.Equal(100.0 / 11.2 - 1.5, m.EquityBondSpreadPct!.Value, 8);
-        Assert.Equal(1.0 / 7.0 * 0 + 4.0 / 7.0 * 100, m.EquityBondSpreadPercentile!.Value, 8);
+        Assert.Equal(100.0 / 11.2 - 1.5, m.SpreadStats.Value!.Value, 8);
+        Assert.Equal(4.0 / 7.0 * 100, m.SpreadStats.Percentile!.Value, 8);
+        Assert.Equal(new DateTime(2026, 12, 18), m.ValuationDate);
 
-        // 250-day line deviation: 110 / (3010 / 30) - 1 = 9.6346%.
+        // 250-day line deviation: 30 closes are fewer than 250, so the average spans all 30 = 3010/30.
         var expectedDev = (110.0 / (3010.0 / 30.0) - 1) * 100;
-        Assert.Equal(expectedDev, m.PriceToMa250Pct!.Value, 8);
+        Assert.Equal(expectedDev, m.MaDeviationStats.Value!.Value, 8);
         Assert.Equal(3010.0 / 30.0, m.Ma250!.Value, 8);
+        Assert.Null(m.MaDeviationStats.Percentile);       // only one deviation observation
+        Assert.Equal(1, m.MaDeviationStats.SampleCount);
+        Assert.Equal(30, m.PriceSampleDays);
 
         // Every indicator is available: full weight and exact scores.
         Assert.Equal(100.0, m.AvailableWeight, 8);
@@ -1361,13 +1402,15 @@ public class DividendIndexTests
         Assert.Equal(m.Temperature!.Value, m.Components.Sum(c => c.Contribution!.Value), 8);
         DividendTemperatureComponent Comp(string key) => m.Components.First(c => c.Key == key);
         Assert.Equal(5.0 / 7.0 * 100, Comp("valuation_position").Score!.Value, 8);
-        Assert.Equal(100 - 43.8, Comp("dividend_yield").Score!.Value, 8);
+        Assert.Equal(100 - 4.0 / 7.0 * 100, Comp("dividend_yield").Score!.Value, 8);
         Assert.Equal(100 - 4.0 / 7.0 * 100, Comp("spread").Score!.Value, 8);
         Assert.Equal(DividendValuationAnalytics.LinearScore(expectedDev, 20), Comp("ma_deviation").Score!.Value, 8);
+        Assert.Equal(50.0, Comp("roe").Score!.Value, 8);   // 100 - ROE percentile
         var peDev = (11.2 / 11.0 - 1) * 100;
         Assert.Equal(DividendValuationAnalytics.LinearScore(peDev, 30), Comp("pe").Score!.Value, 8);
-        Assert.Equal(62.01, Comp("pb").Score!.Value, 8);
-        Assert.Equal(0.25, Comp("valuation_position").NormalizedWeight, 8);
+        Assert.Equal(4.0 / 7.0 * 100, Comp("pb").Score!.Value, 8);
+        Assert.Equal(0.20, Comp("valuation_position").NormalizedWeight, 8);
+        Assert.Equal(0.05, Comp("roe").NormalizedWeight, 8);
         Assert.Equal(DividendValuationAnalytics.ZoneKeyFor(m.Temperature), m.ZoneKey);
     }
 
@@ -1376,19 +1419,20 @@ public class DividendIndexTests
     {
         var (raw, prices, yields) = SampleValuationInputs();
 
-        // Partial: PE history + prices + yields, but no PB / dividend yield (e.g. 931446).
-        var partialRaw = raw with { Pb = null, PbPercentile = null, PbAverage = null, DividendYieldPct = null, DividendYieldPercentile = null, DividendYieldAverage = null };
+        // Partial: PE series + prices + yields, but no PB / dividend yield / ROE.
+        var partialRaw = raw with { PbSeries = [], DividendYieldSeries = [], RoeSeries = [] };
         var partial = DividendValuationAnalytics.Evaluate(DividendIndexCatalog.Get("931446"), partialRaw, prices, yields);
-        Assert.Equal(70.0, partial.AvailableWeight, 8);          // 25 + 20 + 15 + 10
+        Assert.Equal(65.0, partial.AvailableWeight, 8);          // 20 + 20 + 15 + 10
         Assert.NotNull(partial.Temperature);
         Assert.Equal(1.0, partial.Components.Sum(c => c.NormalizedWeight), 8);
-        Assert.Equal(25.0 / 70.0, partial.Components.First(c => c.Key == "valuation_position").NormalizedWeight, 8);
-        Assert.Equal(15.0 / 70.0, partial.Components.First(c => c.Key == "ma_deviation").NormalizedWeight, 8);
+        Assert.Equal(20.0 / 65.0, partial.Components.First(c => c.Key == "valuation_position").NormalizedWeight, 8);
+        Assert.Equal(15.0 / 65.0, partial.Components.First(c => c.Key == "ma_deviation").NormalizedWeight, 8);
         Assert.False(partial.Components.First(c => c.Key == "pb").Available);
+        Assert.False(partial.Components.First(c => c.Key == "roe").Available);
         Assert.Null(partial.Components.First(c => c.Key == "dividend_yield").Contribution);
         Assert.Equal(partial.Temperature!.Value, partial.Components.Where(c => c.Contribution is not null).Sum(c => c.Contribution!.Value), 8);
 
-        // Insufficient: prices only (e.g. SPCLLHCP / HSSCSOY today) -> 15 weight points, no temperature.
+        // Insufficient: prices only -> 15 weight points, no temperature.
         var thin = DividendValuationAnalytics.Evaluate(DividendIndexCatalog.Get("spcllhcp"), null, prices, yields);
         Assert.Equal(15.0, thin.AvailableWeight, 8);
         Assert.Null(thin.Temperature);
@@ -1396,19 +1440,26 @@ public class DividendIndexTests
         Assert.Equal("数据不足", thin.ZoneLabel);
         Assert.All(thin.Components, c => Assert.Null(c.Contribution));
 
-        // Composite: full (weight 100) + partial (weight 70) count; the thin index is excluded.
+        // A complete index with ROE missing still reaches weight 95 (e.g. SPCLLHCP / HSSCSOY).
+        var noRoe = raw with { RoeSeries = [] };
+        var almost = DividendValuationAnalytics.Evaluate(DividendIndexCatalog.Get("hsscsoy"), noRoe, prices, yields);
+        Assert.Equal(95.0, almost.AvailableWeight, 8);
+        Assert.NotNull(almost.Temperature);
+        Assert.False(almost.Components.First(c => c.Key == "roe").Available);
+
+        // Composite: full (weight 100) + partial (weight 65) count; the thin index is excluded.
         var full = DividendValuationAnalytics.Evaluate(DividendIndexCatalog.Get("h30269"), raw, prices, yields);
         var summary = DividendValuationAnalytics.Summarize([full, partial, thin]);
         Assert.Equal(2, summary.IncludedCount);
         Assert.Equal(3, summary.TotalCount);
-        Assert.Equal((full.Temperature!.Value * 100 + partial.Temperature!.Value * 70) / 170.0, summary.Score!.Value, 8);
+        Assert.Equal((full.Temperature!.Value * 100 + partial.Temperature!.Value * 65) / 165.0, summary.Score!.Value, 8);
         // Contributions of the composite components add up to the composite temperature.
         Assert.Equal(summary.Score!.Value, summary.Components.Where(c => c.Contribution is not null).Sum(c => c.Contribution!.Value), 8);
-        Assert.Equal(20.0 * 100.0 / 170.0, summary.Components.First(c => c.Key == "dividend_yield").EffectiveWeight, 8);
-        Assert.Equal(30.0 / 170.0 * 100.0, summary.Components.First(c => c.Key == "ma_deviation").EffectiveWeight, 8);
-        // PB exists only on the full index (composite share 100/170): effective weight 10 * 100 / 170.
-        Assert.Equal(10.0 * 100.0 / 170.0, summary.Components.First(c => c.Key == "pb").EffectiveWeight, 8);
-        Assert.Equal(62.01, summary.Components.First(c => c.Key == "pb").Score!.Value, 8);
+        Assert.Equal(20.0 * 100.0 / 165.0, summary.Components.First(c => c.Key == "dividend_yield").EffectiveWeight, 8);
+        Assert.Equal(30.0 / 165.0 * 100.0, summary.Components.First(c => c.Key == "ma_deviation").EffectiveWeight, 8);
+        // PB exists only on the full index (composite share 100/165): effective weight 10 * 100 / 165.
+        Assert.Equal(10.0 * 100.0 / 165.0, summary.Components.First(c => c.Key == "pb").EffectiveWeight, 8);
+        Assert.Equal(4.0 / 7.0 * 100, summary.Components.First(c => c.Key == "pb").Score!.Value, 8);
         Assert.Equal("h30269", summary.Indexes[0].IndexId);
         Assert.Null(summary.Indexes[2].Temperature);
         Assert.Equal(DividendValuationAnalytics.ZoneLabelFor(summary.ZoneKey), summary.ZoneLabel);
@@ -1437,7 +1488,76 @@ public class DividendIndexTests
         Assert.Equal(2.5, DividendValuationAnalytics.Median(four)!.Value, 8);
         IReadOnlyList<double> three = [3, 1, 2];
         Assert.Equal(2, DividendValuationAnalytics.Median(three)!.Value, 8);
+        Assert.Equal("10年", DividendValuationAnalytics.WindowLabel(new DateTime(2016, 12, 21), new DateTime(2026, 12, 21)));
+        Assert.Equal("近5.1年", DividendValuationAnalytics.WindowLabel(new DateTime(2021, 11, 19), new DateTime(2026, 12, 21)));
+        Assert.Equal("近1.7年", DividendValuationAnalytics.WindowLabel(new DateTime(2025, 4, 9), new DateTime(2026, 12, 21)));
+        Assert.Equal("近3个月", DividendValuationAnalytics.WindowLabel(new DateTime(2026, 9, 30), new DateTime(2026, 12, 21)));
         Assert.Equal(100.0, DividendValuationAnalytics.ComponentCatalog.Sum(c => c.Weight), 8);
+        Assert.Contains(DividendValuationAnalytics.ComponentCatalog, c => c.Key == "roe" && c.Weight == 5);
+    }
+
+    [Fact]
+    public void EfIndex_parsers_read_pe_pb_dividend_yield_and_roe_series()
+    {
+        const string valuationJson = """
+            [{"trdDt":"2026-12-18","pETtm":8.97,"pBLf":0.85,"pETtm10Y":78.4,"pBLf10Y":60.5},
+             {"trdDt":"2026-12-21","pETtm":9.01,"pBLf":0.86,"pETtm10Y":79.1,"pBLf10Y":61.2},
+             {"trdDt":"2026-12-19","pETtm":0,"pBLf":null,"pETtm10Y":0,"pBLf10Y":0},
+             {"trdDt":"bad-date","pETtm":8.0,"pBLf":0.8}]
+            """;
+        var (pe, pb) = EfIndexValuationClient.ParseValuationPercentile(valuationJson);
+        Assert.Equal(2, pe.Count);
+        Assert.Equal(new DateTime(2026, 12, 18), pe[0].Date);
+        Assert.Equal(new DateTime(2026, 12, 21), pe[^1].Date);
+        Assert.Equal(9.01, pe[^1].Value, 8);
+        Assert.Equal(2, pb.Count);
+        Assert.Equal(0.86, pb[^1].Value, 8);
+
+        const string dividendJson = """
+            [{"dividendYield":4.49,"trdCode":"h30269","trdDt":"2026-12-21"},
+             {"dividendYield":0,"trdDt":"2026-12-20"},
+             {"trdDt":"2026-12-19"}]
+            """;
+        var dy = EfIndexValuationClient.ParseDividendRatio(dividendJson);
+        Assert.Single(dy);
+        Assert.Equal(new DateTime(2026, 12, 21), dy[0].Date);
+        Assert.Equal(4.49, dy[0].Value, 8);
+
+        // ROE keeps negative values (loss-making quarters), drops non-numeric rows and sorts ascending.
+        const string roeJson = """
+            [{"trdDt":"2026-09-30","rOE":8.9851,"calcNc":50},
+             {"trdDt":"2025-12-31","rOE":-1.2,"calcNc":50},
+             {"trdDt":"2026-06-30","rOE":null},
+             {"trdDt":"2026-03-31","rOE":8.3,"calcNc":50}]
+            """;
+        var roe = EfIndexValuationClient.ParseFinancialIndicator(roeJson);
+        Assert.Equal(3, roe.Count);
+        Assert.Equal(new DateTime(2025, 12, 31), roe[0].Date);
+        Assert.Equal(-1.2, roe[0].Value, 8);
+        Assert.Equal(new DateTime(2026, 9, 30), roe[^1].Date);
+        Assert.Equal(8.9851, roe[^1].Value, 8);
+        Assert.Empty(EfIndexValuationClient.ParseFinancialIndicator("not json"));
+    }
+
+    [Fact]
+    public void Xushilu_parser_reads_ascending_history_and_skips_invalid_points()
+    {
+        const string json = """
+            {"data":{"series":[
+               {"trade_date":"2026-12-21","value":9.83,"is_weekly":false,"calc_src":"pingan_index"},
+               {"trade_date":"2021-11-19","value":5.9,"is_weekly":true,"calc_src":"pingan_index"},
+               {"trade_date":"2026-12-20","value":0,"is_weekly":true,"calc_src":"pingan_index"},
+               {"trade_date":"2026-12-19","value":null,"is_weekly":true}],
+             "stats":{"metric":"pe_ttm","pct":98.15}},"meta":{"rows":4}}
+            """;
+        var series = XushiluValuationClient.ParseHistory(json);
+        Assert.Equal(2, series.Count);
+        Assert.Equal(new DateTime(2021, 11, 19), series[0].Date);
+        Assert.Equal(5.9, series[0].Value, 8);
+        Assert.Equal(new DateTime(2026, 12, 21), series[^1].Date);
+        Assert.Equal(9.83, series[^1].Value, 8);
+        Assert.Empty(XushiluValuationClient.ParseHistory("""{"data":{"series":[]}}"""));
+        Assert.Empty(XushiluValuationClient.ParseHistory("not json"));
     }
 
     private sealed class StubHandler : HttpMessageHandler

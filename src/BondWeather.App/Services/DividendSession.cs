@@ -11,9 +11,10 @@ namespace BondWeather.App.Services;
 /// minute series and the valuation inputs behind the dividend page. CSI indices
 /// come from the official CSI index-perf endpoint; SPCLLHCP and HSSCSOY come from
 /// the CNBC chart endpoint. Intraday quotes come from Xueqiu (five indices) and
-/// CNBC (SPCLLHCP). Valuation inputs are the official CSI PE history (four CSI
-/// indices) plus the FundDB PB / dividend-yield snapshot (H30269, 930955). Each
-/// index is cached independently so a single failing source never blanks the rest.
+/// CNBC (SPCLLHCP). Valuation inputs are the public 易方达指数直通车 CDN series
+/// (PE / PB / dividend yield / ROE for h30269, 931446, 930955, 932422 and HSSCSOY)
+/// and 数息路 (SPCLLHCP: PE / PB / dividend yield). Each index is cached
+/// independently so a single failing source never blanks the rest.
 /// </summary>
 public sealed class DividendSession : INotifyPropertyChanged
 {
@@ -30,7 +31,8 @@ public sealed class DividendSession : INotifyPropertyChanged
 
     private readonly DividendIndexClient _client;
     private readonly DividendQuoteClient _quoteClient;
-    private readonly FundDbValuationClient _valuationClient;
+    private readonly EfIndexValuationClient _efValuationClient;
+    private readonly XushiluValuationClient _xushiluValuationClient;
     private readonly CacheService _cache;
     private readonly Dictionary<string, DividendIndexSeries> _series = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DividendQuote> _quotes = new(StringComparer.Ordinal);
@@ -53,12 +55,14 @@ public sealed class DividendSession : INotifyPropertyChanged
     public DividendSession(
         DividendIndexClient client,
         DividendQuoteClient quoteClient,
-        FundDbValuationClient valuationClient,
+        EfIndexValuationClient efValuationClient,
+        XushiluValuationClient xushiluValuationClient,
         CacheService cache)
     {
         _client = client;
         _quoteClient = quoteClient;
-        _valuationClient = valuationClient;
+        _efValuationClient = efValuationClient;
+        _xushiluValuationClient = xushiluValuationClient;
         _cache = cache;
         foreach (var info in DividendIndexCatalog.All)
         {
@@ -271,9 +275,11 @@ public sealed class DividendSession : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Refresh the valuation inputs: the official CSI PE history for the four CSI
-    /// indices and the FundDB PB / dividend-yield snapshot for H30269 and 930955.
-    /// When one source fails, the previously cached values for that field are kept.
+    /// Refresh the valuation inputs: PE / PB / dividend yield / ROE from 易方达指数
+    /// 直通车 for the five covered indices and PE / PB / dividend yield from 数息路
+    /// for SPCLLHCP. When one source fails, the previously cached series are kept;
+    /// a series that the fresh bundle lacks (e.g. a temporarily missing ROE file)
+    /// also keeps its cached version.
     /// </summary>
     private async Task<int> RefreshValuationsCoreAsync()
     {
@@ -281,69 +287,52 @@ public sealed class DividendSession : INotifyPropertyChanged
         var updated = 0;
         var tasks = DividendIndexCatalog.All.Select(async info =>
         {
-            var hasPeSource = info.Provider == DividendIndexProvider.CsIndex;
-            var hasFundSource = !string.IsNullOrWhiteSpace(info.FundDbCode);
-            if (!hasPeSource && !hasFundSource) return; // SPCLLHCP / HSSCSOY: no public valuation source
+            var hasEf = !string.IsNullOrWhiteSpace(info.EfIndexCode);
+            var hasXushilu = !string.IsNullOrWhiteSpace(info.XushiluCode);
+            if (!hasEf && !hasXushilu) return;
 
             var existing = GetValuation(info.Id);
-            var peHistory = existing?.PeHistory ?? [];
-            var peUpdated = false;
-            var fundUpdated = false;
-            DividendFundDbValuation? fund = null;
-
-            if (hasPeSource)
+            DividendSeriesBundle? bundle = null;
+            var source = "";
+            try
             {
-                try
+                if (hasEf)
                 {
-                    var fetched = await _client.GetPeHistoryAsync(info);
-                    if (fetched.Count > 0)
-                    {
-                        peHistory = fetched;
-                        peUpdated = true;
-                    }
+                    bundle = await _efValuationClient.GetSeriesAsync(info.EfIndexCode);
+                    source = bundle.RoeSeries.Count > 0
+                        ? "易方达指数直通车（PE / PB / 股息率 / ROE）"
+                        : "易方达指数直通车（PE / PB / 股息率）";
                 }
-                catch
+                else
                 {
-                    // Keep the cached PE history; counted as a failure only if nothing else updates.
+                    bundle = await _xushiluValuationClient.GetSeriesAsync(info.XushiluCode);
+                    source = "数息路（标普红利低波估值 · 平安指数口径：PE / PB / 股息率）";
                 }
             }
-            if (hasFundSource)
+            catch
             {
-                try
-                {
-                    fund = await _valuationClient.GetValuationAsync(info.FundDbCode);
-                    if (fund is not null) fundUpdated = true;
-                }
-                catch
-                {
-                    // Keep the cached PB / dividend yield.
-                }
+                bundle = null;
             }
 
-            if (!peUpdated && !fundUpdated)
+            if (bundle is null || !bundle.HasAny)
             {
                 Interlocked.Increment(ref failures);
                 MarkValuationCached(info.Id);
                 return;
             }
 
-            var pe = peHistory.Count > 0 ? peHistory[^1] : null;
-            var source = hasPeSource
-                ? fundUpdated ? "中证指数（PE 历史） · 韭圈儿（PB / 股息率）" : "中证指数（PE 历史）"
-                : "";
-            var valuationDate = MaxDate(pe?.Date, fundUpdated ? fund?.UpdateDate : existing?.ValuationDate);
+            var pe = bundle.PeSeries.Count > 0 ? bundle.PeSeries : existing?.PeSeries ?? [];
+            var pb = bundle.PbSeries.Count > 0 ? bundle.PbSeries : existing?.PbSeries ?? [];
+            var dy = bundle.DividendYieldSeries.Count > 0 ? bundle.DividendYieldSeries : existing?.DividendYieldSeries ?? [];
+            var roe = bundle.RoeSeries.Count > 0 ? bundle.RoeSeries : existing?.RoeSeries ?? [];
             var raw = new DividendValuationRaw
             {
                 IndexId = info.Id,
-                Pe = pe?.Pe ?? existing?.Pe,
-                PeHistory = peHistory,
-                Pb = fundUpdated ? fund?.Pb : existing?.Pb,
-                PbPercentile = fundUpdated ? fund?.PbPercentile : existing?.PbPercentile,
-                PbAverage = fundUpdated ? fund?.PbAverage : existing?.PbAverage,
-                DividendYieldPct = fundUpdated ? fund?.DividendYieldPct : existing?.DividendYieldPct,
-                DividendYieldPercentile = fundUpdated ? fund?.DividendYieldPercentile : existing?.DividendYieldPercentile,
-                DividendYieldAverage = fundUpdated ? fund?.DividendYieldAverage : existing?.DividendYieldAverage,
-                ValuationDate = valuationDate,
+                PeSeries = pe,
+                PbSeries = pb,
+                DividendYieldSeries = dy,
+                RoeSeries = roe,
+                ValuationDate = MaxDate(LastDate(pe), LastDate(pb), LastDate(dy)),
                 Source = source,
                 FetchedAt = BeijingClock.Now,
                 IsFromCache = false,
@@ -370,10 +359,13 @@ public sealed class DividendSession : INotifyPropertyChanged
         return failures;
     }
 
+    private static DateTime? LastDate(IReadOnlyList<DividendMetricPoint> series) =>
+        series.Count > 0 ? series[^1].Date : null;
+
     private void ApplyValuationNotice(int failures)
     {
         var total = DividendIndexCatalog.All.Count(info =>
-            info.Provider == DividendIndexProvider.CsIndex || !string.IsNullOrWhiteSpace(info.FundDbCode));
+            !string.IsNullOrWhiteSpace(info.EfIndexCode) || !string.IsNullOrWhiteSpace(info.XushiluCode));
         if (failures <= 0)
         {
             _valuationNotice = null;

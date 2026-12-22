@@ -43,10 +43,23 @@ public sealed record DividendIndexInfo(
     public TimeSpan CloseTime { get; init; } = new(15, 0, 0);
 
     /// <summary>
-    /// FundDB (韭圈儿) index-valuation code, e.g. "h30269.CSI". Only the two indices
-    /// that FundDB publishes with PB and dividend yield set it; empty for the rest.
+    /// FundDB (韭圈儿) index-valuation code, e.g. "h30269.CSI". Kept for the legacy
+    /// FundDB client and references; valuation data now comes from 易方达指数直通车
+    /// (<see cref="EfIndexCode"/>) and 数息路 (<see cref="XushiluCode"/>).
     /// </summary>
     public string FundDbCode { get; init; } = "";
+
+    /// <summary>
+    /// 易方达指数直通车 (www.etf.com.cn) index code used in its public CDN files:
+    /// h30269, 931446, 930955, 932422 and HSSCSOY. Empty for SPCLLHCP (not covered).
+    /// </summary>
+    public string EfIndexCode { get; init; } = "";
+
+    /// <summary>
+    /// 数息路 (xushilu.com) valuation code, "SPCLLHCP", used for the S&amp;P dividend
+    /// low-volatility 50 index only. Empty for the other five indices.
+    /// </summary>
+    public string XushiluCode { get; init; } = "";
 }
 
 /// <summary>One daily close of a dividend index (price index, dividends excluded).</summary>
@@ -106,22 +119,31 @@ public static class DividendIndexCatalog
     [
         new("h30269", "中证红利低波", "中证红利低波动指数", "H30269", "A股", "CNY",
             "中证指数有限公司", DividendIndexProvider.CsIndex, "H30269",
-            DividendQuoteProvider.Xueqiu, "CSIH30269") { FundDbCode = "h30269.CSI" },
+            DividendQuoteProvider.Xueqiu, "CSIH30269")
+        {
+            FundDbCode = "h30269.CSI", EfIndexCode = "h30269",
+        },
         new("931446", "东证红利低波", "中证东方红红利低波动指数", "931446", "A股", "CNY",
             "中证指数有限公司", DividendIndexProvider.CsIndex, "931446",
-            DividendQuoteProvider.Xueqiu, "CSI931446"),
+            DividendQuoteProvider.Xueqiu, "CSI931446") { EfIndexCode = "931446" },
         new("930955", "红利低波100", "中证红利低波动100指数", "930955", "A股", "CNY",
             "中证指数有限公司", DividendIndexProvider.CsIndex, "930955",
-            DividendQuoteProvider.Xueqiu, "CSI930955") { FundDbCode = "930955.CSI" },
+            DividendQuoteProvider.Xueqiu, "CSI930955")
+        {
+            FundDbCode = "930955.CSI", EfIndexCode = "930955",
+        },
         new("spcllhcp", "标普红利低波50", "标普中国A股大盘红利低波50指数", "SPCLLHCP", "A股", "CNY",
             "标普道琼斯指数 · 经 CNBC 行情", DividendIndexProvider.Cnbc, ".SPCLLHCP",
-            DividendQuoteProvider.CnbcQuote, ".SPCLLHCP"),
+            DividendQuoteProvider.CnbcQuote, ".SPCLLHCP") { XushiluCode = "SPCLLHCP" },
         new("932422", "中证A500红利低波", "中证A500红利低波动指数", "932422", "A股", "CNY",
             "中证指数有限公司", DividendIndexProvider.CsIndex, "932422",
-            DividendQuoteProvider.Xueqiu, "CSI932422"),
+            DividendQuoteProvider.Xueqiu, "CSI932422") { EfIndexCode = "932422" },
         new("hsscsoy", "恒生港股通央企红利", "恒生港股通中国央企红利指数", "HSSCSOY", "港股通", "HKD",
             "恒生指数公司 · 经 CNBC 行情", DividendIndexProvider.Cnbc, ".HSSCSOY",
-            DividendQuoteProvider.Xueqiu, "HKHSSCSOY") { CloseTime = new TimeSpan(16, 0, 0) },
+            DividendQuoteProvider.Xueqiu, "HKHSSCSOY")
+        {
+            CloseTime = new TimeSpan(16, 0, 0), EfIndexCode = "HSSCSOY",
+        },
     ];
 
     public static DividendIndexInfo Get(string id) =>

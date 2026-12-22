@@ -264,6 +264,8 @@ public sealed class TimeSeriesChart : FrameworkElement
                     value.ToString("F" + Math.Max(2, decimals), CultureInfo.InvariantCulture) + "%", axisFont, UiPalette.Muted, false),
                 ChartKind.Index => Text(
                     value.ToString("F" + Math.Max(2, decimals), CultureInfo.InvariantCulture), axisFont, UiPalette.Muted, false),
+                ChartKind.Metric => Text(
+                    value.ToString("F" + Math.Max(1, decimals), CultureInfo.InvariantCulture), axisFont, UiPalette.Muted, false),
                 ChartKind.Temperature => Text(
                     value.ToString("F0", CultureInfo.InvariantCulture) + "°", axisFont, UiPalette.Muted, false),
                 _ => Text(value.ToString("F" + decimals, CultureInfo.InvariantCulture) + "%", axisFont, UiPalette.Muted, false),
@@ -414,6 +416,10 @@ public sealed class TimeSeriesChart : FrameworkElement
             lines.Add(("债市温度", p.Value.ToString("F1", CultureInfo.InvariantCulture) + "°"));
             lines.Add(("所处区间", TemperatureZone(p.Value)));
         }
+        else if (Kind == ChartKind.Metric)
+        {
+            lines.Add((p.TooltipLabel ?? "数值", p.TooltipValue ?? p.Value.ToString("F2", CultureInfo.InvariantCulture)));
+        }
         else if (Kind == ChartKind.Index && intraday)
         {
             lines.Add(("指数", p.Value.ToString("F2", CultureInfo.InvariantCulture)));
@@ -535,11 +541,20 @@ public sealed class TimeSeriesChart : FrameworkElement
         var compact = IsCompact;
         var left = compact ? 48.0 : LeftMargin;
         var right = compact ? 11.0 : RightMargin;
-        var top = compact ? 13.0 : TopMargin;
-        var bottom = compact ? 32.0 : BottomMargin;
-        return new Rect(left, top,
+        if (Kind == ChartKind.Metric)
+        {
+            // Slim sparkline-like band: keep room for the y-axis and a single x-axis label row.
+            var top = compact ? 8.0 : 10.0;
+            var bottom = compact ? 22.0 : 26.0;
+            return new Rect(left, top,
+                Math.Max(1, ActualWidth - left - right),
+                Math.Max(1, ActualHeight - top - bottom));
+        }
+        var topMargin = compact ? 13.0 : TopMargin;
+        var bottomMargin = compact ? 32.0 : BottomMargin;
+        return new Rect(left, topMargin,
             Math.Max(1, ActualWidth - left - right),
-            Math.Max(1, ActualHeight - top - bottom));
+            Math.Max(1, ActualHeight - topMargin - bottomMargin));
     }
 
     private FormattedText Text(string text, double size, Brush brush, bool bold)

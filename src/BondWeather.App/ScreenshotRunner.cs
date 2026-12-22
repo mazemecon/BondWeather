@@ -88,6 +88,23 @@ public static class ScreenshotRunner
             app?.TraceQa($"QA dividend valuation row={row.IndexId}; cells='{string.Join(" | ", row.Cells.Select(c => c.Text + (c.SubText.Length > 0 ? " (" + c.SubText + ")" : "") + (c.HasValue ? "" : "[缺]")))}'");
         }
 
+        // ---- Valuation detail popup: click a row to see every indicator's percentile and history curve ----
+        var firstValuationButton = FindAllButtons(window).FirstOrDefault(b => b.IsVisible && b.DataContext is DividendValuationRowUi);
+        if (firstValuationButton is not null) await InvokeButtonAsync(firstValuationButton);
+        else dividend.OpenValuationDetailCommand.Execute("h30269");
+        await Task.Delay(500);
+        window.UpdateLayout();
+        LogValuationDetail(dividend, app, "open");
+        Capture(window, Path.Combine(directory, "12-dividend-valuation-detail.png"));
+        dividend.OpenValuationDetailCommand.Execute("spcllhcp");
+        await Task.Delay(350);
+        window.UpdateLayout();
+        LogValuationDetail(dividend, app, "spcllhcp");
+        Capture(window, Path.Combine(directory, "12-dividend-valuation-detail-spcllhcp.png"));
+        dividend.CloseValuationDetailCommand.Execute(null);
+        await Task.Delay(250);
+        app?.TraceQa($"QA dividend valuation detail closed={!dividend.IsValuationDetailOpen}");
+
         // ---- Thermometer block ----
         var temperatureBlock = FindByName<Border>(window, "TemperatureBlock");
         if (temperatureBlock is not null)
@@ -165,6 +182,21 @@ public static class ScreenshotRunner
         app?.TraceQa($"QA dividend detail {stage} open={dividend.IsDetailOpen}; id={d.IndexId}; range='{dividend.DetailRangeLabel}'; hasChart={d.HasChart}; points={d.ChartPoints.Count}; latest={d.LatestValueText}; daily='{d.DailyText}'; latestAt='{d.LatestDateText}'; rangeText='{d.RangeText}'; rangeReturn='{d.RangeReturnText}'; annualized='{d.AnnualizedReturnText}'; annualizedSub='{d.AnnualizedSubText}'; high={d.PeriodHighText}; low={d.PeriodLowText}; up={d.UpDaysText}; down={d.DownDaysText}; samples='{d.TradingDaysText}'; span='{d.SpanNote}'; message='{d.ChartMessage}'");
     }
 
+    private static void LogValuationDetail(DividendViewModel dividend, App? app, string stage)
+    {
+        var d = dividend.ValuationDetail;
+        if (d is null)
+        {
+            app?.TraceQa($"QA dividend valuation detail {stage} open={dividend.IsValuationDetailOpen}; card=null");
+            return;
+        }
+        app?.TraceQa($"QA dividend valuation detail {stage} open={dividend.IsValuationDetailOpen}; id={d.IndexId}; verdict='{d.VerdictText}'; date='{d.ValuationDateText}'; indicators={d.Indicators.Count}");
+        foreach (var item in d.Indicators)
+        {
+            app?.TraceQa($"QA dividend valuation detail {stage} indicator={item.Key}; value='{item.ValueText}'; percentile='{item.PercentileText}'; median='{item.MedianText}'; points={item.Points.Count}; hasChart={item.HasChart}; sample='{item.SampleText}'");
+        }
+    }
+
     /// <summary>QA for the 红利 page at the minimum supported window width (1240x820).</summary>
     private static async Task CaptureNarrowDividendAsync(MainWindow window, MainViewModel vm, string directory, App? app)
     {
@@ -181,6 +213,14 @@ public static class ScreenshotRunner
             await ScrollElementIntoViewAsync(window, valuationBlock, 10);
             Capture(window, Path.Combine(directory, "13-narrow-dividend-valuation.png"));
         }
+        // Narrow valuation detail popup: six indicator rows (value + percentile + curve) must fit at 1240x820.
+        dividend.OpenValuationDetailCommand.Execute("h30269");
+        await Task.Delay(450);
+        window.UpdateLayout();
+        LogValuationDetail(dividend, app, "narrow");
+        Capture(window, Path.Combine(directory, "13-narrow-dividend-valuation-detail.png"));
+        dividend.CloseValuationDetailCommand.Execute(null);
+        await Task.Delay(250);
         var temperatureBlock = FindByName<Border>(window, "TemperatureBlock");
         if (temperatureBlock is not null)
         {

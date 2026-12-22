@@ -67,7 +67,7 @@ public sealed class DividendValuationCellUi
     public bool HasValue { get; init; }
 }
 
-/// <summary>One index row of the valuation table: 股息率 / PB / PE / 股债利差 / 估值位置 / 年线偏离率.</summary>
+/// <summary>One index row of the valuation table: 股息率 / PB / ROE / PE / 股债利差 / 估值位置 / 年线偏离率.</summary>
 public sealed class DividendValuationRowUi
 {
     public required string IndexId { get; init; }
@@ -75,12 +75,46 @@ public sealed class DividendValuationRowUi
     public required string Code { get; init; }
     public required DividendValuationCellUi CellDividendYield { get; init; }
     public required DividendValuationCellUi CellPb { get; init; }
+    public required DividendValuationCellUi CellRoe { get; init; }
     public required DividendValuationCellUi CellPe { get; init; }
     public required DividendValuationCellUi CellSpread { get; init; }
     public required DividendValuationCellUi CellPosition { get; init; }
     public required DividendValuationCellUi CellMaDeviation { get; init; }
     public IReadOnlyList<DividendValuationCellUi> Cells =>
-        [CellDividendYield, CellPb, CellPe, CellSpread, CellPosition, CellMaDeviation];
+        [CellDividendYield, CellPb, CellRoe, CellPe, CellSpread, CellPosition, CellMaDeviation];
+}
+
+/// <summary>One indicator row inside the valuation-detail popup (percentile + curve).</summary>
+public sealed class DividendValuationIndicatorUi
+{
+    public required string Key { get; init; }
+    public required string Name { get; init; }
+    /// <summary>Short direction hint, e.g. "越高越冷".</summary>
+    public required string DirectionHint { get; init; }
+    public required string ValueText { get; init; }
+    public required string PercentileText { get; init; }
+    public required string MedianText { get; init; }
+    public required string Note { get; init; }
+    public string SampleText { get; init; } = "";
+    public required IReadOnlyList<ChartPoint> Points { get; init; }
+    public required Brush Accent { get; init; }
+    public bool HasValue { get; init; }
+    public bool HasChart => Points.Count > 1;
+    public string ChartMessage { get; init; } = "";
+}
+
+/// <summary>Valuation-detail popup content of one index: every indicator's percentile and history curve.</summary>
+public sealed class DividendValuationDetailUi
+{
+    public required string IndexId { get; init; }
+    public required string Name { get; init; }
+    public required string FullName { get; init; }
+    public required string CodeAndMarket { get; init; }
+    public required string ValuationDateText { get; init; }
+    public required string VerdictText { get; init; }
+    public required Brush ZoneBrush { get; init; }
+    public required IReadOnlyList<DividendValuationIndicatorUi> Indicators { get; init; }
+    public string Footnote { get; init; } = "";
 }
 
 /// <summary>One indicator's contribution to the composite 红利温度计.</summary>
@@ -143,6 +177,10 @@ public sealed class DividendViewModel : PageViewModelBase
     private string _valuationFetchText = "估值更新  --";
     private string _valuationSourceText = "";
 
+    private string? _valuationDetailIndexId;
+    private bool _isValuationDetailOpen;
+    private DividendValuationDetailUi? _valuationDetail;
+
     private double _temperatureScore = double.NaN;
     private string _temperatureZoneLabel = "数据不足";
     private Brush _temperatureZoneBrush = UiPalette.Flat;
@@ -168,6 +206,14 @@ public sealed class DividendViewModel : PageViewModelBase
             RebuildDetailCard();
         });
         CloseCardCommand = new RelayCommand(_ => IsDetailOpen = false);
+        OpenValuationDetailCommand = new RelayCommand(p =>
+        {
+            if (p is not string id || DividendIndexCatalog.All.All(x => x.Id != id)) return;
+            _valuationDetailIndexId = id;
+            IsValuationDetailOpen = true;
+            RebuildValuationDetail();
+        });
+        CloseValuationDetailCommand = new RelayCommand(_ => IsValuationDetailOpen = false);
         SelectDetailRangeCommand = new RelayCommand(p =>
         {
             if (p is not string key || key == _detailRangeKey) return;
@@ -186,6 +232,8 @@ public sealed class DividendViewModel : PageViewModelBase
     public ICommand OpenCardCommand { get; }
     public ICommand CloseCardCommand { get; }
     public ICommand SelectDetailRangeCommand { get; }
+    public ICommand OpenValuationDetailCommand { get; }
+    public ICommand CloseValuationDetailCommand { get; }
 
     // ---- Block 1: intraday trend cards ----
     public IReadOnlyList<DividendIndexCardUi> Cards { get => _cards; private set => SetProperty(ref _cards, value); }
@@ -204,6 +252,10 @@ public sealed class DividendViewModel : PageViewModelBase
     public string ValuationDateText { get => _valuationDateText; private set => SetProperty(ref _valuationDateText, value); }
     public string ValuationFetchText { get => _valuationFetchText; private set => SetProperty(ref _valuationFetchText, value); }
     public string ValuationSourceText { get => _valuationSourceText; private set => SetProperty(ref _valuationSourceText, value); }
+
+    // ---- Valuation detail popup (click a valuation row) ----
+    public bool IsValuationDetailOpen { get => _isValuationDetailOpen; private set => SetProperty(ref _isValuationDetailOpen, value); }
+    public DividendValuationDetailUi? ValuationDetail { get => _valuationDetail; private set => SetProperty(ref _valuationDetail, value); }
 
     // ---- Block 3: dividend thermometer ----
     public double TemperatureScore { get => _temperatureScore; private set => SetProperty(ref _temperatureScore, value); }
@@ -255,6 +307,7 @@ public sealed class DividendViewModel : PageViewModelBase
         RebuildCards();
         RebuildValuation();
         if (IsDetailOpen) RebuildDetailCard();
+        if (IsValuationDetailOpen) RebuildValuationDetail();
     }
 
     private void RebuildDetailCard()
@@ -782,12 +835,16 @@ public sealed class DividendViewModel : PageViewModelBase
                 latestFetch = raw.FetchedAt;
         }
         ValuationRows = rows;
-        HasValuation = metrics.Any(m => m.Pe is not null || m.Pb is not null || m.DividendYieldPct is not null);
+        HasValuation = metrics.Any(m => m.PeStats.HasValue || m.PbStats.HasValue
+                                        || m.DividendYieldStats.HasValue || m.RoeStats.HasValue);
         ValuationDateText = latestValDate is not null
             ? $"估值数据截至 {latestValDate:yyyy-MM-dd}"
             : IsBusy ? "估值数据载入中…" : "暂无估值数据";
         ValuationFetchText = latestFetch is not null ? $"估值更新  {UiFormat.DateTimeText(latestFetch)}" : "估值更新  --";
-        ValuationSourceText = "PE 与估值位置：中证指数官方 PE 历史；股息率、PB：韭圈儿指数估值。缺失项以 “—” 显示。";
+        ValuationSourceText =
+            "股息率 / PB / PE / ROE：易方达指数直通车（H30269、931446、930955、932422、HSSCSOY）；" +
+            "SPCLLHCP：数息路（平安指数口径）。分位与中位按近 10 年窗口（历史不足按全部可得数据）计算；" +
+            "点击任意一行查看各指标百分位与历史曲线。缺失项以 “—” 显示。";
 
         var summary = DividendValuationAnalytics.Summarize(metrics);
         TemperatureScore = summary.Score ?? double.NaN;
@@ -834,9 +891,150 @@ public sealed class DividendViewModel : PageViewModelBase
         }).ToList();
 
         TemperatureNote =
-            "温度 0° 为极冷（极度低估）、100° 为过热（极度高估）；各指标先换算为 0–100 的热度分，再按权重合成。" +
-            "SPCLLHCP、HSSCSOY 暂无公开的 PE / PB / 股息率数据，仅有年线偏离率（权重 15，不足 40），不参与合成；" +
-            "东证红利低波、中证A500红利低波缺股息率与 PB，按可用指标权重（70）归一化后计入。";
+            "温度 0° 为极冷（极度低估）、100° 为过热（极度高估）；七项指标先换算为 0–100 的热度分，再按权重合成。" +
+            "ROE 取历史分位反向计分（100 − 分位）：ROE 处于历史高位代表盈利质量强、安全边际更足，温度更低。" +
+            "六只指数均已有 PE、PB、股息率、股债利差与年线偏离率；SPCLLHCP、HSSCSOY 暂无公开 ROE（权重 5），" +
+            "按可用指标权重（95）归一化后计入，其余四只按完整权重（100）计入。";
+    }
+
+    private void RebuildValuationDetail()
+    {
+        if (_valuationDetailIndexId is null)
+        {
+            ValuationDetail = null;
+            return;
+        }
+        var info = DividendIndexCatalog.All.FirstOrDefault(x => x.Id == _valuationDetailIndexId);
+        if (info is null)
+        {
+            ValuationDetail = null;
+            return;
+        }
+        var raw = _session.GetValuation(info.Id);
+        var series = _session.GetSeries(info.Id);
+        var yields = _session.GetTenYearYields();
+        var m = DividendValuationAnalytics.Evaluate(info, raw, series?.Points ?? [], yields);
+        ValuationDetail = BuildValuationDetail(info, m);
+    }
+
+    private static string ValuationSourceName(DividendIndexInfo info) =>
+        !string.IsNullOrWhiteSpace(info.XushiluCode) ? "数息路（平安指数口径）" : "易方达指数直通车";
+
+    private static string PercentileLabel(DividendIndicatorStats s) =>
+        s.Percentile is null ? "样本不足" : $"{s.PeriodLabel}分位 {s.Percentile.Value:F0}%";
+
+    private static DividendValuationDetailUi BuildValuationDetail(DividendIndexInfo info, DividendValuationMetrics m)
+    {
+        var src = ValuationSourceName(info);
+        static string F2(double v) => v.ToString("F2", Inv);
+        static string Pct(double v) => v.ToString("F2", Inv) + "%";
+        static string Signed(double v) => UiFormat.SignedPct(v, 2);
+
+        var pe = m.PeStats;
+        var pb = m.PbStats;
+        var dy = m.DividendYieldStats;
+        var roe = m.RoeStats;
+        var spread = m.SpreadStats;
+        var ma = m.MaDeviationStats;
+
+        var indicators = new List<DividendValuationIndicatorUi>(6)
+        {
+            BuildIndicator("dividend_yield", "股息率", "越高越冷", dy, Pct,
+                dy.Percentile is null ? null : 100 - dy.Percentile,
+                "股息率 = 近 12 个月现金分红 / 指数点位；分位越高代表股息率处于历史高位、估值越冷，热度分 = 100 − 分位。",
+                "交易日", src),
+            BuildIndicator("pb", "市净率 PB", "越高越热", pb, F2, pb.Percentile,
+                "市净率 = 指数总市值 / 归母净资产（LF）；分位越高代表估值越贵，热度分 = 分位。",
+                "交易日", src),
+            BuildIndicator("roe", "净资产收益率 ROE", "越高越冷", roe, Pct,
+                roe.Percentile is null ? null : 100 - roe.Percentile,
+                roe.HasValue
+                    ? "ROE = 近四个报告期归母净利润 / 归母净资产（季度值）；分位越高代表盈利质量越强、安全边际越足，热度分 = 100 − 分位。"
+                    : "公开数据源暂未提供该指数的 ROE：易方达指数直通车覆盖四只中证系指数，数息路不提供 ROE。",
+                "报告期", src),
+            BuildIndicator("pe", "市盈率 PE", "越高越热", pe, F2, pe.Percentile,
+                "市盈率 PE(TTM)；分位越高代表估值越贵。温度计中 PE 另按相对近 10 年中位数的偏离计分（±30% 对应 0–100），与「估值位置」共同刻画 PE。",
+                "交易日", src),
+            BuildIndicator("spread", "股债利差", "越高越冷", spread, Pct,
+                spread.Percentile is null ? null : 100 - spread.Percentile,
+                m.TenYearYieldPct is { } ty && spread.Value is { } sv
+                    ? $"股债利差 = 盈利收益率（100 / PE = {(sv + ty).ToString("F2", Inv)}%）− 10 年期国债收益率（{ty.ToString("F2", Inv)}%，{m.TenYearYieldDate:yyyy-MM-dd}）；分位越低代表股票相对债券越贵，热度分 = 100 − 分位。"
+                    : "股债利差 = 盈利收益率（100 / PE）− 10 年期国债收益率。",
+                "交易日", "PE 源 + 10 年期国债"),
+            BuildIndicator("ma_deviation", "年线偏离率", "越高越热", ma, Signed, ma.Percentile,
+                m.Ma250 is { } ma250 && ma.HasValue
+                    ? $"年线偏离率 = 最新点位 / 250 日移动平均线（{ma250.ToString("F2", Inv)}）− 1；热度分按 ±20% 偏离线性折算（0–100），分位越高代表越偏离年线上方。"
+                    : "年线偏离率 = 最新点位 / 250 日移动平均线 − 1。",
+                "交易日", "指数日线"),
+        };
+
+        var verdict = m.Temperature is null
+            ? "可用指标权重不足 40，暂不给出温度"
+            : $"可用权重 {m.AvailableWeight:F0}/100 · 温度 {m.Temperature.Value.ToString("F1", Inv)}° · {m.ZoneLabel}";
+        return new DividendValuationDetailUi
+        {
+            IndexId = info.Id,
+            Name = info.Name,
+            FullName = info.FullName,
+            CodeAndMarket = $"{info.Code} · {info.Market}",
+            ValuationDateText = m.ValuationDate is { } vd ? $"估值数据截至 {vd:yyyy-MM-dd}" : "暂无估值数据",
+            VerdictText = verdict,
+            ZoneBrush = ZoneBrush(m.ZoneKey),
+            Indicators = indicators,
+            Footnote = "分位与中位按近 10 年窗口（历史不足按全部可得数据）计算，曲线为全部可得历史；" +
+                       "估值来源：" + (m.Source.Length > 0 ? m.Source : src) + "。",
+        };
+    }
+
+    private static DividendValuationIndicatorUi BuildIndicator(
+        string key,
+        string name,
+        string directionHint,
+        DividendIndicatorStats stats,
+        Func<double, string> format,
+        double? heatScore,
+        string note,
+        string sampleUnit,
+        string sourceLabel)
+    {
+        if (!stats.HasValue)
+        {
+            return new DividendValuationIndicatorUi
+            {
+                Key = key,
+                Name = name,
+                DirectionHint = directionHint,
+                ValueText = "—",
+                PercentileText = "暂无数据",
+                MedianText = "—",
+                Note = note,
+                SampleText = "",
+                Points = [],
+                Accent = UiPalette.Flat,
+                HasValue = false,
+                ChartMessage = "暂无公开数据",
+            };
+        }
+        var points = new List<ChartPoint>(stats.Series.Count);
+        foreach (var point in stats.Series)
+            points.Add(new ChartPoint(point.Date, point.Value, point.Value,
+                TooltipLabel: name, TooltipValue: format(point.Value)));
+        return new DividendValuationIndicatorUi
+        {
+            Key = key,
+            Name = name,
+            DirectionHint = directionHint,
+            ValueText = format(stats.Value!.Value),
+            PercentileText = stats.Percentile is null
+                ? $"{stats.PeriodLabel}样本不足"
+                : $"{stats.PeriodLabel}分位 {stats.Percentile.Value:F0}%",
+            MedianText = stats.Median is null ? "中位 --" : $"中位 {format(stats.Median.Value)}",
+            Note = note,
+            SampleText = $"分位窗口 {stats.StartDate:yyyy-MM-dd} 至 {stats.Date:yyyy-MM-dd} · {stats.SampleCount:N0} 个{sampleUnit}（{sourceLabel}）",
+            Points = points,
+            Accent = heatScore is null ? UiPalette.Flat : ZoneBrush(DividendValuationAnalytics.ZoneKeyFor(heatScore)),
+            HasValue = true,
+        };
     }
 
     private static DividendValuationRowUi BuildValuationRow(DividendIndexInfo info, DividendValuationMetrics m) => new()
@@ -846,6 +1044,7 @@ public sealed class DividendViewModel : PageViewModelBase
         Code = info.Code,
         CellDividendYield = BuildDividendYieldCell(info, m),
         CellPb = BuildPbCell(info, m),
+        CellRoe = BuildRoeCell(info, m),
         CellPe = BuildPeCell(info, m),
         CellSpread = BuildSpreadCell(info, m),
         CellPosition = BuildPositionCell(info, m),
@@ -866,13 +1065,6 @@ public sealed class DividendViewModel : PageViewModelBase
     private static double? ComponentScore(DividendValuationMetrics m, string key) =>
         m.Components.FirstOrDefault(c => c.Key == key)?.Score;
 
-    private static string PeriodLabel(DividendValuationMetrics m)
-    {
-        if (m.PeStartDate is null || m.PeDate is null) return "历史";
-        var years = (m.PeDate.Value - m.PeStartDate.Value).TotalDays / 365.25;
-        return years >= 9.4 ? "10年" : $"近{years:F1}年";
-    }
-
     private static string PositionWord(double percentile) => percentile switch
     {
         < 20 => "很低",
@@ -885,19 +1077,45 @@ public sealed class DividendViewModel : PageViewModelBase
     private static DividendValuationCellUi BuildDividendYieldCell(DividendIndexInfo info, DividendValuationMetrics m)
     {
         const string key = "dividend_yield";
-        if (m.DividendYieldPct is null)
-            return MissingCell(key, "公开数据源暂未提供该指数的股息率（中证官方仅公开 PE 历史；韭圈儿仅覆盖中证红利低波与红利低波100）。");
-        var pct = m.DividendYieldPercentile;
-        var avg = m.DividendYieldAverage;
-        var tip = $"{info.Name} 股息率 {m.DividendYieldPct.Value:F2}%" +
-                  (pct is null ? "" : $"，近 10 年分位 {pct.Value:F0}%（分位越高代表股息率越高、估值越冷）") +
-                  (avg is null ? "" : $"，10 年均值 {avg.Value:F2}%") +
-                  $"。来源：韭圈儿指数估值，截至 {m.ValuationDate:yyyy-MM-dd}。";
+        var s = m.DividendYieldStats;
+        if (s.Value is null)
+            return MissingCell(key, "公开数据源暂未提供该指数的股息率（易方达指数直通车与数息路均未覆盖）。");
+        var pct = s.Percentile;
+        var src = ValuationSourceName(info);
+        var tip = $"{info.Name} 股息率 {s.Value.Value:F2}%（来源：{src}，截至 {s.Date:yyyy-MM-dd}）。" +
+                  (pct is null
+                      ? ""
+                      : $"\n{s.PeriodLabel}分位 {pct.Value:F0}%（{s.SampleCount:N0} 个样本，分位越高代表股息率越高、估值越冷），中位 {s.Median:F2}%。") +
+                  "\n热度分 = 100 − 分位；点击查看历史曲线。";
         return new DividendValuationCellUi
         {
             MetricKey = key,
-            Text = m.DividendYieldPct.Value.ToString("F2", Inv) + "%",
-            SubText = pct is null ? "" : $"10年分位 {pct.Value:F0}%",
+            Text = s.Value.Value.ToString("F2", Inv) + "%",
+            SubText = PercentileLabel(s),
+            TextBrush = UiPalette.Ink,
+            Background = HeatBackground(pct is null ? null : 100 - pct),
+            HasValue = true,
+            Tip = tip,
+        };
+    }
+
+    private static DividendValuationCellUi BuildRoeCell(DividendIndexInfo info, DividendValuationMetrics m)
+    {
+        const string key = "roe";
+        var s = m.RoeStats;
+        if (s.Value is null)
+            return MissingCell(key, "公开数据源暂未提供该指数的 ROE：易方达指数直通车仅覆盖四只中证系指数（H30269、931446、930955、932422），数息路不提供 ROE。");
+        var pct = s.Percentile;
+        var tip = $"{info.Name} ROE {s.Value.Value:F2}%（季度报告期值，来源：易方达指数直通车，最新报告期 {s.Date:yyyy-MM-dd}）。" +
+                  (pct is null
+                      ? ""
+                      : $"\n{s.PeriodLabel}分位 {pct.Value:F0}%（{s.SampleCount:N0} 个报告期，中位 {s.Median:F2}%）。") +
+                  "\n热度分 = 100 − 分位：ROE 处于历史高位代表盈利质量强、安全边际更足，温度更低。";
+        return new DividendValuationCellUi
+        {
+            MetricKey = key,
+            Text = s.Value.Value.ToString("F2", Inv) + "%",
+            SubText = PercentileLabel(s),
             TextBrush = UiPalette.Ink,
             Background = HeatBackground(pct is null ? null : 100 - pct),
             HasValue = true,
@@ -908,18 +1126,21 @@ public sealed class DividendViewModel : PageViewModelBase
     private static DividendValuationCellUi BuildPbCell(DividendIndexInfo info, DividendValuationMetrics m)
     {
         const string key = "pb";
-        if (m.Pb is null)
-            return MissingCell(key, "公开数据源暂未提供该指数的市净率（中证官方仅公开 PE 历史；韭圈儿仅覆盖中证红利低波与红利低波100）。");
-        var pct = m.PbPercentile;
-        var tip = $"{info.Name} 市净率 PB {m.Pb.Value:F2}" +
-                  (pct is null ? "" : $"，近 10 年分位 {pct.Value:F0}%（分位越高代表越贵）") +
-                  (m.PbAverage is null ? "" : $"，10 年均值 {m.PbAverage.Value:F2}") +
-                  $"。来源：韭圈儿指数估值，截至 {m.ValuationDate:yyyy-MM-dd}。";
+        var s = m.PbStats;
+        if (s.Value is null)
+            return MissingCell(key, "公开数据源暂未提供该指数的市净率（易方达指数直通车与数息路均未覆盖）。");
+        var pct = s.Percentile;
+        var src = ValuationSourceName(info);
+        var tip = $"{info.Name} 市净率 PB {s.Value.Value:F2}（来源：{src}，截至 {s.Date:yyyy-MM-dd}）。" +
+                  (pct is null
+                      ? ""
+                      : $"\n{s.PeriodLabel}分位 {pct.Value:F0}%（{s.SampleCount:N0} 个交易日，分位越高代表越贵），中位 {s.Median:F2}。") +
+                  "\n热度分 = 分位；点击查看历史曲线。";
         return new DividendValuationCellUi
         {
             MetricKey = key,
-            Text = m.Pb.Value.ToString("F2", Inv),
-            SubText = pct is null ? "" : $"10年分位 {pct.Value:F0}%",
+            Text = s.Value.Value.ToString("F2", Inv),
+            SubText = PercentileLabel(s),
             TextBrush = UiPalette.Ink,
             Background = HeatBackground(pct),
             HasValue = true,
@@ -930,16 +1151,24 @@ public sealed class DividendViewModel : PageViewModelBase
     private static DividendValuationCellUi BuildPeCell(DividendIndexInfo info, DividendValuationMetrics m)
     {
         const string key = "pe";
-        if (m.Pe is null)
-            return MissingCell(key, "暂未取得该指数的 PE 数据：中证官方 PE 历史仅覆盖四只中证系指数，标普与恒生指数暂无公开接口。");
-        var period = PeriodLabel(m);
-        var tip = $"{info.Name} 市盈率 PE {m.Pe.Value:F2}（中证指数有限公司官方口径），{period}中位数 {m.PeMedian:F2}。" +
-                  $"\n子项显示 {period}中位数；热度分按 PE 相对中位数的偏离折算（±30% 对应 0–100）。";
+        var s = m.PeStats;
+        if (s.Value is null)
+            return MissingCell(key, "公开数据源暂未提供该指数的 PE（易方达指数直通车与数息路均未覆盖）。");
+        var pct = s.Percentile;
+        var pe = s.Value!.Value;
+        var dev = s.Median is > 0 ? (pe / s.Median.Value - 1) * 100 : (double?)null;
+        var src = ValuationSourceName(info);
+        var tip = $"{info.Name} 市盈率 PE(TTM) {pe:F2}（来源：{src}，截至 {s.Date:yyyy-MM-dd}）。" +
+                  (pct is null
+                      ? ""
+                      : $"\n{s.PeriodLabel}分位 {pct.Value:F0}%（{s.SampleCount:N0} 个交易日），中位 {s.Median:F2}" +
+                        (dev is null ? "" : $"，当前较中位 {UiFormat.SignedPct(dev, 1)}") + "。") +
+                  "\n热度分按 PE 相对中位数的偏离折算（±30% 对应 0–100）；点击查看历史曲线。";
         return new DividendValuationCellUi
         {
             MetricKey = key,
-            Text = m.Pe.Value.ToString("F2", Inv),
-            SubText = m.PeMedian is null ? $"中位 --" : $"{period}中位 {m.PeMedian.Value.ToString("F2", Inv)}",
+            Text = pe.ToString("F2", Inv),
+            SubText = PercentileLabel(s),
             TextBrush = UiPalette.Ink,
             Background = HeatBackground(ComponentScore(m, key)),
             HasValue = true,
@@ -950,17 +1179,20 @@ public sealed class DividendViewModel : PageViewModelBase
     private static DividendValuationCellUi BuildSpreadCell(DividendIndexInfo info, DividendValuationMetrics m)
     {
         const string key = "spread";
-        if (m.EquityBondSpreadPct is null)
-            return MissingCell(key, "暂无股债利差数据：计算需要该指数的 PE 历史与 10 年期国债收益率（标普与恒生指数暂无公开 PE）。");
-        var pct = m.EquityBondSpreadPercentile;
-        var period = PeriodLabel(m);
-        var tip = $"{info.Name} 股债利差 = 盈利收益率（1/PE = {100.0 / m.Pe!.Value:F2}%）− 10 年期国债收益率（{m.TenYearYieldPct:F2}%，{m.TenYearYieldDate:yyyy-MM-dd}）= {m.EquityBondSpreadPct.Value:F2}%。" +
-                  (pct is null ? "" : $"\n{period}分位 {pct.Value:F0}%：分位越低代表股票相对债券越贵、温度越高。");
+        var s = m.SpreadStats;
+        if (s.Value is null)
+            return MissingCell(key, "暂无股债利差数据：计算需要该指数的 PE 序列与 10 年期国债收益率。");
+        var pct = s.Percentile;
+        var tip = $"{info.Name} 股债利差 = 盈利收益率（100 / PE = {100.0 / m.PeStats.Value!.Value:F2}%）− 10 年期国债收益率（{m.TenYearYieldPct:F2}%，{m.TenYearYieldDate:yyyy-MM-dd}）= {s.Value.Value:F2}%。" +
+                  (pct is null
+                      ? ""
+                      : $"\n{s.PeriodLabel}分位 {pct.Value:F0}%（{s.SampleCount:N0} 个交易日，中位 {s.Median:F2}%）：分位越低代表股票相对债券越贵、温度越高。") +
+                  "\n热度分 = 100 − 分位；点击查看历史曲线。";
         return new DividendValuationCellUi
         {
             MetricKey = key,
-            Text = m.EquityBondSpreadPct.Value.ToString("F2", Inv) + "%",
-            SubText = pct is null ? "" : $"分位 {pct.Value:F0}%",
+            Text = s.Value.Value.ToString("F2", Inv) + "%",
+            SubText = PercentileLabel(s),
             TextBrush = UiPalette.Ink,
             Background = HeatBackground(pct is null ? null : 100 - pct),
             HasValue = true,
@@ -971,17 +1203,17 @@ public sealed class DividendViewModel : PageViewModelBase
     private static DividendValuationCellUi BuildPositionCell(DividendIndexInfo info, DividendValuationMetrics m)
     {
         const string key = "valuation_position";
-        if (m.PePercentile is null)
-            return MissingCell(key, "暂无 PE 历史，无法计算估值位置（标普与恒生指数暂无公开 PE 数据）。");
-        var pct = m.PePercentile.Value;
-        var period = PeriodLabel(m);
-        var tip = $"{info.Name} 估值位置：当前 PE {m.Pe:F2} 处于{period} PE 历史的 {pct:F0}% 分位（{PositionWord(pct)}；分位越高代表越贵、温度越高）。" +
-                  $"\n样本：{m.PeStartDate:yyyy-MM-dd} 至 {m.PeDate:yyyy-MM-dd}，共 {m.PeSampleDays:N0} 个交易日。来源：中证指数有限公司。";
+        var s = m.PeStats;
+        if (s.Percentile is null)
+            return MissingCell(key, "暂无 PE 历史，无法计算估值位置。");
+        var pct = s.Percentile.Value;
+        var tip = $"{info.Name} 估值位置：当前 PE {s.Value:F2} 处于{s.PeriodLabel} PE 历史的 {pct:F0}% 分位（{PositionWord(pct)}；分位越高代表越贵、温度越高）。" +
+                  $"\n样本：{s.StartDate:yyyy-MM-dd} 至 {s.Date:yyyy-MM-dd}，共 {s.SampleCount:N0} 个交易日。来源：{ValuationSourceName(info)}。";
         return new DividendValuationCellUi
         {
             MetricKey = key,
             Text = pct.ToString("F0", Inv) + "%",
-            SubText = $"{PositionWord(pct)} · {period}分位",
+            SubText = $"{PositionWord(pct)} · {s.PeriodLabel}分位",
             TextBrush = UiPalette.Ink,
             Background = HeatBackground(pct),
             HasValue = true,
@@ -992,16 +1224,20 @@ public sealed class DividendViewModel : PageViewModelBase
     private static DividendValuationCellUi BuildMaDeviationCell(DividendIndexInfo info, DividendValuationMetrics m)
     {
         const string key = "ma_deviation";
-        if (m.PriceToMa250Pct is null)
+        var s = m.MaDeviationStats;
+        if (s.Value is null || m.Ma250 is null)
             return MissingCell(key, "日线样本不足 20 个交易日，暂无法计算年线（250 日均线）偏离率。");
-        var dev = m.PriceToMa250Pct.Value;
-        var tip = $"{info.Name} 年线偏离率：最新点位较 250 日移动平均线（{m.Ma250:F2}）{(dev >= 0 ? "高" : "低")} {Math.Abs(dev):F2}%（{m.PriceDate:yyyy-MM-dd}）。" +
-                  "\n热度分按 ±20% 偏离折算（0–100）；上方为正（红）、下方为负（绿）。";
+        var dev = s.Value.Value;
+        var tip = $"{info.Name} 年线偏离率：最新点位较 250 日移动平均线（{m.Ma250:F2}）{(dev >= 0 ? "高" : "低")} {Math.Abs(dev):F2}%（{s.Date:yyyy-MM-dd}）。" +
+                  (s.Percentile is null
+                      ? ""
+                      : $"\n{s.PeriodLabel}分位 {s.Percentile.Value:F0}%（{s.SampleCount:N0} 个交易日，分位越高代表越偏离年线上方）。") +
+                  "\n热度分按 ±20% 偏离折算（0–100）；上方为正（红）、下方为负（绿）；点击查看历史曲线。";
         return new DividendValuationCellUi
         {
             MetricKey = key,
             Text = UiFormat.SignedPct(dev, 2),
-            SubText = $"年线 {m.Ma250:F2}",
+            SubText = PercentileLabel(s),
             TextBrush = UiPalette.ReturnBrush(dev),
             Background = HeatBackground(ComponentScore(m, key)),
             HasValue = true,

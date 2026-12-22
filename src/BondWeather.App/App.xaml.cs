@@ -52,8 +52,9 @@ public partial class App : Application
             var valuationSession = new ValuationSession(bondClient, csIndexClient, cache, historySession);
             var dividendClient = new DividendIndexClient(http, csIndexClient);
             var dividendQuoteClient = new DividendQuoteClient(http);
-            var fundDbValuationClient = new FundDbValuationClient(http);
-            var dividendSession = new DividendSession(dividendClient, dividendQuoteClient, fundDbValuationClient, cache);
+            var efValuationClient = new EfIndexValuationClient(http);
+            var xushiluValuationClient = new XushiluValuationClient(http);
+            var dividendSession = new DividendSession(dividendClient, dividendQuoteClient, efValuationClient, xushiluValuationClient, cache);
             var viewModel = new MainViewModel(marketSession, historySession, valuationSession, dividendSession, settings);
             var window = new MainWindow { DataContext = viewModel };
             MainWindow = window;

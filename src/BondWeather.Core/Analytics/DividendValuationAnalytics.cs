@@ -15,34 +15,52 @@ public sealed record DividendTemperatureComponent(
     public bool Available => Score is not null;
 }
 
-/// <summary>Derived valuation metrics and the temperature score of one dividend index.</summary>
+/// <summary>
+/// Derived statistics of one valuation indicator: latest value, percentile and
+/// median inside the trailing 10-year window (or all available history when
+/// shorter), the sample count and the full history used for the curve chart.
+/// </summary>
+public sealed record DividendIndicatorStats
+{
+    public static DividendIndicatorStats Empty { get; } = new();
+
+    public double? Value { get; init; }
+    /// <summary>Share of window observations at or below <see cref="Value"/>, 0-100.</summary>
+    public double? Percentile { get; init; }
+    public double? Median { get; init; }
+    /// <summary>Number of observations in the percentile window.</summary>
+    public int SampleCount { get; init; }
+    public DateTime? StartDate { get; init; }
+    public DateTime? Date { get; init; }
+    /// <summary>Full available history (ascending) for the indicator's curve chart.</summary>
+    public IReadOnlyList<DividendMetricPoint> Series { get; init; } = [];
+
+    public bool HasValue => Value is not null;
+    public bool HasPercentile => Percentile is not null;
+
+    /// <summary>Window description, e.g. "10年", "近5.1年", "近1.7年" or "近3个月".</summary>
+    public string PeriodLabel => DividendValuationAnalytics.WindowLabel(StartDate, Date);
+}
+
+/// <summary>Derived valuation metrics and the temperature score of one index.</summary>
 public sealed record DividendValuationMetrics
 {
     public required string IndexId { get; init; }
 
-    public double? Pe { get; init; }
-    public double? PePercentile { get; init; }
-    public double? PeMedian { get; init; }
-    public int PeSampleDays { get; init; }
-    public DateTime? PeStartDate { get; init; }
-    public DateTime? PeDate { get; init; }
-
-    public double? Pb { get; init; }
-    public double? PbPercentile { get; init; }
-    public double? PbAverage { get; init; }
-
-    public double? DividendYieldPct { get; init; }
-    public double? DividendYieldPercentile { get; init; }
-    public double? DividendYieldAverage { get; init; }
-
-    /// <summary>Earnings yield (100 / PE) minus the 10-year government yield, in percentage points.</summary>
-    public double? EquityBondSpreadPct { get; init; }
-    public double? EquityBondSpreadPercentile { get; init; }
+    /// <summary>PE(TTM): daily series.</summary>
+    public DividendIndicatorStats PeStats { get; init; } = DividendIndicatorStats.Empty;
+    /// <summary>PB(LF): daily series.</summary>
+    public DividendIndicatorStats PbStats { get; init; } = DividendIndicatorStats.Empty;
+    /// <summary>Dividend yield in percent: daily series.</summary>
+    public DividendIndicatorStats DividendYieldStats { get; init; } = DividendIndicatorStats.Empty;
+    /// <summary>ROE in percent: quarterly series.</summary>
+    public DividendIndicatorStats RoeStats { get; init; } = DividendIndicatorStats.Empty;
+    /// <summary>Equity-bond spread (100 / PE minus the 10-year government yield), daily.</summary>
+    public DividendIndicatorStats SpreadStats { get; init; } = DividendIndicatorStats.Empty;
+    /// <summary>Deviation of the close from its 250-day moving average, in percent.</summary>
+    public DividendIndicatorStats MaDeviationStats { get; init; } = DividendIndicatorStats.Empty;
 
     public double? Ma250 { get; init; }
-    /// <summary>Latest close versus the 250-trading-day average, in percent.</summary>
-    public double? PriceToMa250Pct { get; init; }
-    public DateTime? PriceDate { get; init; }
     public int PriceSampleDays { get; init; }
 
     public double? TenYearYieldPct { get; init; }
@@ -103,13 +121,17 @@ public sealed record DividendTemperatureSummary(
 /// and the composite 红利温度计 averages the index temperatures weighted by how
 /// much data each index has.
 ///
+/// Indicators and direction:
+///   估值位置 (PE 10-year percentile)      heat = percentile
+///   股息率 (10-year percentile)           heat = 100 - percentile
+///   股债利差 (10-year percentile)         heat = 100 - percentile
+///   年线偏离率 (close vs MA250, ±20%)     heat = LinearScore(deviation, 20)
+///   ROE (10-year percentile, quarterly)   heat = 100 - percentile
+///   PE (deviation from the 10-year median) heat = LinearScore(dev, 30)
+///   PB (10-year percentile)               heat = percentile
+///
 /// Base weights (sum = 100):
-///   估值位置 (PE 10-year percentile)          25
-///   股息率 (inverse of its 10-year percentile)  20
-///   股债利差 (inverse of its 10-year percentile) 20
-///   年线偏离率 (close vs MA250, ±20% full scale) 15
-///   PE (deviation from its 10-year median, ±30%) 10
-///   PB (10-year percentile)                     10
+///   估值位置 20, 股息率 20, 股债利差 20, 年线偏离率 15, ROE 5, PE 10, PB 10
 /// An index needs indicators worth at least 40 points of weight to receive a
 /// temperature; otherwise it is reported as "数据不足".
 /// </summary>
@@ -118,16 +140,17 @@ public static class DividendValuationAnalytics
     public const string ZoneUnavailable = "na";
     public const string ZoneUnavailableLabel = "数据不足";
 
-    public const double WeightValuationPosition = 25;
+    public const double WeightValuationPosition = 20;
     public const double WeightDividendYield = 20;
     public const double WeightSpread = 20;
+    public const double WeightMaDeviation = 15;
+    public const double WeightRoe = 5;
     public const double WeightPe = 10;
     public const double WeightPb = 10;
-    public const double WeightMaDeviation = 15;
 
     public const double PeScale = 0.30;      // ±30% from the median PE spans the whole 0-100 scale
     public const double MaScalePct = 20;     // ±20% from the 250-day average spans the whole 0-100 scale
-    public const int PePercentileYears = 10;
+    public const int PercentileYears = 10;
     public const int MaWindow = 250;
     public const int MaMinimumSample = 20;
     public const double MinimumWeightForTemperature = 40;
@@ -139,107 +162,116 @@ public static class DividendValuationAnalytics
         IReadOnlyList<DividendIndexPoint> prices,
         IReadOnlyList<GovernmentYieldPoint> yields)
     {
-        // ---- PE history (official CSI series) ----
-        var peHistory = (raw?.PeHistory ?? [])
-            .Where(x => x.Pe > 0 && !double.IsNaN(x.Pe) && !double.IsInfinity(x.Pe))
-            .OrderBy(x => x.Date)
-            .ToList();
-        var pe = peHistory.Count > 0 ? peHistory[^1].Pe : raw?.Pe;
-        DateTime? peDate = peHistory.Count > 0 ? peHistory[^1].Date.Date : null;
-        if (peDate is null && pe is not null && raw?.ValuationDate is { } rawDate) peDate = rawDate.Date;
+        // ---- PE / PB / dividend yield / ROE series ----
+        var peSeries = NormalizeSeries(raw?.PeSeries, allowNegative: false);
+        var pbSeries = NormalizeSeries(raw?.PbSeries, allowNegative: false);
+        var dySeries = NormalizeSeries(raw?.DividendYieldSeries, allowNegative: false);
+        var roeSeries = NormalizeSeries(raw?.RoeSeries, allowNegative: true);
 
-        double? pePercentile = null, peMedian = null;
-        var peSamples = 0;
-        DateTime? peStart = null;
-        List<DividendPePoint> peWindow = [];
-        if (pe is not null && peDate is not null && peHistory.Count > 0)
-        {
-            var windowStart = peDate.Value.AddYears(-PePercentileYears);
-            peWindow = peHistory.Where(x => x.Date >= windowStart).ToList();
-            if (peWindow.Count == 0) peWindow = peHistory.ToList();
-            var values = peWindow.Select(x => x.Pe).ToList();
-            peSamples = values.Count;
-            peStart = peWindow[0].Date;
-            pePercentile = PercentileOf(values, pe.Value);
-            peMedian = Median(values);
-        }
+        var pe = ComputeStats(peSeries, allowNegative: false);
+        var pb = ComputeStats(pbSeries, allowNegative: false);
+        var dy = ComputeStats(dySeries, allowNegative: false);
+        var roe = ComputeStats(roeSeries, allowNegative: true);
 
         // ---- Equity-bond spread: earnings yield (100 / PE) minus the 10-year yield ----
-        double? spread = null, spreadPercentile = null, tenYearYield = null;
-        DateTime? tenYearDate = null;
         var yieldSeries = (yields ?? [])
-            .Where(x => x.YieldPct > 0 && !double.IsNaN(x.YieldPct))
+            .Where(x => x.YieldPct > 0 && !double.IsNaN(x.YieldPct) && !double.IsInfinity(x.YieldPct))
             .OrderBy(x => x.Date)
             .ToList();
-        if (pe is not null && peDate is not null && yieldSeries.Count > 0)
+        double? tenYearYield = null;
+        DateTime? tenYearDate = null;
+        var spreadSeries = new List<DividendMetricPoint>();
+        if (peSeries.Count > 0 && yieldSeries.Count > 0)
         {
-            var (latestYield, latestYieldDate) = YieldAsOf(yieldSeries, peDate.Value);
+            var yi = 0;
+            double? runningYield = null;
+            foreach (var point in peSeries)
+            {
+                while (yi < yieldSeries.Count && yieldSeries[yi].Date.Date <= point.Date.Date)
+                {
+                    runningYield = yieldSeries[yi].YieldPct;
+                    yi++;
+                }
+                if (runningYield is not null) spreadSeries.Add(new DividendMetricPoint(point.Date, 100.0 / point.Value - runningYield.Value));
+            }
+            var lastPe = peSeries[^1];
+            var (latestYield, latestYieldDate) = YieldAsOf(yieldSeries, lastPe.Date);
             tenYearYield = latestYield;
             tenYearDate = latestYieldDate;
-            if (latestYield is not null)
-            {
-                spread = 100.0 / pe.Value - latestYield.Value;
-                var spreads = new List<double>(peWindow.Count);
-                var yi = 0;
-                double? runningYield = null;
-                foreach (var point in peWindow)
-                {
-                    while (yi < yieldSeries.Count && yieldSeries[yi].Date.Date <= point.Date.Date)
-                    {
-                        runningYield = yieldSeries[yi].YieldPct;
-                        yi++;
-                    }
-                    if (runningYield is not null) spreads.Add(100.0 / point.Pe - runningYield.Value);
-                }
-                if (spreads.Count > 0) spreadPercentile = PercentileOf(spreads, spread.Value);
-            }
         }
+        var spread = spreadSeries.Count > 0
+            ? ComputeStats(spreadSeries, allowNegative: true)
+            : DividendIndicatorStats.Empty;
 
         // ---- Close versus its 250-day average ----
         double? ma250 = null, maDeviation = null;
         DateTime? priceDate = null;
         var priceSamples = 0;
+        var maSeries = new List<DividendMetricPoint>();
         var normalizedPrices = DividendAnalytics.Normalize(prices ?? []);
         if (normalizedPrices.Count > 0)
         {
             priceSamples = normalizedPrices.Count;
             priceDate = normalizedPrices[^1].Date.Date;
-            if (normalizedPrices.Count >= MaMinimumSample)
+            if (normalizedPrices.Count >= MaWindow)
             {
-                var window = normalizedPrices.Skip(Math.Max(0, normalizedPrices.Count - MaWindow)).ToList();
-                ma250 = window.Average(x => x.Close);
-                if (ma250 > 0) maDeviation = (normalizedPrices[^1].Close / ma250.Value - 1) * 100;
-                else ma250 = null;
+                double sum = 0;
+                for (var i = 0; i < normalizedPrices.Count; i++)
+                {
+                    sum += normalizedPrices[i].Close;
+                    if (i >= MaWindow) sum -= normalizedPrices[i - MaWindow].Close;
+                    if (i < MaWindow - 1) continue;
+                    var ma = sum / MaWindow;
+                    if (ma > 0)
+                        maSeries.Add(new DividendMetricPoint(normalizedPrices[i].Date.Date,
+                            (normalizedPrices[i].Close / ma - 1) * 100));
+                }
+                if (maSeries.Count > 0)
+                {
+                    ma250 = sum / MaWindow;
+                    maDeviation = maSeries[^1].Value;
+                }
+            }
+            else if (normalizedPrices.Count >= MaMinimumSample)
+            {
+                var avg = normalizedPrices.Average(x => x.Close);
+                if (avg > 0)
+                {
+                    ma250 = avg;
+                    maDeviation = (normalizedPrices[^1].Close / avg - 1) * 100;
+                    maSeries.Add(new DividendMetricPoint(priceDate.Value, maDeviation.Value));
+                }
             }
         }
+        var maStats = maSeries.Count > 0
+            ? ComputeStats(maSeries, allowNegative: true)
+            : DividendIndicatorStats.Empty;
 
-        // ---- PB / dividend yield (FundDB snapshot) ----
-        var pb = raw?.Pb;
-        var pbPercentile = pb is not null ? raw?.PbPercentile : null;
-        var dividendYield = raw?.DividendYieldPct;
-        var dividendYieldPercentile = dividendYield is not null ? raw?.DividendYieldPercentile : null;
-
-        // Valuation date reflects the valuation sources only (PE history / FundDB snapshot),
-        // not the price series, so it never runs ahead of the published fundamentals.
-        var valuationDate = MaxDate(peDate, raw?.ValuationDate);
+        // Valuation date reflects the valuation series only (PE / PB / dividend yield),
+        // not the price series or the quarterly ROE, so it never runs ahead of the daily fundamentals.
+        var valuationDate = MaxDate(pe.Date, pb.Date, dy.Date, raw?.ValuationDate);
 
         // ---- Temperature ----
+        var peDeviation = pe.Value is not null && pe.Median is > 0 ? (pe.Value.Value / pe.Median.Value - 1) * 100 : (double?)null;
         var candidates = new List<(string Key, string Name, double Weight, double? Raw, double? Score)>
         {
-            ("valuation_position", "估值位置", WeightValuationPosition, pePercentile, pePercentile),
+            ("valuation_position", "估值位置", WeightValuationPosition, pe.Percentile, pe.Percentile),
             ("dividend_yield", "股息率", WeightDividendYield,
-                dividendYieldPercentile,
-                dividendYieldPercentile is null ? null : 100 - dividendYieldPercentile),
+                dy.Percentile,
+                dy.Percentile is null ? null : 100 - dy.Percentile),
             ("spread", "股债利差", WeightSpread,
-                spreadPercentile,
-                spreadPercentile is null ? null : 100 - spreadPercentile),
+                spread.Percentile,
+                spread.Percentile is null ? null : 100 - spread.Percentile),
             ("ma_deviation", "年线偏离率", WeightMaDeviation,
                 maDeviation,
                 maDeviation is null ? null : LinearScore(maDeviation.Value, MaScalePct)),
+            ("roe", "ROE", WeightRoe,
+                roe.Percentile,
+                roe.Percentile is null ? null : 100 - roe.Percentile),
             ("pe", "PE", WeightPe,
-                pe is not null && peMedian is > 0 ? (pe.Value / peMedian.Value - 1) * 100 : null,
-                pe is not null && peMedian is > 0 ? LinearScore((pe.Value / peMedian.Value - 1) * 100, PeScale * 100) : null),
-            ("pb", "PB", WeightPb, pbPercentile, pbPercentile),
+                peDeviation,
+                peDeviation is null ? null : LinearScore(peDeviation.Value, PeScale * 100)),
+            ("pb", "PB", WeightPb, pb.Percentile, pb.Percentile),
         };
         var available = candidates.Where(c => c.Score is not null).ToList();
         var availableWeight = available.Sum(c => c.Weight);
@@ -273,23 +305,13 @@ public static class DividendValuationAnalytics
         return new DividendValuationMetrics
         {
             IndexId = info.Id,
-            Pe = pe,
-            PePercentile = pePercentile,
-            PeMedian = peMedian,
-            PeSampleDays = peSamples,
-            PeStartDate = peStart,
-            PeDate = peDate,
-            Pb = pb,
-            PbPercentile = pbPercentile,
-            PbAverage = raw?.PbAverage,
-            DividendYieldPct = dividendYield,
-            DividendYieldPercentile = dividendYieldPercentile,
-            DividendYieldAverage = raw?.DividendYieldAverage,
-            EquityBondSpreadPct = spread,
-            EquityBondSpreadPercentile = spreadPercentile,
+            PeStats = pe,
+            PbStats = pb,
+            DividendYieldStats = dy,
+            RoeStats = roe,
+            SpreadStats = spread,
+            MaDeviationStats = maStats,
             Ma250 = ma250,
-            PriceToMa250Pct = maDeviation,
-            PriceDate = priceDate,
             PriceSampleDays = priceSamples,
             TenYearYieldPct = tenYearYield,
             TenYearYieldDate = tenYearDate,
@@ -356,9 +378,21 @@ public static class DividendValuationAnalytics
         ("dividend_yield", "股息率", WeightDividendYield),
         ("spread", "股债利差", WeightSpread),
         ("ma_deviation", "年线偏离率", WeightMaDeviation),
+        ("roe", "ROE", WeightRoe),
         ("pe", "PE", WeightPe),
         ("pb", "PB", WeightPb),
     ];
+
+    /// <summary>Human-readable percentile window, e.g. "10年", "近5.1年" or "近3个月".</summary>
+    public static string WindowLabel(DateTime? start, DateTime? end)
+    {
+        if (start is null || end is null) return "历史";
+        var years = (end.Value - start.Value).TotalDays / 365.25;
+        if (years >= PercentileYears - 0.6) return "10年";
+        if (years >= 0.9) return $"近{years:0.#}年";
+        var months = Math.Max(1, (int)Math.Round(years * 12, MidpointRounding.AwayFromZero));
+        return $"近{months}个月";
+    }
 
     /// <summary>Share of observations at or below <paramref name="current"/>, in percent (0-100).</summary>
     public static double? PercentileOf(IReadOnlyList<double> values, double current)
@@ -402,6 +436,57 @@ public static class DividendValuationAnalytics
     /// <summary>Map a signed deviation (percent) to 0-100, centred at 50, clamped at ±scale.</summary>
     public static double LinearScore(double deviationPct, double scalePct) =>
         Math.Clamp(50 + deviationPct / scalePct * 50, 0, 100);
+
+    /// <summary>Ascending, one point per calendar day, filtered to positive finite values.</summary>
+    private static List<DividendMetricPoint> NormalizeSeries(
+        IReadOnlyList<DividendMetricPoint>? input,
+        bool allowNegative)
+    {
+        if (input is null || input.Count == 0) return [];
+        var byDate = new Dictionary<DateTime, double>(input.Count);
+        foreach (var p in input)
+        {
+            if (double.IsNaN(p.Value) || double.IsInfinity(p.Value)) continue;
+            if (!allowNegative && p.Value <= 0) continue;
+            byDate[p.Date.Date] = p.Value;
+        }
+        return byDate.OrderBy(x => x.Key).Select(x => new DividendMetricPoint(x.Key, x.Value)).ToList();
+    }
+
+    /// <summary>
+    /// Latest value plus its percentile / median over the trailing 10-year window
+    /// (all available observations when history is shorter). Percentile needs at
+    /// least two observations in the window.
+    /// </summary>
+    private static DividendIndicatorStats ComputeStats(List<DividendMetricPoint> series, bool allowNegative)
+    {
+        if (series.Count == 0) return DividendIndicatorStats.Empty;
+        var last = series[^1];
+        var windowStart = last.Date.AddYears(-PercentileYears);
+        var windowValues = new List<double>();
+        DateTime? start = null;
+        foreach (var p in series)
+        {
+            if (p.Date < windowStart) continue;
+            start ??= p.Date;
+            windowValues.Add(p.Value);
+        }
+        if (windowValues.Count == 0)
+        {
+            start = series[0].Date;
+            foreach (var p in series) windowValues.Add(p.Value);
+        }
+        return new DividendIndicatorStats
+        {
+            Value = last.Value,
+            Date = last.Date,
+            Percentile = windowValues.Count >= 2 ? PercentileOf(windowValues, last.Value) : null,
+            Median = Median(windowValues),
+            SampleCount = windowValues.Count,
+            StartDate = start ?? last.Date,
+            Series = series,
+        };
+    }
 
     /// <summary>Find the latest yield on or before <paramref name="date"/> (series must be ascending).</summary>
     private static (double? Yield, DateTime? Date) YieldAsOf(IReadOnlyList<GovernmentYieldPoint> ascending, DateTime date)
