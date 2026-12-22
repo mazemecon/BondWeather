@@ -624,9 +624,12 @@ public class ValuationAnalyticsTests
         var ratio = result.Find(ValuationKeys.EquityBondRatio);
         Assert.NotNull(ratio);
         Assert.Equal(ValuationAnalytics.EquityBondWeight, ratio!.EffectiveWeight, 8);
-        Assert.Equal(0.35, ValuationAnalytics.YieldLevelWeight, 8);
+        Assert.Equal(0.30, ValuationAnalytics.YieldLevelWeight, 8);
         Assert.Equal(0.20, ValuationAnalytics.TermSpreadWeight, 8);
-        Assert.Equal(0.25, ValuationAnalytics.CreditSpreadWeight, 8);
+        Assert.Equal(0.20, ValuationAnalytics.CreditSpreadWeight, 8);
+        Assert.Equal(0.30, ValuationAnalytics.EquityBondWeight, 8);
+        Assert.Equal(1.0, ValuationAnalytics.YieldLevelWeight + ValuationAnalytics.TermSpreadWeight
+            + ValuationAnalytics.CreditSpreadWeight + ValuationAnalytics.EquityBondWeight, 8);
         Assert.True(ratio.HeatScore > 95); // ratio rose steadily -> equities cheap vs bonds -> bonds hot
         Assert.Equal(100.0 / 10.0 / (3.4 - 1.4), ratio.Value, 6);
 

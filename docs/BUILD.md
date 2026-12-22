@@ -1,4 +1,4 @@
-# 从源码重建 BondWeather v1.14.0
+# 从源码重建 BondWeather v1.15.0
 
 本文说明如何从本仓库重新编译出与发布版**完全一致**的完整 Windows 单文件 exe。
 
@@ -7,9 +7,9 @@
 | 项目 | 值 |
 | --- | --- |
 | 输出文件 | `dist\BondWeather.exe` |
-| 版本 | 1.14.0（FileVersion 1.14.0.0） |
-| 大小 | **63,261,570 字节** |
-| SHA-256 | `2FA603DC02F7E0908F6754A47CA2503439E604BA616387291C9CEDF068288D54` |
+| 版本 | 1.15.0（FileVersion 1.15.0.0） |
+| 大小 | **63,261,546 字节** |
+| SHA-256 | `D2F6205223C87040165A8A4D74E8BB96B81C513E8BAE08268A424EA4381E46FA` |
 | 运行环境 | Windows 10/11 x64；自包含，目标电脑无需安装 .NET |
 
 > 仓库不提交约 63 MB 的编译产物 exe；它由源码按固定 SDK 与固定发布参数可复现地生成。
@@ -65,7 +65,7 @@ dotnet publish .\src\BondWeather.App\BondWeather.App.csproj `
   -p:IncludeNativeLibrariesForSelfExtract=true `
   -p:EnableCompressionInSingleFile=true `
   -p:DebugType=None -p:DebugSymbols=false `
-  -p:Version=1.14.0 -p:FileVersion=1.14.0.0 `
+  -p:Version=1.15.0 -p:FileVersion=1.15.0.0 `
   -o .\dist --nologo -v minimal
 ```
 
@@ -81,11 +81,11 @@ Get-FileHash .\dist\BondWeather.exe -Algorithm SHA256
 应得到：
 
 ```text
-Length  63261570
-Hash    2FA603DC02F7E0908F6754A47CA2503439E604BA616387291C9CEDF068288D54
+Length  63261546
+Hash    D2F6205223C87040165A8A4D74E8BB96B81C513E8BAE08268A424EA4381E46FA
 ```
 
-这个结果已经实测验证：在 2026-12-22 的当前源码上，删除 `src`、`tests` 下全部 `bin/obj` 后进行了一次干净构建，得到上述文件大小与 SHA-256，同次构建 75 项核心测试全部通过。v1.11.1 及更早版本曾用“不含 `bin/obj/dist/artifacts` 的源码副本放到另一路径构建”复核两路一致；**本轮 v1.14.0 仅做了单次干净构建，未再做另一路径副本的二次复建交叉验证**（如需最高把握，可按同样方法自行复建比对）。
+这个结果已经实测验证：在 2026-12-22 的当前源码上，删除 `src`、`tests` 下全部 `bin/obj` 后连续做了**两次**干净构建（两次都先清空 `bin/obj` 与 `dist`），两次产物大小与 SHA-256 完全一致（63,261,546 字节 / `D2F62052…4381E46FA`），测试 75 项全部通过。注意：这里的两次构建都在同一路径下进行，未做“另一路径源码副本”的交叉验证；如遇哈希不符，请先确认 `obj` 已删除、SDK 为 9.0.302、`global.json` 与 `Directory.Build.props` 未被改动。
 
 > 注意：**同一目录在改过源码后直接增量重建，可能与全新构建的哈希不同**（旧 `obj` 中的中间产物被复用）。校验哈希前请先删除 `src`、`tests` 下的 `bin` 与 `obj`（或直接从干净的 Git 克隆构建）；`build.ps1` 在 git 克隆的干净目录中运行即等价于全新构建。
 
@@ -94,7 +94,7 @@ Hash    2FA603DC02F7E0908F6754A47CA2503439E604BA616387291C9CEDF068288D54
 - `global.json`：固定 SDK 9.0.302。
 - `Directory.Build.props`：`Deterministic=true`、`ContinuousIntegrationBuild=true`。
 - `Directory.Build.props`：`IncludeSourceRevisionInInformationalVersion=false`，不把本地 Git 提交号嵌入程序集；否则同一份源码在克隆仓库后构建会得到不同哈希。
-- 项目文件的版本号固定为 `1.14.0` / `1.14.0.0`。
+- 项目文件的版本号固定为 `1.15.0` / `1.15.0.0`。
 - 发布参数固定：`Release`、`win-x64`、`self-contained`、单文件、包含原生库自解压、压缩、`DebugType=None`、`DebugSymbols=false`。
 - `BondWeather.Core` 中 `ChinaMoneyClient` 的期限匹配正则使用普通 `static readonly Regex`，**不使用** `[GeneratedRegex]` 源生成器（后者的生成类型名会让不同构建的二进制不一致）。
 - 构建前不要手工编辑生成的 `obj`，并先删除 `src`、`tests` 下的 `bin`/`obj`；Git 克隆本身就是干净的（`bin/obj` 被 `.gitignore` 忽略）。增量重建（复用旧 `obj`）不保证与全新构建一致。

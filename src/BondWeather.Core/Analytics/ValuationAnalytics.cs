@@ -68,10 +68,12 @@ public static class ValuationAnalytics
     public const int ThermometerWindowYears = 5;
     public const int DefaultEquityBondWindowYears = 10;
     public const int MinWindowSamples = 60;
-    public const double YieldLevelWeight = 0.35;
+    // Fixed weights of the bond thermometer (v1.15.0): 10Y yield 30%, term spread 20%,
+    // credit spread 20%, equity-bond ratio 30%. They must sum to 1.
+    public const double YieldLevelWeight = 0.30;
     public const double TermSpreadWeight = 0.20;
-    public const double CreditSpreadWeight = 0.25;
-    public const double EquityBondWeight = 0.20;
+    public const double CreditSpreadWeight = 0.20;
+    public const double EquityBondWeight = 0.30;
 
     private const int MaxStaleDaysForComponent = 10;
     private const int MaxYieldCarryForwardDays = 20;
