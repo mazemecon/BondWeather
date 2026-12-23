@@ -176,11 +176,11 @@ public static class ScreenshotRunner
             if (rangeKey is "1y" or "10y")
                 Capture(window, Path.Combine(directory, $"14-gold-valuation-detail-{rangeKey}.png"));
         }
-        gold.OpenValuationDetailCommand.Execute("us_epu");
+        gold.OpenValuationDetailCommand.Execute("gold_aisc_ratio");
         await Task.Delay(400);
         window.UpdateLayout();
-        LogGoldDetail(gold, app, "us_epu");
-        Capture(window, Path.Combine(directory, "14-gold-valuation-detail-epu.png"));
+        LogGoldDetail(gold, app, "gold_aisc_ratio");
+        Capture(window, Path.Combine(directory, "14-gold-valuation-detail-aisc.png"));
         gold.OpenValuationDetailCommand.Execute("central_bank_buying");
         await Task.Delay(400);
         window.UpdateLayout();

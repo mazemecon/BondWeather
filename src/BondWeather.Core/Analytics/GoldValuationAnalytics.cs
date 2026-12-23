@@ -45,20 +45,23 @@ public sealed record GoldValuationResult(
 ///   1. 美债10年期实际利率 25%  — lower real yield = hotter (invert).
 ///   2. 美元指数 15%             — weaker dollar = hotter (invert).
 ///   3. 金油比 10%               — higher ratio = gold stronger vs oil = hotter.
-///  第二层 · 黄金需求与避险环境 (30%):
-///   4. 全球央行净购金 12%       — heavier official buying = hotter (quarterly, WGC).
-///   5. 全球地缘政治风险 GPR 8%  — higher risk = hotter.
-///   6. 美国 EPU 5%              — higher policy uncertainty = hotter.
-///   7. 金银比 5%                — higher ratio = gold stronger vs silver = hotter.
-///  第三层 · 黄金市场估值与交易状态 (20%):
-///   8. 黄金实际价格历史分位 7% — higher real price = hotter.
-///   9. 黄金 ETF 资金流 5%      — stronger net inflow = hotter.
-///  10. CFTC 投机净多头 4%      — more crowded longs = hotter.
+///  第二层 · 黄金需求与避险环境 (10%):
+///   4. 全球央行净购金 2%        — heavier official buying = MORE WORTH BUYING = cooler (invert; quarterly, WGC).
+///   5. 全球地缘政治风险 GPR 3%  — higher geopolitical risk = stronger safe-haven demand = cooler (invert).
+///   6. 金铜比 5%                — higher ratio = gold stronger vs copper = hotter.
+///  第三层 · 黄金市场估值与交易状态 (33%):
+///   7. 黄金实际价格历史分位 5%  — higher real price = hotter.
+///   8. 金价 ÷ 全球金矿平均 AISC 15% — higher gold / mining cost = more expensive = hotter.
+///   9. 黄金 ETF 资金流 5%       — stronger net inflow = hotter.
+///  10. CFTC 投机净多头 4%       — more crowded longs = hotter.
 ///  11. 价格相对长期趋势偏离度 4% — further above trend = hotter.
+/// Assigned weights add up to 93%; the remaining 7% is intentionally unassigned
+/// (pending the user's next adjustment) and the composite is renormalised over
+/// the available assigned weights.
 /// Every indicator is ranked inside a rolling 10-year window (or all available data
 /// when shorter). Heat score = percentile for “越高越热” indicators and 100 −
-/// percentile for “越低越热” indicators; the composite temperature is the fixed
-/// weighted average (renormalised when an indicator is unavailable).
+/// percentile for “越低越热 / 越高越冷” (inverted) indicators; the composite
+/// temperature is the weighted average (renormalised when an indicator is unavailable).
 /// </summary>
 public static class GoldValuationAnalytics
 {
@@ -71,20 +74,30 @@ public static class GoldValuationAnalytics
     public const double RealYieldWeight = 0.25;
     public const double DollarIndexWeight = 0.15;
     public const double GoldOilWeight = 0.10;
-    public const double CentralBankWeight = 0.12;
-    public const double GeopoliticalRiskWeight = 0.08;
-    public const double EpuWeight = 0.05;
-    public const double GoldSilverWeight = 0.05;
-    public const double RealGoldPriceWeight = 0.07;
+    public const double CentralBankWeight = 0.02;
+    public const double GeopoliticalRiskWeight = 0.03;
+    public const double GoldCopperWeight = 0.05;
+    public const double RealGoldPriceWeight = 0.05;
+    public const double GoldAiscRatioWeight = 0.15;
     public const double EtfFlowWeight = 0.05;
     public const double CftcWeight = 0.04;
     public const double TrendDeviationWeight = 0.04;
+
+    /// <summary>Sum of the eleven assigned weights (93%); 7% is left unassigned for now.</summary>
+    public const double AssignedWeightTotal =
+        RealYieldWeight + DollarIndexWeight + GoldOilWeight + CentralBankWeight +
+        GeopoliticalRiskWeight + GoldCopperWeight + RealGoldPriceWeight + GoldAiscRatioWeight +
+        EtfFlowWeight + CftcWeight + TrendDeviationWeight;
+
+    /// <summary>Weight not yet assigned to any indicator (100% − 93% = 7%).</summary>
+    public const double UnassignedWeight = 0.07;
 
     private const int MaxStaleDailyDays = 14;
     private const int MaxStaleWeeklyDays = 16;
     private const int MaxStaleMonthlyDays = 90;
     private const int MaxStaleQuarterlyDays = 130;
     private const int TrendMinSamples = 600;
+    private const int AiscMaxCarryDays = 200;
 
     private sealed record IndicatorSpec(
         string Key,
@@ -208,8 +221,9 @@ public static class GoldValuationAnalytics
     {
         var gold = Normalize(inputs.GoldDaily.Select(p => new GoldIndicatorPoint(p.Date, p.Close)));
         var oil = Normalize(inputs.WtiOil);
-        var silver = Normalize(inputs.Silver);
+        var copper = Normalize(inputs.Copper);
         var cpi = Normalize(inputs.UsCpi);
+        var aisc = Normalize(inputs.Aisc);
         return
         [
             new(GoldIndicatorKeys.RealYield, RealYieldWeight, true, GoldFrequency.Daily,
@@ -218,16 +232,16 @@ public static class GoldValuationAnalytics
                 Normalize(inputs.DollarIndex).Where(p => p.Value > 0).ToList()),
             new(GoldIndicatorKeys.GoldOilRatio, GoldOilWeight, false, GoldFrequency.Daily,
                 BuildRatio(gold, oil)),
-            new(GoldIndicatorKeys.CentralBankBuying, CentralBankWeight, false, GoldFrequency.Quarterly,
+            new(GoldIndicatorKeys.CentralBankBuying, CentralBankWeight, true, GoldFrequency.Quarterly,
                 Normalize(inputs.CentralBankDemand)),
-            new(GoldIndicatorKeys.GeopoliticalRisk, GeopoliticalRiskWeight, false, GoldFrequency.Monthly,
+            new(GoldIndicatorKeys.GeopoliticalRisk, GeopoliticalRiskWeight, true, GoldFrequency.Monthly,
                 Normalize(inputs.GeopoliticalRisk).Where(p => p.Value > 0).ToList()),
-            new(GoldIndicatorKeys.UsEpu, EpuWeight, false, GoldFrequency.Monthly,
-                Normalize(inputs.UsEpu).Where(p => p.Value > 0).ToList()),
-            new(GoldIndicatorKeys.GoldSilverRatio, GoldSilverWeight, false, GoldFrequency.Daily,
-                BuildRatio(gold, silver)),
+            new(GoldIndicatorKeys.GoldCopperRatio, GoldCopperWeight, false, GoldFrequency.Daily,
+                BuildRatio(gold, copper)),
             new(GoldIndicatorKeys.RealGoldPrice, RealGoldPriceWeight, false, GoldFrequency.Monthly,
                 BuildRealGoldPrice(gold, cpi)),
+            new(GoldIndicatorKeys.GoldAiscRatio, GoldAiscRatioWeight, false, GoldFrequency.Daily,
+                BuildGoldAiscRatio(gold, aisc)),
             new(GoldIndicatorKeys.EtfFlow, EtfFlowWeight, false, GoldFrequency.Monthly,
                 Normalize(inputs.EtfFlow)),
             new(GoldIndicatorKeys.CftcNetLong, CftcWeight, false, GoldFrequency.Weekly,
@@ -347,6 +361,32 @@ public static class GoldValuationAnalytics
         {
             if (!cpiByMonth.TryGetValue((point.Date.Year, point.Date.Month), out var index) || index <= 0) continue;
             result.Add(new GoldIndicatorPoint(point.Date.Date, point.Value / index * 100.0));
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Gold price ÷ latest published quarterly global mine average AISC (USD/oz). AISC is
+    /// carried forward from each quarter-end date to the following gold trading days
+    /// (point-in-time: never before its quarter end); gaps longer than 200 days are dropped.
+    /// </summary>
+    private static List<GoldIndicatorPoint> BuildGoldAiscRatio(
+        IReadOnlyList<GoldIndicatorPoint> gold, IReadOnlyList<GoldIndicatorPoint> aisc)
+    {
+        var result = new List<GoldIndicatorPoint>();
+        if (gold.Count == 0 || aisc.Count == 0) return result;
+        var index = 0;
+        GoldIndicatorPoint? latest = null;
+        foreach (var point in gold)
+        {
+            while (index < aisc.Count && aisc[index].Date.Date <= point.Date.Date)
+            {
+                latest = aisc[index];
+                index++;
+            }
+            if (latest is null || latest.Value <= 0) continue;
+            if ((point.Date.Date - latest.Date.Date).TotalDays > AiscMaxCarryDays) continue;
+            result.Add(new GoldIndicatorPoint(point.Date.Date, point.Value / latest.Value));
         }
         return result;
     }

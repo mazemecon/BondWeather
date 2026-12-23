@@ -122,21 +122,21 @@ public sealed class GoldViewModel : PageViewModelBase
         new(GoldIndicatorKeys.GoldOilRatio, "金油比", "宏观定价", "越高越热",
             "金油比越高 → 黄金相对原油越强 → 温度越高",
             "现货黄金 ÷ WTI 原油期货（新浪财经）"),
-        new(GoldIndicatorKeys.CentralBankBuying, "全球央行净购金", "需求避险", "越高越热",
-            "全球央行季度净购金越多 → 官方需求越强 → 温度越高",
+        new(GoldIndicatorKeys.CentralBankBuying, "全球央行净购金", "需求避险", "越高越冷",
+            "全球央行季度净购金越多 → 黄金越值得买入 → 温度越低（反向计分）",
             "世界黄金协会 WGC 季度黄金需求（Central banks，吨）"),
-        new(GoldIndicatorKeys.GeopoliticalRisk, "全球地缘政治风险", "需求避险", "越高越热",
-            "GPR 地缘政治风险越高 → 避险需求越强 → 温度越高",
+        new(GoldIndicatorKeys.GeopoliticalRisk, "全球地缘政治风险", "需求避险", "越高越冷",
+            "GPR 地缘政治风险越高 → 避险需求越强、黄金越值得买入 → 温度越低（反向计分）",
             "Caldara & Iacoviello 地缘政治风险指数（月度）"),
-        new(GoldIndicatorKeys.UsEpu, "美国 EPU", "需求避险", "越高越热",
-            "经济政策不确定性越高 → 避险需求越强 → 温度越高",
-            "美国基于新闻的经济政策不确定性指数（月度）"),
-        new(GoldIndicatorKeys.GoldSilverRatio, "金银比", "需求避险", "越高越热",
-            "金银比越高 → 黄金相对白银越强 → 温度越高",
-            "现货黄金 ÷ 现货白银 XAG（新浪财经）"),
+        new(GoldIndicatorKeys.GoldCopperRatio, "金铜比", "需求避险", "越高越热",
+            "金铜比越高 → 黄金相对铜越强 → 温度越高",
+            "现货黄金 ÷ COMEX 铜期货（新浪财经，美元/磅）"),
         new(GoldIndicatorKeys.RealGoldPrice, "黄金实际价格分位", "市场估值", "越高越热",
             "金价 ÷ 美国 CPI 的实际价格越高 → 黄金越贵 → 温度越高",
             "现货黄金月末价 ÷ 美国 CPI（IMF，2010=100）"),
+        new(GoldIndicatorKeys.GoldAiscRatio, "金价 / 开采成本 AISC", "市场估值", "越高越热",
+            "金价 ÷ 全球金矿平均 AISC 越高 → 相对开采成本越贵、越偏离成本支撑 → 温度越高",
+            "现货黄金 ÷ 世界黄金协会 WGC / Metals Focus 全球金矿季度平均 AISC（美元/盎司）"),
         new(GoldIndicatorKeys.EtfFlow, "黄金 ETF 资金流", "市场估值", "越高越热",
             "SPDR 黄金 ETF 月度净流入越多 → 资金热度越高 → 温度越高",
             "SPDR Gold Shares（GLD）月度持仓变化（吨）"),
@@ -171,9 +171,10 @@ public sealed class GoldViewModel : PageViewModelBase
     private string _valuationVerdictText = "黄金估值载入中…";
     private string _valuationNote =
         "按三层十一项模型加权合成金价温度：宏观定价环境 50%（美债10年期实际利率 25%、美元指数 15%、金油比 10%）、" +
-        "需求与避险环境 30%（全球央行净购金 12%、全球地缘政治风险 GPR 8%、美国 EPU 5%、金银比 5%）、" +
-        "市场估值与交易状态 20%（黄金实际价格分位 7%、黄金 ETF 资金流 5%、CFTC 投机净多头 4%、长期趋势偏离度 4%）。" +
-        "每项按近 10 年滚动分位换算为 0–100° 热度（实际利率与美元指数为「越低越热」反向计分），缺失项自动剔除并重新归一化权重。";
+        "需求与避险环境 10%（全球央行净购金 2%、全球地缘政治风险 GPR 3%、金铜比 5%）、" +
+        "市场估值与交易状态 33%（黄金实际价格分位 5%、金价 / 开采成本 AISC 15%、黄金 ETF 资金流 5%、CFTC 投机净多头 4%、长期趋势偏离度 4%）。" +
+        "已分配权重合计 93%，剩余 7% 暂未分配，综合温度按已分配权重重新归一化。每项按近 10 年滚动分位换算为 0–100° 热度" +
+        "（实际利率、美元指数为「越低越热」，全球央行净购金、地缘政治风险为「越高越冷」，均按 100 − 分位反向计分），缺失项自动剔除并重新归一化权重。";
     private string _valuationSourceText = "";
     private string _valuationDateText = "";
 
@@ -183,7 +184,7 @@ public sealed class GoldViewModel : PageViewModelBase
     private string _temperatureScoreText = "--";
     private string _temperatureVerdictText = "等待黄金估值数据";
     private string _temperatureComment =
-        "金价温度由黄金估值的三层十一项指标加权得到：0° 代表极度便宜（低估），100° 代表极度昂贵（高估）。";
+        "金价温度由黄金估值的三层十一项指标加权得到：0° 代表偏冷（估值与拥挤度低），100° 代表过热（估值偏高、交易拥挤）。";
     private IReadOnlyList<GoldTemperatureComponentUi> _temperatureComponents = [];
     private string _temperatureEmptyText = "正在载入黄金价格与估值指标…";
     private string _temperatureBadgeText = "载入中";
@@ -471,11 +472,11 @@ public sealed class GoldViewModel : PageViewModelBase
         Stamp(inputs.RealYield, p => p.Date, p => p.Value),
         Stamp(inputs.DollarIndex, p => p.Date, p => p.Value),
         Stamp(inputs.WtiOil, p => p.Date, p => p.Value),
-        Stamp(inputs.Silver, p => p.Date, p => p.Value),
+        Stamp(inputs.Copper, p => p.Date, p => p.Value),
         Stamp(inputs.CentralBankDemand, p => p.Date, p => p.Value),
         Stamp(inputs.GeopoliticalRisk, p => p.Date, p => p.Value),
-        Stamp(inputs.UsEpu, p => p.Date, p => p.Value),
         Stamp(inputs.UsCpi, p => p.Date, p => p.Value),
+        Stamp(inputs.Aisc, p => p.Date, p => p.Value),
         Stamp(inputs.EtfFlow, p => p.Date, p => p.Value),
         Stamp(inputs.CftcNetLong, p => p.Date, p => p.Value));
 
@@ -631,6 +632,7 @@ public sealed class GoldViewModel : PageViewModelBase
 
     private void RebuildValuation(GoldValuationResult result, GoldInputs inputs)
     {
+        var showEffective = result.Indicators.Count(x => Catalog.Any(m => m.Key == x.Key)) < Catalog.Length;
         var rows = new List<GoldValuationIndicatorUi>(Catalog.Length);
         foreach (var meta in Catalog)
         {
@@ -651,7 +653,7 @@ public sealed class GoldViewModel : PageViewModelBase
                 });
                 continue;
             }
-            var weightText = WeightText(item);
+            var weightText = WeightText(item, showEffective);
             rows.Add(new GoldValuationIndicatorUi
             {
                 Key = meta.Key,
@@ -682,9 +684,10 @@ public sealed class GoldViewModel : PageViewModelBase
             ValuationDateText = result.AsOfDate == default ? "" : $"估值数据截至 {result.AsOfDate:yyyy-MM-dd}";
         }
         ValuationSourceText =
-            "数据来源：美国财政部（10年期实际收益率）· 新浪财经（现货黄金 XAU、沪金主连 AU0、WTI 原油、现货白银 XAG）· " +
+            "数据来源：美国财政部（10年期实际收益率）· 新浪财经（现货黄金 XAU、沪金主连 AU0、WTI 原油、COMEX 铜 HG）· " +
             "美联储 H.10（名义广义美元指数）· 世界黄金协会 WGC（全球央行季度净购金）· Caldara & Iacoviello（GPR 地缘政治风险）· " +
-            "PolicyUncertainty.com（美国 EPU）· IMF（美国 CPI）· SPDR Gold Shares（GLD 月度持仓）· CFTC / Tradingster（COMEX 黄金投机净多头）。" +
+            "IMF（美国 CPI）· 世界黄金协会 WGC / Metals Focus（全球金矿季度平均 AISC）· SPDR Gold Shares（GLD 月度持仓）· CFTC / Tradingster（COMEX 黄金投机净多头）。" +
+            $"已分配权重合计 {GoldValuationAnalytics.AssignedWeightTotal * 100:0}%（剩余 {GoldValuationAnalytics.UnassignedWeight * 100:0}% 暂未分配），综合温度按已分配权重重归一化；" +
             $"分位按近 {result.WindowYears} 年滚动窗口（历史不足按全部可得数据）计算；点击任意指标卡查看历史曲线。";
     }
 
@@ -697,18 +700,23 @@ public sealed class GoldViewModel : PageViewModelBase
         GoldIndicatorKeys.GoldOilRatio => GoldValuationAnalytics.GoldOilWeight,
         GoldIndicatorKeys.CentralBankBuying => GoldValuationAnalytics.CentralBankWeight,
         GoldIndicatorKeys.GeopoliticalRisk => GoldValuationAnalytics.GeopoliticalRiskWeight,
-        GoldIndicatorKeys.UsEpu => GoldValuationAnalytics.EpuWeight,
-        GoldIndicatorKeys.GoldSilverRatio => GoldValuationAnalytics.GoldSilverWeight,
+        GoldIndicatorKeys.GoldCopperRatio => GoldValuationAnalytics.GoldCopperWeight,
         GoldIndicatorKeys.RealGoldPrice => GoldValuationAnalytics.RealGoldPriceWeight,
+        GoldIndicatorKeys.GoldAiscRatio => GoldValuationAnalytics.GoldAiscRatioWeight,
         GoldIndicatorKeys.EtfFlow => GoldValuationAnalytics.EtfFlowWeight,
         GoldIndicatorKeys.CftcNetLong => GoldValuationAnalytics.CftcWeight,
         _ => GoldValuationAnalytics.TrendDeviationWeight,
     };
 
-    private static string WeightText(GoldIndicatorResult item)
+    /// <summary>
+    /// Raw weight, plus the renormalised effective weight when at least one indicator is
+    /// unavailable (the plain 93% → 100% scaling from the unassigned 7% is explained in the
+    /// valuation note instead of being repeated on every card).
+    /// </summary>
+    private static string WeightText(GoldIndicatorResult item, bool showEffective)
     {
         var text = $"权重 {BaseWeightText(item.Key, item.Weight)}";
-        if (Math.Abs(item.EffectiveWeight - item.Weight) > 0.0005)
+        if (showEffective && Math.Abs(item.EffectiveWeight - item.Weight / GoldValuationAnalytics.AssignedWeightTotal) > 0.0005)
             text += $"（有效 {item.EffectiveWeight * 100:0}%）";
         return text;
     }
@@ -717,7 +725,7 @@ public sealed class GoldViewModel : PageViewModelBase
     {
         GoldIndicatorKeys.CftcNetLong => GoldFrequency.Weekly,
         GoldIndicatorKeys.CentralBankBuying => GoldFrequency.Quarterly,
-        GoldIndicatorKeys.GeopoliticalRisk or GoldIndicatorKeys.UsEpu or GoldIndicatorKeys.RealGoldPrice or GoldIndicatorKeys.EtfFlow
+        GoldIndicatorKeys.GeopoliticalRisk or GoldIndicatorKeys.RealGoldPrice or GoldIndicatorKeys.EtfFlow
             => GoldFrequency.Monthly,
         _ => GoldFrequency.Daily,
     };
@@ -742,8 +750,8 @@ public sealed class GoldViewModel : PageViewModelBase
         GoldIndicatorKeys.GoldOilRatio => value.ToString("F2", Inv),
         GoldIndicatorKeys.CentralBankBuying => value.ToString("+0.#;-0.#;0", Inv) + " 吨",
         GoldIndicatorKeys.GeopoliticalRisk => value.ToString("F1", Inv),
-        GoldIndicatorKeys.UsEpu => value.ToString("F1", Inv),
-        GoldIndicatorKeys.GoldSilverRatio => value.ToString("F2", Inv),
+        GoldIndicatorKeys.GoldCopperRatio => value.ToString("F2", Inv),
+        GoldIndicatorKeys.GoldAiscRatio => value.ToString("F2", Inv) + " 倍",
         GoldIndicatorKeys.RealGoldPrice => value.ToString("F2", Inv),
         GoldIndicatorKeys.EtfFlow => value.ToString("+0.0;-0.0;0", Inv) + " 吨",
         GoldIndicatorKeys.CftcNetLong => (value > 0 ? "+" : value < 0 ? "-" : "") + Math.Abs(value).ToString("N0", Inv) + " 手",
@@ -757,8 +765,8 @@ public sealed class GoldViewModel : PageViewModelBase
         GoldIndicatorKeys.GoldOilRatio => value.ToString("F2", Inv),
         GoldIndicatorKeys.CentralBankBuying => value.ToString("+0.##;-0.##;0", Inv) + " 吨",
         GoldIndicatorKeys.GeopoliticalRisk => value.ToString("F1", Inv),
-        GoldIndicatorKeys.UsEpu => value.ToString("F1", Inv),
-        GoldIndicatorKeys.GoldSilverRatio => value.ToString("F2", Inv),
+        GoldIndicatorKeys.GoldCopperRatio => value.ToString("F2", Inv),
+        GoldIndicatorKeys.GoldAiscRatio => value.ToString("F2", Inv) + " 倍",
         GoldIndicatorKeys.RealGoldPrice => value.ToString("F2", Inv),
         GoldIndicatorKeys.EtfFlow => value.ToString("+0.0#;-0.0#;0", Inv) + " 吨",
         GoldIndicatorKeys.CftcNetLong => (value > 0 ? "+" : value < 0 ? "-" : "") + Math.Abs(value).ToString("N0", Inv) + " 手",
@@ -810,6 +818,7 @@ public sealed class GoldViewModel : PageViewModelBase
         TemperatureBadgeText = _session.IsFromCache ? "缓存 · 黄金估值" : "指标加权 · 实时估值";
 
         var components = new List<GoldTemperatureComponentUi>(result.Indicators.Count);
+        var showEffective = result.Indicators.Count < Catalog.Length;
         foreach (var item in result.Indicators)
         {
             var meta = Catalog.FirstOrDefault(x => x.Key == item.Key);
@@ -817,8 +826,8 @@ public sealed class GoldViewModel : PageViewModelBase
             components.Add(new GoldTemperatureComponentUi
             {
                 Name = meta?.Name ?? item.Key,
-                Role = $"{meta?.Direction ?? (item.Invert ? "越低越热" : "越高越热")} · {WeightText(item)}",
-                WeightText = WeightText(item),
+                Role = $"{meta?.Direction ?? (item.Invert ? "越低越热" : "越高越热")} · {WeightText(item, showEffective)}",
+                WeightText = WeightText(item, showEffective),
                 ValueText = FormatValue(item.Key, item.Value),
                 PercentileText = $"近{result.WindowYears}年分位 {item.Percentile:0}%",
                 HeatText = $"热度 {item.HeatScore:0}°",
@@ -845,9 +854,10 @@ public sealed class GoldViewModel : PageViewModelBase
     private string GoldSourceLine(GoldValuationResult result)
     {
         var asOf = result.AsOfDate == default ? "" : $"  ·  截至 {result.AsOfDate:yyyy-MM-dd}";
-        return "数据来源：美国财政部（10年期实际收益率）· 新浪财经（现货黄金、沪金主连、WTI 原油、现货白银）· " +
-               "美联储 H.10（名义广义美元指数）· WGC（全球央行净购金）· Caldara & Iacoviello（GPR）· PolicyUncertainty.com（美国 EPU）· IMF（美国 CPI）· " +
-               $"SPDR Gold Shares（GLD 持仓）· CFTC / Tradingster（黄金投机净多头）{asOf}  ·  " +
+        return "数据来源：美国财政部（10年期实际收益率）· 新浪财经（现货黄金、沪金主连、WTI 原油、COMEX 铜）· " +
+               "美联储 H.10（名义广义美元指数）· WGC（全球央行净购金）· Caldara & Iacoviello（GPR）· IMF（美国 CPI）· " +
+               $"WGC / Metals Focus（全球金矿平均 AISC）· SPDR Gold Shares（GLD 持仓）· CFTC / Tradingster（黄金投机净多头）{asOf}  ·  " +
+               $"已分配权重 {GoldValuationAnalytics.AssignedWeightTotal * 100:0}%（剩余 {GoldValuationAnalytics.UnassignedWeight * 100:0}% 暂未分配），" +
                $"温度按近 {GoldValuationAnalytics.WindowYears} 年滚动分位计算，观察区间只切换历史温度的展示范围；" +
                "曲线位于寒冷刻度线以下的部分以蓝色显示。";
     }
@@ -928,7 +938,9 @@ public sealed class GoldViewModel : PageViewModelBase
             statsText = $"区间最高 {FormatPlain(meta.Key, highest.Value)}（{highest.Date:yyyy-MM-dd}）  ·  最低 {FormatPlain(meta.Key, lowest.Value)}（{lowest.Date:yyyy-MM-dd}）  ·  均值 {FormatPlain(meta.Key, average)}";
         }
 
-        var arrow = item.Invert ? "越低越热（反向计分 100 − 分位）" : "越高越热（正向计分 = 分位）";
+        var arrow = item.Invert
+            ? "反向计分（值越高温度越低：热度 = 100 − 分位）"
+            : "正向计分（值越高温度越高：热度 = 分位）";
         var windowStats =
             $"近 {GoldValuationAnalytics.WindowYears} 年窗口（{item.WindowStart:yyyy-MM-dd} 起）：最低 {FormatPlain(meta.Key, item.WindowMin)}  ·  " +
             $"中位 {FormatPlain(meta.Key, item.WindowMedian)}  ·  最高 {FormatPlain(meta.Key, item.WindowMax)}  ·  样本 {item.SampleCount:N0} {unitLabel}";
@@ -971,14 +983,14 @@ public sealed class GoldViewModel : PageViewModelBase
     private static (string Label, Brush Brush, string Verdict, string Comment) ZoneInfo(ValuationZone zone) => zone switch
     {
         ValuationZone.Frozen => ("冰点 · 低估", ZoneFrozen, "金价冰点 · 估值低估",
-            "金价温度处于冰点：实际利率高企、美元偏强、央行购金与避险需求偏弱，黄金相对便宜，可作为长期配置的观察窗口；需结合美联储政策与美元走势确认拐点。"),
+            "金价温度处于冰点：估值与交易指标整体偏冷，同时全球央行购金与地缘避险需求提供较强支撑，黄金相对便宜，可作为长期配置的观察窗口；需结合利率与美元走势确认拐点。"),
         ValuationZone.Cool => ("偏冷 · 低估", ZoneCool, "金价偏冷 · 估值偏低",
-            "金价温度偏冷：利率、美元或比价指标整体指向黄金相对便宜，估值处于历史偏低区间，配置性价比提升。"),
+            "金价温度偏冷：估值与交易拥挤度处于历史偏低区间，且央行购金、地缘风险等需求端指标提供支撑，黄金配置性价比相对提升。"),
         ValuationZone.Neutral => ("中性", ZoneNeutral, "金价中性 · 估值均衡",
-            "金价温度处于历史中枢附近：利率、美元、比价与避险需求多空均衡，黄金定价大致合理，适合均衡配置或定投。"),
+            "金价温度处于历史中枢附近：宏观定价、需求避险与估值交易三类信号多空均衡，黄金定价大致合理，适合均衡配置或定投。"),
         ValuationZone.Warm => ("偏热 · 高估", ZoneWarm, "金价偏热 · 估值偏高",
-            "金价温度偏热：实际利率回落、美元走弱或央行购金与避险需求升温，黄金估值处于历史偏高区间，追高的性价比下降。"),
+            "金价温度偏热：实际价格、金价 / 开采成本比、趋势偏离、ETF 流入或投机仓位等估值交易指标整体走高，黄金估值处于历史偏高区间，追高的性价比下降。"),
         _ => ("过热 · 高估", ZoneHot, "金价过热 · 估值高估",
-            "金价温度过热：利率低位、美元偏弱、比价与官方购金 / 避险指标共振，黄金估值偏贵；一旦实际利率反弹或避险降温，回调风险较大。"),
+            "金价温度过热：估值与交易拥挤度共振走高，黄金相对开采成本与历史实际价格偏贵、仓位拥挤；一旦实际利率反弹或避险降温，回调风险较大。"),
     };
 }

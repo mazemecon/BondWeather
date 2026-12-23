@@ -9,7 +9,7 @@ namespace BondWeather.Core.Tests;
 public class GoldTests
 {
     [Fact]
-    public void Gold_parsers_read_kline_trends_treasury_and_epu_series()
+    public void Gold_parsers_read_kline_trends_and_treasury_series()
     {
         var kline = GoldDataClient.ParseEastmoneyKlines(
             """{"rc":0,"data":{"code":"XAU","klines":["2026-12-22,3600.0,3610.5,3620.0,3590.0,0,0,0,0,0,0","2026-12-23,3610.5,3620.8,3625.0,3605.0,0,0,0,0,0,0"]}}""");
@@ -31,18 +31,17 @@ public class GoldTests
         Assert.Single(shanghai);
         Assert.Equal(782.5, shanghai[0].Close, 6);
 
+        var copper = GoldDataClient.ParseEastmoneyKlines(
+            """{"rc":0,"data":{"code":"HG00Y","klines":["2026-12-22,5.40,5.48,5.50,5.38,0,0,0,0,0,0"]}}""");
+        Assert.Single(copper);
+        Assert.Equal(5.48, copper[0].Close, 6);
+
         var treasury = GoldDataClient.ParseTreasuryRealYieldCsv(
             "Date,\"5 YR\",\"7 YR\",\"10 YR\",\"20 YR\"\n12/22/2026,2.70,2.77,2.86,3.11\n12/21/2026,2.73,2.79,2.87,3.11\n12/18/2026,2.69,2.76,,\n");
         Assert.Equal(2, treasury.Count);
         Assert.Equal(new DateTime(2026, 12, 21), treasury[0].Date);
         Assert.Equal(2.87, treasury[0].Value, 6);
         Assert.Equal(2.86, treasury[1].Value, 6);
-
-        var epu = GoldDataClient.ParseUsEpuCsv(
-            "\uFEFFYear,Month,News_Based_Policy_Uncert_Index\n2026,10,188.77171\n2026,11,236.40282\nbad,row\n");
-        Assert.Equal(2, epu.Count);
-        Assert.Equal(new DateTime(2026, 11, 1), epu[1].Date);
-        Assert.Equal(236.40282, epu[1].Value, 5);
     }
 
     [Fact]
@@ -200,23 +199,63 @@ public class GoldTests
     }
 
     [Fact]
-    public void Gold_analytics_weights_sum_to_one_and_respect_directions()
+    public void Aisc_parsers_rebuild_quarterly_cost_levels()
+    {
+        const string json = """
+        {"ok":true,"mode":"pct","series":[{"id":210,"slug":"cost-aisc","name":"全球黄金AISC成本","points":[["2012-03-31",0],["2012-06-30",9.25],["2026-03-31",93.156],["2026-06-30",108.194]]}]}
+        """;
+        var raw = GoldDataClient.ParseAiscSeriesPoints(json);
+        Assert.Equal(4, raw.Count);
+        Assert.Equal(new DateTime(2012, 3, 31), raw[0].Date);
+        Assert.Equal(108.194, raw[3].Pct, 6);
+
+        const string html = """
+        <div><span class="xau-stat-label">最新季度AISC</span><span class="xau-stat-val">$1,929.54</span></div>
+        <table>
+        <tr><td>Q2 2026</td><td>1,929.54</td><td class="xau-trade-up">+7.79%</td></tr>
+        <tr><td>Q1 2026</td><td>1,790.17</td></tr>
+        </table>
+        """;
+        var latest = GoldDataClient.ParseAiscLatestQuarter(html);
+        Assert.Equal(new DateTime(2026, 6, 30), latest.QuarterEnd);
+        Assert.Equal(1929.54, latest.Value, 6);
+        Assert.Equal(1929.54, GoldDataClient.ParseAiscHeadlineValue(html), 6);
+
+        var levels = GoldDataClient.ParseGoldAiscSeries(json, html);
+        Assert.Equal(4, levels.Count);
+        Assert.Equal(new DateTime(2012, 3, 31), levels[0].Date);
+        Assert.Equal(926.80, levels[0].Value, 2);
+        Assert.Equal(1012.53, levels[1].Value, 2);
+        Assert.Equal(new DateTime(2026, 6, 30), levels[^1].Date);
+        Assert.Equal(1929.54, levels[^1].Value, 2);
+
+        // Page quarter not present in the API series → reject rather than mis-scale.
+        Assert.Empty(GoldDataClient.ParseGoldAiscSeries(json, "<table><td>Q3 2026</td><td>1,950.00</td></table>"));
+        Assert.Empty(GoldDataClient.ParseGoldAiscSeries("", html));
+        Assert.Empty(GoldDataClient.ParseAiscSeriesPoints("not json"));
+    }
+
+    [Fact]
+    public void Gold_analytics_weights_assigned_to_93_percent_and_respect_directions()
     {
         var sum = GoldValuationAnalytics.RealYieldWeight + GoldValuationAnalytics.DollarIndexWeight +
                   GoldValuationAnalytics.GoldOilWeight + GoldValuationAnalytics.CentralBankWeight +
-                  GoldValuationAnalytics.GeopoliticalRiskWeight + GoldValuationAnalytics.EpuWeight +
-                  GoldValuationAnalytics.GoldSilverWeight + GoldValuationAnalytics.RealGoldPriceWeight +
+                  GoldValuationAnalytics.GeopoliticalRiskWeight + GoldValuationAnalytics.GoldCopperWeight +
+                  GoldValuationAnalytics.RealGoldPriceWeight + GoldValuationAnalytics.GoldAiscRatioWeight +
                   GoldValuationAnalytics.EtfFlowWeight + GoldValuationAnalytics.CftcWeight +
                   GoldValuationAnalytics.TrendDeviationWeight;
-        Assert.Equal(1.0, sum, 10);
+        Assert.Equal(0.93, sum, 10);
+        Assert.Equal(GoldValuationAnalytics.AssignedWeightTotal, sum, 10);
+        Assert.Equal(0.07, GoldValuationAnalytics.UnassignedWeight, 10);
+        Assert.Equal(1.0, sum + GoldValuationAnalytics.UnassignedWeight, 10);
         Assert.Equal(0.25, GoldValuationAnalytics.RealYieldWeight, 10);
         Assert.Equal(0.15, GoldValuationAnalytics.DollarIndexWeight, 10);
         Assert.Equal(0.10, GoldValuationAnalytics.GoldOilWeight, 10);
-        Assert.Equal(0.12, GoldValuationAnalytics.CentralBankWeight, 10);
-        Assert.Equal(0.08, GoldValuationAnalytics.GeopoliticalRiskWeight, 10);
-        Assert.Equal(0.05, GoldValuationAnalytics.EpuWeight, 10);
-        Assert.Equal(0.05, GoldValuationAnalytics.GoldSilverWeight, 10);
-        Assert.Equal(0.07, GoldValuationAnalytics.RealGoldPriceWeight, 10);
+        Assert.Equal(0.02, GoldValuationAnalytics.CentralBankWeight, 10);
+        Assert.Equal(0.03, GoldValuationAnalytics.GeopoliticalRiskWeight, 10);
+        Assert.Equal(0.05, GoldValuationAnalytics.GoldCopperWeight, 10);
+        Assert.Equal(0.05, GoldValuationAnalytics.RealGoldPriceWeight, 10);
+        Assert.Equal(0.15, GoldValuationAnalytics.GoldAiscRatioWeight, 10);
         Assert.Equal(0.05, GoldValuationAnalytics.EtfFlowWeight, 10);
         Assert.Equal(0.04, GoldValuationAnalytics.CftcWeight, 10);
         Assert.Equal(0.04, GoldValuationAnalytics.TrendDeviationWeight, 10);
@@ -226,6 +265,10 @@ public class GoldTests
         Assert.True(result.HasScore);
         Assert.Equal(11, result.Indicators.Count);
         Assert.Equal(11, result.Indicators.Count(x => x.EffectiveWeight > 0));
+        Assert.Equal(1.0, result.Indicators.Sum(x => x.EffectiveWeight), 10);
+        Assert.All(result.Indicators, x =>
+            Assert.InRange(x.EffectiveWeight, x.Weight / 0.93 - 1e-9, x.Weight / 0.93 + 1e-9));
+        Assert.DoesNotContain(result.Indicators, x => x.Key == "us_epu" || x.Key == "gold_silver_ratio");
 
         var realYield = result.Find(GoldIndicatorKeys.RealYield)!;
         Assert.True(realYield.Invert);
@@ -235,12 +278,23 @@ public class GoldTests
         Assert.True(dxy.Invert);
         Assert.True(dxy.HeatScore < 5, $"dxy heat={dxy.HeatScore}");
         Assert.True(result.Find(GoldIndicatorKeys.GoldOilRatio)!.HeatScore > 95);
-        Assert.True(result.Find(GoldIndicatorKeys.GoldSilverRatio)!.HeatScore > 95);
-        Assert.True(result.Find(GoldIndicatorKeys.CentralBankBuying)!.HeatScore > 95);
-        Assert.Equal(GoldFrequency.Quarterly, result.Find(GoldIndicatorKeys.CentralBankBuying)!.Frequency);
-        Assert.True(result.Find(GoldIndicatorKeys.GeopoliticalRisk)!.HeatScore > 95);
-        Assert.Equal(GoldFrequency.Monthly, result.Find(GoldIndicatorKeys.GeopoliticalRisk)!.Frequency);
-        Assert.True(result.Find(GoldIndicatorKeys.UsEpu)!.HeatScore > 95);
+        Assert.True(result.Find(GoldIndicatorKeys.GoldCopperRatio)!.HeatScore > 95,
+            $"gold copper heat={result.Find(GoldIndicatorKeys.GoldCopperRatio)!.HeatScore}");
+
+        // 央行净购金与地缘风险「越高越冷」：最新值处于窗口高位 → 热度接近 0。
+        var centralBank = result.Find(GoldIndicatorKeys.CentralBankBuying)!;
+        Assert.True(centralBank.Invert);
+        Assert.Equal(GoldFrequency.Quarterly, centralBank.Frequency);
+        Assert.True(centralBank.HeatScore < 5, $"central bank heat={centralBank.HeatScore}");
+        var gpr = result.Find(GoldIndicatorKeys.GeopoliticalRisk)!;
+        Assert.True(gpr.Invert);
+        Assert.Equal(GoldFrequency.Monthly, gpr.Frequency);
+        Assert.True(gpr.HeatScore < 5, $"gpr heat={gpr.HeatScore}");
+
+        var aisc = result.Find(GoldIndicatorKeys.GoldAiscRatio)!;
+        Assert.False(aisc.Invert);
+        Assert.Equal(GoldFrequency.Daily, aisc.Frequency);
+        Assert.True(aisc.HeatScore > 95, $"gold/aisc heat={aisc.HeatScore}");
         Assert.True(result.Find(GoldIndicatorKeys.RealGoldPrice)!.HeatScore > 95);
         Assert.True(result.Find(GoldIndicatorKeys.EtfFlow)!.HeatScore > 95);
         Assert.True(result.Find(GoldIndicatorKeys.CftcNetLong)!.HeatScore > 95);
@@ -271,15 +325,15 @@ public class GoldTests
         Assert.Null(result.Find(GoldIndicatorKeys.GoldOilRatio));
         Assert.Equal(1.0, result.Indicators.Sum(x => x.EffectiveWeight), 10);
         Assert.True(result.Find(GoldIndicatorKeys.RealYield)!.EffectiveWeight >
-                    GoldValuationAnalytics.RealYieldWeight);
+                    GoldValuationAnalytics.RealYieldWeight / GoldValuationAnalytics.AssignedWeightTotal);
 
-        inputs.UsEpu = [];
         inputs.GeopoliticalRisk = [];
         inputs.UsCpi = [];
         inputs.EtfFlow = [];
         inputs.CftcNetLong = [];
         inputs.CentralBankDemand = [];
-        inputs.Silver = [];
+        inputs.Copper = [];
+        inputs.Aisc = [];
         var low = GoldValuationAnalytics.Analyze(inputs);
         Assert.True(low.HasScore);
         Assert.Equal(3, low.Indicators.Count);
@@ -362,7 +416,7 @@ public class GoldTests
             if (index > 1750) gold += (index - 1750) * 5.0;
             inputs.GoldDaily.Add(new GoldPricePoint(date, gold));
             inputs.WtiOil.Add(new GoldIndicatorPoint(date, 50));
-            inputs.Silver.Add(new GoldIndicatorPoint(date, 20));
+            inputs.Copper.Add(new GoldIndicatorPoint(date, 4));
             inputs.DollarIndex.Add(new GoldIndicatorPoint(date, date == last ? 120 : 100));
             inputs.RealYield.Add(new GoldIndicatorPoint(date, date == last ? 0.2 : 2.0));
             if (date.DayOfWeek == DayOfWeek.Friday || date == last)
@@ -374,7 +428,6 @@ public class GoldTests
         for (var month = new DateTime(2020, 1, 1); month <= new DateTime(2026, 12, 1); month = month.AddMonths(1))
         {
             var m = (month.Year - 2020) * 12 + month.Month;
-            inputs.UsEpu.Add(new GoldIndicatorPoint(month, month == new DateTime(2026, 12, 1) ? 300 : 100 + m * 0.1));
             inputs.GeopoliticalRisk.Add(new GoldIndicatorPoint(month, month == new DateTime(2026, 12, 1) ? 400 : 90 + m * 0.2));
             inputs.UsCpi.Add(new GoldIndicatorPoint(month, 150));
             inputs.EtfFlow.Add(new GoldIndicatorPoint(month, month == new DateTime(2026, 12, 1) ? 200 : 10 + m * 0.01));
@@ -383,6 +436,8 @@ public class GoldTests
         {
             var q = (quarter.Year - 2020) * 4 + quarter.Month / 3;
             inputs.CentralBankDemand.Add(new GoldIndicatorPoint(quarter, quarter == new DateTime(2026, 12, 1) ? 400 : 100 + q));
+            var quarterEnd = new DateTime(quarter.Year, quarter.Month, DateTime.DaysInMonth(quarter.Year, quarter.Month));
+            inputs.Aisc.Add(new GoldIndicatorPoint(quarterEnd, 800));
         }
         return inputs;
     }

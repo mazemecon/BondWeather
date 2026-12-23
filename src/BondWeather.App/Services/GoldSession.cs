@@ -9,9 +9,10 @@ namespace BondWeather.App.Services;
 /// Loads and caches the gold page inputs: spot gold (新浪财经 XAU/USD) and 沪金主连
 /// (新浪财经 AU0) daily + minute series, plus the three-layer valuation model's
 /// raw series — US 10Y real yield (US Treasury), broad dollar index (Fed H.10),
-/// WTI / silver (新浪财经), global central bank net gold demand (World Gold Council),
-/// global geopolitical risk (Caldara &amp; Iacoviello GPR), US EPU (PolicyUncertainty.com),
-/// US CPI (IMF), gold ETF monthly net flow (SPDR GLD) and CFTC gold net long (Tradingster).
+/// WTI / COMEX copper (新浪财经), global central bank net gold demand (World Gold Council),
+/// global geopolitical risk (Caldara &amp; Iacoviello GPR), US CPI (IMF),
+/// global gold mine average AISC (WGC / Metals Focus), gold ETF monthly net flow
+/// (SPDR GLD) and CFTC gold net long (Tradingster).
 /// Each source is fetched and cached independently so one failing endpoint never
 /// blanks the rest; the previously cached series are kept for that source.
 /// </summary>
@@ -149,8 +150,8 @@ public sealed class GoldSession : INotifyPropertyChanged
                 list => { lock (_sync) _inputs.WtiOil = list; },
                 () => Interlocked.Increment(ref failures),
                 () => Interlocked.Increment(ref updated)),
-            FetchListAsync(() => _client.GetSilverAsync(),
-                list => { lock (_sync) _inputs.Silver = list; },
+            FetchListAsync(() => _client.GetCopperAsync(),
+                list => { lock (_sync) _inputs.Copper = list; },
                 () => Interlocked.Increment(ref failures),
                 () => Interlocked.Increment(ref updated)),
             FetchListAsync(() => _client.GetGlobalCentralBankDemandAsync(),
@@ -161,12 +162,12 @@ public sealed class GoldSession : INotifyPropertyChanged
                 list => { lock (_sync) _inputs.GeopoliticalRisk = list; },
                 () => Interlocked.Increment(ref failures),
                 () => Interlocked.Increment(ref updated)),
-            FetchListAsync(() => _client.GetUsEpuAsync(),
-                list => { lock (_sync) _inputs.UsEpu = list; },
-                () => Interlocked.Increment(ref failures),
-                () => Interlocked.Increment(ref updated)),
             FetchListAsync(() => _client.GetUsCpiAsync(),
                 list => { lock (_sync) _inputs.UsCpi = list; },
+                () => Interlocked.Increment(ref failures),
+                () => Interlocked.Increment(ref updated)),
+            FetchListAsync(() => _client.GetGoldAiscAsync(),
+                list => { lock (_sync) _inputs.Aisc = list; },
                 () => Interlocked.Increment(ref failures),
                 () => Interlocked.Increment(ref updated)),
             FetchListAsync(() => _client.GetGoldEtfFlowAsync(),
@@ -279,9 +280,9 @@ public sealed class GoldSession : INotifyPropertyChanged
     private bool HasAnyInput() =>
         _inputs.GoldDaily.Count > 0 || _inputs.ShanghaiGoldDaily.Count > 0
         || _inputs.RealYield.Count > 0 || _inputs.DollarIndex.Count > 0
-        || _inputs.WtiOil.Count > 0 || _inputs.Silver.Count > 0
+        || _inputs.WtiOil.Count > 0 || _inputs.Copper.Count > 0
         || _inputs.CentralBankDemand.Count > 0 || _inputs.GeopoliticalRisk.Count > 0
-        || _inputs.UsEpu.Count > 0 || _inputs.UsCpi.Count > 0
+        || _inputs.UsCpi.Count > 0 || _inputs.Aisc.Count > 0
         || _inputs.EtfFlow.Count > 0 || _inputs.CftcNetLong.Count > 0;
 
     private void ApplyInputNotice(int failures, int updated)

@@ -1,4 +1,99 @@
-# 验收记录 · BondWeather v1.19.0
+# 验收记录 · BondWeather v1.20.0
+
+验收时间：2026-12-23（北京时间 16:04–16:06，盘中）  
+验收构建：`dist\BondWeather.exe`，63,403,606 字节  
+SHA-256：`C62075B7079E8B3911671664A2975BC087EB8734016E97B6F36FB3E94CEDD018`  
+环境：Windows x64，.NET 9 SDK 9.0.302；WPF Release 自包含单文件发布。
+
+## v1.20.0 本轮需求验收（黄金模型 v2 权重调整）
+
+| 本次指令 | 实现与验证 |
+| --- | --- |
+| 1. 全球央行净购金改成购金越多温度越低，权重改成 2% | `central_bank_buying` 改为 `Invert = true`（热度 = 100 − 分位，越高越冷），`CentralBankWeight = 0.02`；实测 +321.2 吨、近10年分位 89% → **反向热度 11°**、有效权重 2%、贡献 0.2°；卡片与温度计 role 为「越高越冷 · 权重 2%」，弹窗 role 为「需求避险 · 反向计分（值越高温度越低：热度 = 100 − 分位）」，Hint 为“全球央行季度净购金越多 → 黄金越值得买入 → 温度越低（反向计分）”。 |
+| 2. 全球地缘政治风险越高温度应该越低，权重 3% | `geopolitical_risk` 改为 `Invert = true`，`GeopoliticalRiskWeight = 0.03`；实测 119.0、近10年分位 59% → **反向热度 41°**、有效权重 3%、贡献 1.3°；role「越高越冷 · 权重 3%」，Hint 说明 GPR 越高 → 避险需求越强、黄金越值得买入 → 温度越低（反向计分）。 |
+| 3. 把美国 EPU 删了 | 删除 `GoldInputs.UsEpu`、`GoldIndicatorKeys.UsEpu`、`EpuWeight`、`UsEpuUrl`、`GetUsEpuAsync / ParseUsEpuCsv`、PolicyUncertainty 数据源与所有界面 / 测试引用；`Catalog` 11 项、`BuildInputKey` 11 路；`runner.log` 全文不再出现 `us_epu` / EPU；旧截图 `14-gold-valuation-detail-epu.png` 已移除，新增 `14-gold-valuation-detail-aisc.png`。 |
+| 4. 把金银比改成金铜比，越高温度越高、越低温度越低 | 移除 `Silver / XAG`、`gold_silver_ratio`、`GoldSilverWeight` 与新浪 `XAG` 解析；恢复 `gold_copper_ratio` = 现货黄金 ÷ COMEX 铜 HG，`GoldCopperWeight = 0.05`、`Invert = false`（越高越热）；主源新浪 `getGlobalFuturesDailyKLine?symbol=HG`（2,590 条，2016-12-23 起；美分/磅 ÷100 → 美元/磅），回退东方财富 `101.HG00Y`（美元/磅）；实测 **660.83**、近10年分位 84% → 热度 84°、贡献 4.5°（样本 2,589）。 |
+| 5. 黄金实际价格分位权重改为 5% | `RealGoldPriceWeight = 0.05`；实测 2353.29、分位 89% → 热度 89°、有效权重 5%、贡献 4.8°。 |
+| 6. 新增“金价 / 黄金开采成本（AISC）的比值”，越高越热，权重 15% | 新增 `gold_aisc_ratio` = 现货黄金（美元/盎司）÷ WGC / Metals Focus 全球金矿季度平均 AISC（美元/盎司），`GoldAiscRatioWeight = 0.15`、`Invert = false`；WGC 官方 Goldhub 图表接口需登录（401），采用 t-goldream.com 转发的同一 WGC 序列：`/api/gold-data/series?ids=210&range=MAX&mode=pct`（58 季，2012Q1 起，相对 2012Q1 的累计 %）+ `/gold-production-cost` 页面最新季度绝对值（2026Q2 1,929.54 美元/盎司），反推基期 926.80 还原各季绝对水平；每个金价交易日取“当日之前最新已发布季报”（季末后最多沿用 200 天，无前视）；实测 **1.87 倍**、分位 76% → 热度 76°、有效权重 16%、贡献 12.2°；弹窗 role「市场估值 · 正向计分（值越高温度越高：热度 = 分位）」，全 3,825 个交易日（2012-04 起），区间最高 3.18 倍（2026-01-28）/ 最低 1.06 倍（2013-06-27）/ 均值 1.61 倍。 |
+| 7. 剩下没加的权重先不管，统计出来以后调整 | 十一项已分配合计 `AssignedWeightTotal = 0.93`、未分配 `UnassignedWeight = 0.07`；综合温度按已分配权重重新归一化（有效权重 = Weight ÷ 0.93，缺失项时再归一化）；页面估值说明与温度计说明均标注“已分配权重合计 93%，剩余 7% 暂未分配”，权重统计见下表。 |
+| 排版约束 | 页面仍为 金价走势 / 黄金估值 / 金价温度计 三区块；估值 11 张指标卡 3 列 `UniformGrid`、温度计 11 条分项、详情弹窗、历史温度走势与寒冷刻度滑块结构均不变；仅更新说明文本、方向文案（「越高越冷」）与新增 AISC 弹窗示例；窄屏 1240×820 下 `valuationRows=11/11; temp='37.3°'; historyPoints=2334; coldThreshold='40°'`，无重叠或换行溢出（`13-narrow-gold*.png`）。 |
+
+**权重统计（v1.20.0：已分配 93% + 未分配 7%）**
+
+| 层 | 指标（键） | 方向 | 权重 | 11 项齐备时有效权重 |
+| --- | --- | --- | --- | --- |
+| 第一层 黄金宏观定价环境（50%） | 美债 10 年期实际利率（`real_yield`） | 越低越热（100 − 分位） | 25% | 27% |
+| | 美元指数（`dollar_index`） | 越低越热（100 − 分位） | 15% | 16% |
+| | 金油比（`gold_oil_ratio`） | 越高越热（分位） | 10% | 11% |
+| 第二层 黄金需求与避险环境（10%） | 全球央行净购金（`central_bank_buying`） | **越高越冷**（100 − 分位） | 2% | 2% |
+| | 全球地缘政治风险 GPR（`geopolitical_risk`） | **越高越冷**（100 − 分位） | 3% | 3% |
+| | 金铜比（`gold_copper_ratio`） | 越高越热（分位） | 5% | 5% |
+| 第三层 黄金市场估值与交易状态（33%） | 黄金实际价格分位（`real_gold_price`） | 越高越热（分位） | 5% | 5% |
+| | 金价 / 开采成本 AISC（`gold_aisc_ratio`） | 越高越热（分位） | 15% | 16% |
+| | 黄金 ETF 资金流（`etf_flow`） | 越高越热（分位） | 5% | 5% |
+| | CFTC 投机净多头（`cftc_net_long`） | 越高越热（分位） | 4% | 4% |
+| | 长期趋势偏离度（`trend_deviation`） | 越高越热（分位） | 4% | 4% |
+| 已分配合计 | 11 项 | — | **93%** | 100% |
+| 未分配（待用户后续调整） | — | — | **7%** | — |
+
+**实测读数（2026-12-23 16:06，现货黄金 3,607.11 美元/盎司）**
+
+| 指标 | 最新值 | 最新观测 | 近10年分位 | 热度 | 有效权重 | 贡献 | 窗口样本 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 美债10年期实际利率 | 2.86% | 2026-12-22 | 99% | 1° | 27% | 0.3° | 2,499 交易日 |
+| 美元指数 | 125.88 | 2026-12-18 | 95% | 5° | 16% | 0.8° | 2,495 交易日 |
+| 金油比 | 43.59 | 2026-12-23 | 76% | 76° | 11% | 8.2° | 2,586 交易日 |
+| 全球央行净购金 | +321.2 吨 | 2026-09 | 89% | **11°（反向）** | 2% | 0.2° | 41 季 |
+| 全球地缘政治风险 | 119.0 | 2026-11 | 59% | **41°（反向）** | 3% | 1.3° | 121 月 |
+| 金铜比 | 660.83 | 2026-12-23 | 84% | 84° | 5% | 4.5° | 2,589 交易日 |
+| 黄金实际价格分位 | 2353.29 | 2026-11 | 89% | 89° | 5% | 4.8° | 120 月 |
+| 金价 / 开采成本 AISC | 1.87 倍 | 2026-12-23 | 76% | 76° | 16% | 12.2° | 2,591 交易日 |
+| 黄金 ETF 资金流 | -9.2 吨 | 2026-11 | 38% | 38° | 5% | 2.0° | 121 月 |
+| CFTC 投机净多头 | +168,557 手 | 2026-12-16 | 37% | 37° | 4% | 1.6° | 521 周 |
+| 长期趋势偏离度 | +6.4% | 2026-12-23 | 32% | 32° | 4% | 1.4° | 2,591 交易日 |
+
+- 综合温度 = Σ(有效权重 × 热度) = **37.3°「偏冷 · 低估」**（v1.19.0 为 42.4°「中性」；主要变化：AISC 76° 以 16% 有效权重贡献 12.2°，央行净购金由 89° 反转为 11°、GPR 由 59° 反转为 41°，金铜比 84° 替代金银比 80°）。
+- 历史温度走势：`historyPoints=2334`，`historyRange='2017-12 至 2026-12  ·  2,334 个交易日'`，首点 2017-12-19 42.6°，末点 2026-12-23 37.3°（`matchesCurrent=True`）；`historyStats='区间最高 82.8°（2020-08-28）  ·  最低 15.1°（2022-10-20）  ·  均值 51.0°'`；观察区间 近5年 `1293` 点（`区间最高 64.3°（2022-03-08）  ·  最低 15.1°（2022-10-20）  ·  均值 44.6°`）/ 近10年 `2334` / 全部 `2334`（历史起点受 CFTC 2016-12 与铜 2016-12-23 限制）。
+- 详情弹窗：美债实际利率 `role='宏观定价 · 反向计分（值越高温度越低：热度 = 100 − 分位）'`、近 10 年窗口最低 -1.19% · 中位 0.79% · 最高 2.95% · 样本 2,499，观察区间 近1年 251 / 近3年 748 / 近5年 1,249 / 近10年 2,499 / 全部 5,997（2003-01 起），`metricCharts=1`；**金价 / 开采成本 AISC** `key=gold_aisc_ratio`、`role='市场估值 · 正向计分（值越高温度越高：热度 = 分位）'`、窗口最低 1.26 倍 · 中位 1.59 倍 · 最高 3.18 倍 · 样本 2,591、全部 3,825 点（2012-04 至 2026-12）、`footnote` 注明“热度 76° × 有效权重 16% = 对综合温度的贡献 12.2°”；**全球央行净购金** `role='需求避险 · 反向计分（值越高温度越低：热度 = 100 − 分位）'`、窗口 41 季（最低 -10.6 吨 · 中位 +158.57 吨 · 最高 +456.91 吨）、全部 67 季（2010-03 起）、`热度 11° × 有效权重 2% = 对综合温度的贡献 0.2°`。
+- 寒冷刻度滑块：`coldThreshold 40° → 30°`：`viaSlider=True; slider=30; gaugeThreshold=30; tempCharts=1; chartThresholds='30'`，恢复 `40°`。
+
+### 实现要点（v1.20.0）
+
+- **Core 模型（`GoldModels.cs`）**：`GoldInputs` 移除 `Silver / UsEpu`，新增 `Copper`（COMEX 铜，美元/磅）与 `Aisc`（WGC / Metals Focus 全球金矿季度平均 AISC，美元/盎司）两个 `List<GoldIndicatorPoint>`；`GoldIndicatorKeys` 为 `real_yield / dollar_index / gold_oil_ratio / central_bank_buying / geopolitical_risk / gold_copper_ratio / real_gold_price / gold_aisc_ratio / etf_flow / cftc_net_long / trend_deviation`（11 键）。
+- **Core 算法（`GoldValuationAnalytics.cs`）**：权重常量 `RealYieldWeight=0.25, DollarIndexWeight=0.15, GoldOilWeight=0.10, CentralBankWeight=0.02, GeopoliticalRiskWeight=0.03, GoldCopperWeight=0.05, RealGoldPriceWeight=0.05, GoldAiscRatioWeight=0.15, EtfFlowWeight=0.05, CftcWeight=0.04, TrendDeviationWeight=0.04`，`AssignedWeightTotal = 0.93`、`UnassignedWeight = 0.07`；`BuildSpecs` 中 `CentralBankBuying` 与 `GeopoliticalRisk` `Invert = true`，`GoldCopperRatio = BuildRatio(gold, copper)`（日频、正向），新增 `BuildGoldAiscRatio(gold, aisc)`（对每个金价日线点取 `aisc.Date ≤ gold.Date` 的最新季末 AISC，`latest.Value > 0` 且季末后 ≤ 200 天时输出 `gold / aisc`，point-in-time 无前视），删除 `UsEpu` 与 `GoldSilverRatio`；有效权重 = Weight ÷ ΣWeight（当前 0.93，缺失项时按剩余项归一化）；删除 `EpuWeight`、`GoldSilverWeight`。
+- **Core 数据（`GoldDataClient.cs`）**：新增 `GetCopperAsync`（新浪 `getGlobalFuturesDailyKLine?symbol=HG` → `Close / 100.0` 美分→美元，空则回退东财 `101.HG00Y`）与 `GetGoldAiscAsync`（`TgdAiscSeriesUrl` 系列 JSON + `TgdAiscPageUrl` 页面 HTML；静态解析器 `ParseAiscSeriesPoints`（取 slug `cost-aisc`、校验 -100 ≤ pct ≤ 100000、去重排序）、`ParseAiscLatestQuarter`（季度表正则 → 季末日期与值）、`ParseAiscHeadlineValue`（“最新季度AISC $x”正则）、`ParseGoldAiscSeries`（以最新季绝对值 ÷(1 + 最新季 pct/100) 为基期，须 200–5000，各季 `round(base × (1 + pct/100), 2)`，页面季度不在系列中则返回空））；删除 `GetUsEpuAsync / ParseUsEpuCsv / GetSilverAsync` 与 `SilverSecId / SinaSilverSymbol / UsEpuUrl`。
+- **App 会话与 ViewModel**：`GoldSession.RefreshInputsCoreAsync` 12 路输入中 `GetSilverAsync → GetCopperAsync`、`GetUsEpuAsync → GetGoldAiscAsync`，`HasAnyInput` 改用 `Copper / Aisc`（`TotalInputSources=14` 不变）；`GoldViewModel` 的 `Catalog` 11 项（央行净购金/GPR 方向改为「越高越冷」并更新 Hint，删除美国 EPU，新增金铜比与金价 / 开采成本 AISC）、`BaseWeight`、`WeightText(item, showEffective)`（按 93% 归一显示，仅当有效权重与 Weight ÷ 0.93 相差 > 0.0005 时追加“（有效 X%）”）、`FormatValue`（金铜比 `F2`、AISC `F2 + " 倍"`）、`ValuationSourceText / _valuationNote / _temperatureComment / GoldSourceLine / ZoneInfo` 文案、`BuildInputKey` 11 路。
+- **界面（`GoldView.xaml`）**：仅更新黄金估值与温度计的说明文本（新权重、93% 已分配 / 7% 未分配、反向计分说明），布局、`x:Name`、3 列 11 卡、温度计 11 条组件、弹窗与滑块结构不变。
+- **QA 脚本（`ScreenshotRunner.cs`）**：第二个详情弹窗示例由 `us_epu` 改为 `gold_aisc_ratio`，截图 `14-gold-valuation-detail-aisc.png`；保留央行净购金弹窗 `14-gold-valuation-detail-cb.png`。
+- **版本**：`1.20.0` / FileVersion `1.20.0.0`（`BondWeather.App.csproj`、`build.ps1`、`MainWindow.xaml` 侧栏版本行同步）。
+- **测试**：`tests/BondWeather.Core.Tests/GoldTests.cs` 新增 `Aisc_parsers_rebuild_quarterly_cost_levels`，权重测试改为 `Gold_analytics_weights_assigned_to_93_percent_and_respect_directions`，解析器测试改为铜 K 线（`HG00Y` close 5.48）并删除 EPU 断言，合成输入改用 `Copper 4` 与季度 `Aisc 800`；`dotnet test` **86 通过 / 0 失败 / 0 跳过 / 0 警告**。
+
+### 最终构建验收（v1.20.0）
+
+| 检查 | 结果 |
+| --- | --- |
+| `dotnet test`（核心库） | **86 通过 / 0 失败 / 0 跳过**（889 ms；原 75 项 + 黄金测试 11 项；xUnit2000 参数顺序警告已修正） |
+| 构建 | 删除 `src` 下 `bin/obj` 与旧 `dist\BondWeather.exe` 后连续两次干净运行 `build.ps1 -SkipTests`：两次均为 **63,403,606 字节**、SHA-256 `C62075B7079E8B3911671664A2975BC087EB8734016E97B6F36FB3E94CEDD018`（首次发布前因 14:30 启动的旧 `BondWeather.exe` 占用 dist 报 `MSB4018`，关闭该测试实例后成功）。 |
+| `--screenshots` 自动验收（最终 exe，`artifacts\qa_v1200`，16:04–16:06） | 退出码 **0**；`runner.log` 286 行，非空 `error` 记录 0 条；无 `last-error.log`；输出 79 个文件（77 张 PNG + `runner.log` + `qa-drawdown.csv`）；`docs/screenshots` 共 88 张（本次刷新 77 张，新增 `14-gold-valuation-detail-aisc.png`，移除 `14-gold-valuation-detail-epu.png`） |
+| 金价走势（现货黄金） | `market='现货黄金 XAU'; unit='美元/盎司'; text='3,607.11'; change='+7.79  +0.22%'; range='分时 · 07:00–16:04 · 545 个点'; baseline=3599.32; source='新浪财经 · 现货黄金 XAU/USD（美元/盎司）'; badge='实时 · 现货黄金'`；近1月 23 / 近1年 259（4,484.54 → 3,609.76）/ 近10年 2,591（1,135.08 → 3,609.76）/ 全部 5,185 点（2006-12-25 起，620.75 起），切回分时恢复 545 点与昨收 |
+| 金价走势（沪金主连） | `market='沪金主连 AU'; unit='元/克'; text='778.56'; change='+0.24  +0.03%'; range='分时 · 21:00–14:59 · 557 个点'; baseline=778.32; source='新浪财经 · 沪金主连 AU0（元/克）'; badge='实时 · 沪金主连'; snapshot='沪金主连  778.56 元/克  +0.03%'`；近1月 22 交易日、近1年 243 交易日；切回现货恢复 545 点 |
+| 黄金估值 | `verdict='黄金估值综合温度 37.3° · 偏冷 · 低估（11/11 项指标可用）'; date='估值数据截至 2026-12-23'; rows=11; available=11/11`；各指标值与分位 / 热度 / 有效权重 / 贡献见上表；卡片 role 文案逐项核对（含「越高越冷 · 权重 2%」「越高越冷 · 权重 3%」「越高越热 · 权重 15%」）；弹窗 3 类（美债实际利率、金价 / 开采成本 AISC、全球央行净购金）正常，`metricCharts=1` |
+| 金价温度计 | `score='37.3°'; zone='偏冷 · 低估'; verdict='金价偏冷 · 估值偏低'; components=11; historyPoints=2334; historyRange='2017-12 至 2026-12  ·  2,334 个交易日'; coldThreshold='40°'`；历史末点 = 当前温度（`matchesCurrent=True`）；观察区间 近5年 1,293（最高 64.3° · 最低 15.1° · 均值 44.6°）/ 近10年 2,334 / 全部 2,334 |
+| 刷新 | `done=True; badge='实时 · 现货黄金'; price='3,607.11'; range='分时 · 07:00–16:04 · 545 个点'; valuationRows=11/11; temp='37.3°'; historyPoints=2334; error=''; notice=''` |
+| 窄屏 1240×820 | 黄金页、估值（11 卡 3 列）、估值详情弹窗、温度计与历史温度图完整显示（`13-narrow-gold*.png`）；`valuationRows=11/11; temp='37.3°'; historyPoints=2334; coldThreshold='40°'` |
+| 回归 | 债券页：债市温度计 82.8°（过热 · 高估），股债性价比 6.11%（近10年分位 85%，股票性价比高）；红利页：估值数据截至 2026-12-22，综合温度 78.3°（偏热 · 高估），中证红利低波估值弹窗 72.3°，刷新 `withData=6/6; live=0/6`，提示“有 4 只红利指数未更新成功，已保留最近一次可用数据”（中证接口限流，不影响估值与温度） |
+
+### 已知说明（v1.20.0）
+
+- **AISC 数据源**：WGC 官方 Goldhub 的 AISC 图表端点（`fsapi-secure.gold.org/api/productioncosts/v13/charts/aisc`）需登录（401），`fsapi.gold.org` 版 403/404；本轮使用第三方 t-goldream.com 转发的同一 WGC / Metals Focus 季度序列（`cost-aisc`，58 季，2012Q1–2026Q2）与页面最新季度绝对值（2026Q2 1,929.54 美元/盎司）还原绝对水平，已与 WGC 新闻（Q1 2026 $1,785、Q2 2026 $1,930 纪录）及年度表（2012 均值 999.3 … 2026 均值 1,859.9）交叉验证一致。该站为第三方转发站，若中断或改版，AISC 将按 GoldSession 缓存容错保留旧值并按陈旧规则处理，需要时更换数据源。转换公式：`base(Q1 2012) = latest / (1 + lastPct/100)`（926.80），各季 `round(base × (1 + pct/100), 2)`。
+- **COMEX 铜**：新浪 `HG` 报价为美分/磅（本次最新 544.85 美分/磅），代码 ÷100 换算为 5.4485 美元/磅后计算金铜比；东方财富 `101.HG00Y` 回退源直接为美元/磅。金铜比口径为 黄金（美元/盎司）÷ 铜（美元/磅），数值为 660 量级，与 v1.18.0 东财口径一致；分位与热度对统一单位缩放不敏感。
+- **未分配 7% 权重**：当前 `AssignedWeightTotal = 0.93`、`UnassignedWeight = 0.07`，十一项权重合计 93%，温度按已分配权重重归一化；后续用户确定剩余 7% 的归属时，修改 `GoldValuationAnalytics` 中对应权重常量与 `AssignedWeightTotal`，并同步 `GoldTests`、`GoldView.xaml` 与文档中的说明即可。
+- **口径提示**：央行净购金与 GPR 为反向计分（值越高温度越低），仅代表按用户模型设定的配置含义，不构成因果判断；所有温度与分位为相对历史分位指标，不构成黄金价格预测或投资建议。
+- 新浪财经为公开期货行情转发接口，Tradingster 为 CFTC COT 二手整理，SPDR GLD 为美国最大黄金 ETF 的代理口径，沪金主连为连续主力合约（换月不连续）；数据时点、频率与陈旧规则同 v1.19.0。
+
+---
+
+# 历史验收记录 · v1.19.0
 
 验收时间：2026-12-23（北京时间 14:22–14:23，盘中）  
 验收构建：`dist\BondWeather.exe`，63,401,277 字节  

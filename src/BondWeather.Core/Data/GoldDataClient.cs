@@ -13,13 +13,15 @@ namespace BondWeather.Core.Data;
 /// <summary>
 /// Public data sources behind the 黄金 page:
 ///  - 金价 (spot gold XAU/USD 分时 + 日线) and 沪金主连 (SHFE gold futures AU0, 分时 + 日线),
-///    plus WTI 原油 / 现货白银: 新浪财经公开期货行情接口（东方财富行情接口作日线 / 分时回退）.
+///    plus WTI 原油 / COMEX 铜: 新浪财经公开期货行情接口（东方财富行情接口作日线 / 分时回退）.
 ///  - 美元指数: 美联储 H.10 名义广义美元指数（与 FRED DTWEXBGS 同源；东方财富 DXY 作回退）.
 ///  - 美债实际利率: US Treasury "Daily Treasury Real Yield Curve Rates" (10 YR).
 ///  - 全球央行净购金: World Gold Council supply &amp; demand statistics (quarterly central bank demand, tonnes).
-///  - 美国 EPU: PolicyUncertainty.com US monthly News-Based Policy Uncertainty Index.
 ///  - 全球地缘政治风险 GPR: Caldara &amp; Iacoviello monthly GPR workbook.
 ///  - 美国 CPI: IMF data API (IMF.STA CPI, USA total index, monthly).
+///  - 全球金矿平均 AISC: World Gold Council / Metals Focus quarterly global average all-in
+///    sustaining cost (USD/oz), as republished by the t-goldream production-cost data API
+///    (the WGC Goldhub chart endpoint itself requires a login).
 ///  - 黄金 ETF 资金流: SPDR Gold Shares historical archive (daily tonnes, aggregated to monthly net flows).
 ///  - CFTC 投机净多头: CFTC Commitments of Traders (COMEX gold 088691, legacy futures only),
 ///    weekly net non-commercial positioning as published by Tradingster.
@@ -30,7 +32,7 @@ public sealed class GoldDataClient
     public const string ShanghaiGoldSecId = "113.aum";
     private const string DollarIndexSecId = "100.UDI";
     private const string WtiSecId = "102.CL00Y";
-    private const string SilverSecId = "122.XAG";
+    private const string CopperSecId = "101.HG00Y";
 
     // 新浪财经公开行情（主源）：全球期货日线 / 分时、国内期货日线 / 分时
     private const string SinaGlobalDailyUrl =
@@ -43,7 +45,7 @@ public sealed class GoldDataClient
         "https://stock2.finance.sina.com.cn/futures/api/jsonp.php/var%20t=/InnerFuturesNewService.getMinLine?symbol={0}";
     private const string SinaReferer = "https://finance.sina.com.cn/";
     private const string SinaGoldSymbol = "XAU";
-    private const string SinaSilverSymbol = "XAG";
+    private const string SinaCopperSymbol = "HG";
     private const string SinaWtiSymbol = "CL";
     private const string SinaShanghaiGoldSymbol = "AU0";
 
@@ -59,12 +61,13 @@ public sealed class GoldDataClient
     private const string TreasuryRealYieldUrl =
         "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{0}/all?type=daily_treasury_real_yield_curve&field_tdr_date_value={0}&page&_format=csv";
 
-    private const string UsEpuUrl = "https://www.policyuncertainty.com/media/US_Policy_Uncertainty_Data.csv";
     private const string WgcSupplyDemandPageUrl = "https://www.gold.org/goldhub/data/gold-supply-and-demand-statistics";
     private const string WgcSupplyDemandFallbackUrl = "https://fsapi.gold.org/api/v11/charts/supply-and-demand/44";
     private const string GprWorkbookUrl = "https://www.matteoiacoviello.com/gpr_files/data_gpr_export.xls";
     private const string ImfUsCpiUrl =
         "https://api.imf.org/external/sdmx/2.1/data/IMF.STA,CPI/USA.CPI._T.IX.M?startPeriod=1990-01";
+    private const string TgdAiscSeriesUrl = "https://t-goldream.com/api/gold-data/series?ids=210&range=MAX&mode=pct";
+    private const string TgdAiscPageUrl = "https://t-goldream.com/gold-production-cost";
     private const string SpdrGldArchiveUrl =
         "https://api.spdrgoldshares.com/api/v1/historical-archive?product=gld&exchange=NYSE&lang=en";
     private const string TradingsterCftcUrl = "https://www.tradingster.com/cot/legacy-futures/088691";
@@ -106,23 +109,41 @@ public sealed class GoldDataClient
     public async Task<List<GoldIndicatorPoint>> GetWtiOilAsync(CancellationToken ct = default)
         => ToIndicators(await GetSinaDailyAsync(SinaWtiSymbol, WtiSecId, ct));
 
-    public async Task<List<GoldIndicatorPoint>> GetSilverAsync(CancellationToken ct = default)
-        => ToIndicators(await GetSinaDailyAsync(SinaSilverSymbol, SilverSecId, ct));
+    /// <summary>
+    /// COMEX copper futures in USD per pound. 新浪财经 quotes HG in US cents per pound
+    /// (e.g. 544.85 = $5.4485/lb), so its closes are divided by 100; the 东方财富 fallback
+    /// (101.HG00Y) is already in USD per pound.
+    /// </summary>
+    public async Task<List<GoldIndicatorPoint>> GetCopperAsync(CancellationToken ct = default)
+    {
+        var sina = await TryGetSinaDailyAsync(SinaCopperSymbol, ct);
+        if (sina.Count > 0)
+            return sina.Where(p => p.Close / 100.0 > 0)
+                .Select(p => new GoldIndicatorPoint(p.Date, p.Close / 100.0))
+                .ToList();
+        return ToIndicators(await GetKlineAsync(CopperSecId, ct));
+    }
 
     private async Task<List<GoldPricePoint>> GetSinaDailyAsync(string symbol, string fallbackSecId, CancellationToken ct)
+    {
+        var sina = await TryGetSinaDailyAsync(symbol, ct);
+        if (sina.Count > 0) return sina;
+        return await GetKlineAsync(fallbackSecId, ct);
+    }
+
+    private async Task<List<GoldPricePoint>> TryGetSinaDailyAsync(string symbol, CancellationToken ct)
     {
         try
         {
             var url = string.Format(CultureInfo.InvariantCulture, SinaGlobalDailyUrl, symbol);
             var script = await GetStringAsync(url, SinaReferer, ct);
-            var points = ParseSinaDaily(script);
-            if (points.Count > 0) return points;
+            return ParseSinaDaily(script);
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
-            // 回退到东方财富日线。
+            // Caller decides whether to fall back to 东方财富.
+            return [];
         }
-        return await GetKlineAsync(fallbackSecId, ct);
     }
 
     private async Task<List<GoldPricePoint>> GetSinaInnerDailyAsync(string symbol, string fallbackSecId, CancellationToken ct)
@@ -544,34 +565,79 @@ public sealed class GoldDataClient
             .ToList();
     }
 
-    // -------------------------------------------------------------- 美国 EPU ---
-    public async Task<List<GoldIndicatorPoint>> GetUsEpuAsync(CancellationToken ct = default)
+    // ------------------------------------- 全球金矿平均 AISC（WGC / Metals Focus）---
+    public async Task<List<GoldIndicatorPoint>> GetGoldAiscAsync(CancellationToken ct = default)
     {
-        var csv = await GetStringAsync(UsEpuUrl, null, ct);
-        var points = ParseUsEpuCsv(csv);
+        var json = await GetStringAsync(TgdAiscSeriesUrl, TgdAiscPageUrl, ct);
+        string html;
+        try
+        {
+            html = await GetStringAsync(TgdAiscPageUrl, null, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            html = "";
+        }
+        var points = ParseGoldAiscSeries(json, html);
         if (points.Count == 0)
-            throw new InvalidOperationException("美国 EPU 数据源没有返回可用数据。");
+            throw new InvalidOperationException("世界黄金协会（WGC）全球金矿平均 AISC 数据没有返回可用数据。");
         return points;
     }
 
-    /// <summary>Parse the PolicyUncertainty.com US monthly News-Based EPU CSV.</summary>
-    public static List<GoldIndicatorPoint> ParseUsEpuCsv(string csv)
+    /// <summary>
+    /// Parse the t-goldream gold-data series API payload for "cost-aisc": points are
+    /// [yyyy-MM-dd, cumulative % change vs Q1 2012] (58 quarters since 2012Q1).
+    /// </summary>
+    public static List<(DateTime Date, double Pct)> ParseAiscSeriesPoints(string json)
     {
-        var result = new List<GoldIndicatorPoint>();
-        if (string.IsNullOrWhiteSpace(csv)) return result;
-        var lines = csv.Split('\n');
-        foreach (var raw in lines.Skip(1))
+        var result = new List<(DateTime Date, double Pct)>();
+        if (string.IsNullOrWhiteSpace(json)) return result;
+        JsonDocument document;
+        try
         {
-            var line = raw.Trim().TrimStart('\uFEFF');
-            if (line.Length == 0) continue;
-            var parts = line.Split(',');
-            if (parts.Length < 3) continue;
-            if (!int.TryParse(parts[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var year)) continue;
-            if (!int.TryParse(parts[1].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var month)) continue;
-            if (year < 1900 || year > 2200 || month < 1 || month > 12) continue;
-            if (!double.TryParse(parts[2].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var value)) continue;
-            if (double.IsNaN(value) || double.IsInfinity(value) || value <= 0) continue;
-            result.Add(new GoldIndicatorPoint(new DateTime(year, month, 1), value));
+            document = JsonDocument.Parse(json);
+        }
+        catch (JsonException)
+        {
+            return result;
+        }
+        using var _ = document;
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object) return result;
+        if (!root.TryGetProperty("series", out var seriesArray) || seriesArray.ValueKind != JsonValueKind.Array)
+            return result;
+        JsonElement chosen = default;
+        foreach (var item in seriesArray.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object) continue;
+            var slug = item.TryGetProperty("slug", out var slugElement) && slugElement.ValueKind == JsonValueKind.String
+                ? slugElement.GetString() ?? ""
+                : "";
+            if (chosen.ValueKind != JsonValueKind.Object) chosen = item;
+            if (string.Equals(slug, "cost-aisc", StringComparison.OrdinalIgnoreCase))
+            {
+                chosen = item;
+                break;
+            }
+        }
+        if (chosen.ValueKind != JsonValueKind.Object) return result;
+        if (!chosen.TryGetProperty("points", out var points) || points.ValueKind != JsonValueKind.Array) return result;
+        foreach (var row in points.EnumerateArray())
+        {
+            if (row.ValueKind != JsonValueKind.Array) continue;
+            var cells = row.EnumerateArray().ToList();
+            if (cells.Count < 2) continue;
+            if (cells[0].ValueKind != JsonValueKind.String) continue;
+            if (!DateTime.TryParseExact(cells[0].GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out var date)) continue;
+            double pct;
+            if (cells[1].ValueKind == JsonValueKind.Number) pct = cells[1].GetDouble();
+            else if (cells[1].ValueKind == JsonValueKind.String &&
+                     double.TryParse(cells[1].GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
+                pct = parsed;
+            else continue;
+            if (double.IsNaN(pct) || double.IsInfinity(pct) || pct < -100 || pct > 100000) continue;
+            result.Add((date.Date, pct));
         }
         return result
             .GroupBy(x => x.Date.Date)
@@ -580,7 +646,70 @@ public sealed class GoldDataClient
             .ToList();
     }
 
-    // ------------------------------------------------- 全球央行净购金（WGC） ---
+    /// <summary>
+    /// Parse the latest quarter and global average AISC (USD/oz) from the production-cost
+    /// page's quarterly table (first row, e.g. Q2 2026 → 1,929.54).
+    /// </summary>
+    public static (DateTime QuarterEnd, double Value) ParseAiscLatestQuarter(string html)
+    {
+        if (string.IsNullOrWhiteSpace(html)) return (default, 0);
+        var match = Regex.Match(html, @"<td>\s*Q([1-4])\s+(\d{4})\s*</td>\s*<td[^>]*>\s*([0-9][0-9,]*\.?[0-9]*)\s*</td>",
+            RegexOptions.IgnoreCase);
+        if (!match.Success) return (default, 0);
+        if (!int.TryParse(match.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var quarter)) return (default, 0);
+        if (!int.TryParse(match.Groups[2].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var year)) return (default, 0);
+        if (year < 2000 || year > 2200 || quarter < 1 || quarter > 4) return (default, 0);
+        if (!double.TryParse(match.Groups[3].Value.Replace(",", ""), NumberStyles.Float, CultureInfo.InvariantCulture, out var value)) return (default, 0);
+        if (double.IsNaN(value) || double.IsInfinity(value) || value <= 0) return (default, 0);
+        var month = quarter * 3;
+        return (new DateTime(year, month, DateTime.DaysInMonth(year, month)), value);
+    }
+
+    /// <summary>Parse the "最新季度AISC" headline value from the production-cost page.</summary>
+    public static double ParseAiscHeadlineValue(string html)
+    {
+        if (string.IsNullOrWhiteSpace(html)) return 0;
+        var match = Regex.Match(html,
+            @"最新季度AISC\s*</span>\s*<span[^>]*>\s*\$?\s*([0-9][0-9,]*\.?[0-9]*)",
+            RegexOptions.IgnoreCase);
+        if (!match.Success) return 0;
+        if (!double.TryParse(match.Groups[1].Value.Replace(",", ""), NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+            return 0;
+        return double.IsNaN(value) || double.IsInfinity(value) || value <= 0 ? 0 : value;
+    }
+
+    /// <summary>
+    /// Rebuild absolute quarterly AISC levels from the cumulative-% series and the latest
+    /// quarter's value: base(Q1 2012) = latest ÷ (1 + last %); each level = base × (1 + %).
+    /// Returns an empty list when the page and the API disagree on the latest quarter or
+    /// the implied base is implausible.
+    /// </summary>
+    public static List<GoldIndicatorPoint> ParseGoldAiscSeries(string seriesJson, string pageHtml)
+    {
+        var result = new List<GoldIndicatorPoint>();
+        var raw = ParseAiscSeriesPoints(seriesJson);
+        if (raw.Count == 0) return result;
+        var latest = ParseAiscLatestQuarter(pageHtml);
+        if (latest.Value <= 0)
+        {
+            var headline = ParseAiscHeadlineValue(pageHtml);
+            if (headline <= 0) return result;
+            latest = (raw[^1].Date, headline);
+        }
+        var match = raw.FirstOrDefault(p => p.Date.Date == latest.QuarterEnd.Date);
+        if (match.Date == default) return result;
+        var baseValue = latest.Value / (1.0 + match.Pct / 100.0);
+        if (double.IsNaN(baseValue) || double.IsInfinity(baseValue) || baseValue < 200 || baseValue > 5000) return result;
+        foreach (var point in raw)
+        {
+            var value = Math.Round(baseValue * (1.0 + point.Pct / 100.0), 2);
+            if (double.IsNaN(value) || double.IsInfinity(value) || value <= 0) continue;
+            result.Add(new GoldIndicatorPoint(point.Date.Date, value));
+        }
+        return result;
+    }
+
+    // ------------------------------------------------------------ 地缘风险 GPR ---
     public async Task<List<GoldIndicatorPoint>> GetGlobalCentralBankDemandAsync(CancellationToken ct = default)
     {
         string? endpoint = null;
