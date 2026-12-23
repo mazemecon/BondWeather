@@ -1,4 +1,4 @@
-# 从源码重建 BondWeather v1.21.0
+# 从源码重建 BondWeather v1.22.0
 
 本文说明如何从本仓库重新编译出与发布版**完全一致**的完整 Windows 单文件 exe。
 
@@ -7,9 +7,9 @@
 | 项目 | 值 |
 | --- | --- |
 | 输出文件 | `dist\BondWeather.exe` |
-| 版本 | 1.21.0（FileVersion 1.21.0.0） |
-| 大小 | **63,403,474 字节** |
-| SHA-256 | `0335B2D457F4A2DC7ECCA510B3F354E275F3757212EA538559B8D18BE41D29DD` |
+| 版本 | 1.22.0（FileVersion 1.22.0.0） |
+| 大小 | **63,403,477 字节** |
+| SHA-256 | `971A2402432AEC64ABFE2F9C8012AA5FBA6F2378E9B95C395024F6DF05BFE87B` |
 | 运行环境 | Windows 10/11 x64；自包含，目标电脑无需安装 .NET |
 
 > 仓库不提交约 63 MB 的编译产物 exe；它由源码按固定 SDK 与固定发布参数可复现地生成。
@@ -65,7 +65,7 @@ dotnet publish .\src\BondWeather.App\BondWeather.App.csproj `
   -p:IncludeNativeLibrariesForSelfExtract=true `
   -p:EnableCompressionInSingleFile=true `
   -p:DebugType=None -p:DebugSymbols=false `
-  -p:Version=1.21.0 -p:FileVersion=1.21.0.0 `
+  -p:Version=1.22.0 -p:FileVersion=1.22.0.0 `
   -o .\dist --nologo -v minimal
 ```
 
@@ -81,11 +81,11 @@ Get-FileHash .\dist\BondWeather.exe -Algorithm SHA256
 应得到：
 
 ```text
-Length  63403474
-Hash    0335B2D457F4A2DC7ECCA510B3F354E275F3757212EA538559B8D18BE41D29DD
+Length  63403477
+Hash    971A2402432AEC64ABFE2F9C8012AA5FBA6F2378E9B95C395024F6DF05BFE87B
 ```
 
-v1.21.0 的最终产物在删除 `bin/obj` 与旧 `dist\BondWeather.exe` 后连续做了两次干净构建（`build.ps1 -SkipTests`，`dotnet test -c Release` 另行 86 项全部通过），两次均为 **63,403,474 字节**、SHA-256 `0335B2D457F4A2DC7ECCA510B3F354E275F3757212EA538559B8D18BE41D29DD`，完全一致。两次构建都在同一路径下进行，未做“另一路径源码副本”的交叉验证。构建前需关闭仍在运行的 `BondWeather.exe`，否则 `dist\BondWeather.exe` 被占用会导致 `MSB4018`。历史记录：v1.20.0 在清理 `bin/obj` 后两次干净构建均为 63,403,606 字节 / `C62075B7…4CEDD018`；v1.19.0 为增量构建 63,401,277 字节 / `6B743C2F…18F3CBB1`（未做两次干净构建复核）；v1.18.0 删除全部 `bin/obj` 后连续两次干净构建均为 63,308,843 字节 / `89841DB7…B231D2A99`；v1.18.0 之前的各版本亦均为两次干净构建一致。如遇哈希不符，请先确认 `obj` 已删除、SDK 为 9.0.302、`global.json` 与 `Directory.Build.props` 未被改动。
+v1.22.0 的最终产物在删除 `bin/obj` 与旧 `dist\BondWeather.exe` 后连续做了两次干净构建（`build.ps1 -SkipTests`，`dotnet test -c Release` 另行 86 项全部通过），两次均为 **63,403,477 字节**、SHA-256 `971A2402432AEC64ABFE2F9C8012AA5FBA6F2378E9B95C395024F6DF05BFE87B`，完全一致。两次构建都在同一路径下进行，未做“另一路径源码副本”的交叉验证。构建前需关闭仍在运行的 `BondWeather.exe`，否则 `dist\BondWeather.exe` 被占用会导致 `MSB4018`。历史记录：v1.21.0 为 63,403,474 字节 / `0335B2D4…41D29DD`；v1.20.0 在清理 `bin/obj` 后两次干净构建均为 63,403,606 字节 / `C62075B7…4CEDD018`；v1.19.0 为增量构建 63,401,277 字节 / `6B743C2F…18F3CBB1`（未做两次干净构建复核）；v1.18.0 删除全部 `bin/obj` 后连续两次干净构建均为 63,308,843 字节 / `89841DB7…B231D2A99`；v1.18.0 之前的各版本亦均为两次干净构建一致。如遇哈希不符，请先确认 `obj` 已删除、SDK 为 9.0.302、`global.json` 与 `Directory.Build.props` 未被改动。
 
 > 注意：**同一目录在改过源码后直接增量重建，可能与全新构建的哈希不同**（旧 `obj` 中的中间产物被复用）。校验哈希前请先删除 `src`、`tests` 下的 `bin` 与 `obj`（或直接从干净的 Git 克隆构建）；`build.ps1` 在 git 克隆的干净目录中运行即等价于全新构建。
 
@@ -94,7 +94,7 @@ v1.21.0 的最终产物在删除 `bin/obj` 与旧 `dist\BondWeather.exe` 后连�
 - `global.json`：固定 SDK 9.0.302。
 - `Directory.Build.props`：`Deterministic=true`、`ContinuousIntegrationBuild=true`。
 - `Directory.Build.props`：`IncludeSourceRevisionInInformationalVersion=false`，不把本地 Git 提交号嵌入程序集；否则同一份源码在克隆仓库后构建会得到不同哈希。
-- 项目文件的版本号固定为 `1.21.0` / `1.21.0.0`（`build.ps1`、`BondWeather.App.csproj`、`MainWindow.xaml` 的侧栏版本行）。
+- 项目文件的版本号固定为 `1.22.0` / `1.22.0.0`（`build.ps1`、`BondWeather.App.csproj`、`MainWindow.xaml` 的侧栏版本行）。
 - 发布参数固定：`Release`、`win-x64`、`self-contained`、单文件、包含原生库自解压、压缩、`DebugType=None`、`DebugSymbols=false`。
 - `BondWeather.Core` 中 `ChinaMoneyClient` 的期限匹配正则使用普通 `static readonly Regex`，**不使用** `[GeneratedRegex]` 源生成器（后者的生成类型名会让不同构建的二进制不一致）。
 - 构建前不要手工编辑生成的 `obj`，并先删除 `src`、`tests` 下的 `bin`/`obj`；Git 克隆本身就是干净的（`bin/obj` 被 `.gitignore` 忽略）。增量重建（复用旧 `obj`）不保证与全新构建一致。
@@ -106,7 +106,7 @@ v1.21.0 的最终产物在删除 `bin/obj` 与旧 `dist\BondWeather.exe` 后连�
 ## 可选的源码维护脚本
 
 - `tools/refresh_seed.py`：仅开发者使用，需要 Python 3 + 网络；从中国货币网抓取最新债券基础资料并写入 `src\BondWeather.Core\Data\bond_meta_seed.json.gz`。**重新发版前如不需要更新种子数据，请不要运行它**，否则嵌入的静态资料变化会改变 exe 哈希。
-- 应用内的行情、指数、红利指数（日线 / 分时 / 估值）与 10 年国债收益率在运行时联网获取，并缓存到 `%LOCALAPPDATA%\BondWeather\cache\`，不参与编译。红利估值原始数据（PE / PB / 股息率 / ROE）来自易方达指数直通车公开文件（`cdn.efunds.com.cn`），标普红利低波50 来自数息路公开接口（`xushilu.com`），均在 `DividendSession.RefreshValuationsCoreAsync` 中抓取并写入 `dividend-valuations.json` 缓存。黄金板块（v1.21.0）：现货黄金 XAU 与沪金主连 AU0 的日线 / 分时、WTI 原油、COMEX 铜 HG 来自新浪财经公开期货行情接口（东方财富 `122.XAU` / `113.aum` / `102.CL00Y` / `101.HG00Y` 为回退；新浪 HG 报价为美分/磅，代码内 ÷100 换算为美元/磅），美债实际利率来自美国财政部按年 CSV，美元指数来自美联储 H.10 `FRB_h10_xml.zip`（名义广义美元指数），全球央行净购金来自世界黄金协会 WGC Supply & Demand，GPR 来自 Caldara & Iacoviello 月度 `.xls`，美国 CPI 来自 IMF SDMX API，全球金矿季度平均 AISC 来自 WGC / Metals Focus 序列（经 t-goldream.com 转发的 `cost-aisc` 系列 + 页面最新季度绝对值，2012Q1 起 58 季；WGC 官方 Goldhub 图表接口需登录），黄金 ETF 资金流来自 SPDR Gold Shares 历史持仓 `.xlsx`，CFTC 投机净多头来自 Tradingster 整理的 CFTC COT，均在 `GoldSession` 中抓取并写入 `gold-inputs.json` 缓存。
+- 应用内的行情、指数、红利指数（日线 / 分时 / 估值）与 10 年国债收益率在运行时联网获取，并缓存到 `%LOCALAPPDATA%\BondWeather\cache\`，不参与编译。红利估值原始数据（PE / PB / 股息率 / ROE）来自易方达指数直通车公开文件（`cdn.efunds.com.cn`），标普红利低波50 来自数息路公开接口（`xushilu.com`），均在 `DividendSession.RefreshValuationsCoreAsync` 中抓取并写入 `dividend-valuations.json` 缓存。黄金板块（v1.22.0）：现货黄金 XAU 与沪金主连 AU0 的日线 / 分时、WTI 原油、COMEX 铜 HG 来自新浪财经公开期货行情接口（东方财富 `122.XAU` / `113.aum` / `102.CL00Y` / `101.HG00Y` 为回退；新浪 HG 报价为美分/磅，代码内 ÷100 换算为美元/磅），美债实际利率来自美国财政部按年 CSV，美元指数来自美联储 H.10 `FRB_h10_xml.zip`（名义广义美元指数），全球央行净购金来自世界黄金协会 WGC Supply & Demand，GPR 来自 Caldara & Iacoviello 月度 `.xls`，美国 CPI 来自 IMF SDMX API，全球金矿季度平均 AISC 来自 WGC / Metals Focus 序列（经 t-goldream.com 转发的 `cost-aisc` 系列 + 页面最新季度绝对值，2012Q1 起 58 季；WGC 官方 Goldhub 图表接口需登录），黄金 ETF 资金流来自 SPDR Gold Shares 历史持仓 `.xlsx`，CFTC 投机净多头来自 Tradingster 整理的 CFTC COT，均在 `GoldSession` 中抓取并写入 `gold-inputs.json` 缓存。
 
 ## 自动界面验收（可选）
 
@@ -114,7 +114,7 @@ v1.21.0 的最终产物在删除 `bin/obj` 与旧 `dist\BondWeather.exe` 后连�
 .\dist\BondWeather.exe --screenshots .\artifacts\shots
 ```
 
-该开关只用于 QA：真实启动 WPF 界面、加载实时数据、截图并运行交互检查后退出（含红利板块的六只分时指数卡、卡片详情弹窗的 分时/近1月/近3月/近6月/近1年/近3年/近5年/近10年/全部 区间切换、小于一年区间隐藏“年化收益”卡片、估值板块 8 列（股息率 / PE / PB / ROE / 股债利差 / 估值位置 / 年线偏离率）、点击估值行打开的“各指标百分位与历史曲线”详情弹窗（含 ROE、纵轴不显示数字、右上角 近1年 / 近3年 / 近5年 / 近10年 / 全部 历史曲线观察区间切换）、红利温度计的七项权重与六只指数各自的历史温度曲线卡片、点击指数温度卡片打开的历史温度弹窗（观察区间 近5年 / 近10年 / 全部）、债市温度计历史走势观察区间（近5年 / 近10年 / 全部）、两个温度计的自定义寒冷刻度线滑块（刻度线以下蓝色显示）、黄金板块（金价走势“金价市场” chips 在现货黄金 XAU/USD 与沪金主连 AU0 之间切换及各自分时 / 历史区间、三层十一项黄金估值指标（权重合计 100% 并按权重从高到低排列：实际利率 20%、金价 / 开采成本 AISC 20%、美元指数 15%、金油比 / 金铜比 / 长期趋势偏离度各 10%、实际价格分位 5%、GPR 3%、CFTC 3%、全球央行净购金 2%、ETF 2%，含央行净购金与 GPR 反向计分）与历史曲线弹窗（含 AISC 与央行净购金示例，近1年 / 近3年 / 近5年 / 近10年 / 全部）、金价温度计与历史温度走势（近5年 / 近10年 / 全部）、寒冷刻度线滑块）、刷新与 1240×820 窄屏检查）。日志写入输出目录的 `runner.log`（v1.21.0 输出 77 张 PNG + `runner.log` + `qa-drawdown.csv`）。不传此参数时不产生任何截图或 QA 日志。由于每月晴雨、红利指数（日线、实时报价与分时）、红利估值（易方达指数直通车 / 数息路）与 10 年收益率需要联网抓取公开接口，建议在联网环境下运行；黄金板块需要访问新浪财经、美联储、美国财政部、WGC、GPR、IMF、SPDR、Tradingster 与 t-goldream.com（AISC 转发）等公开数据源。QA 结束时会把寒冷刻度线恢复为默认 40° 并写回本机 `settings.json`。
+该开关只用于 QA：真实启动 WPF 界面、加载实时数据、截图并运行交互检查后退出（含红利板块的六只分时指数卡、卡片详情弹窗的 分时/近1月/近3月/近6月/近1年/近3年/近5年/近10年/全部 区间切换、小于一年区间隐藏“年化收益”卡片、估值板块 8 列（股息率 / PE / PB / ROE / 股债利差 / 估值位置 / 年线偏离率）、点击估值行打开的“各指标百分位与历史曲线”详情弹窗（含 ROE、纵轴不显示数字、右上角 近1年 / 近3年 / 近5年 / 近10年 / 全部 历史曲线观察区间切换）、红利温度计的七项权重与六只指数各自的历史温度曲线卡片、点击指数温度卡片打开的历史温度弹窗（观察区间 近5年 / 近10年 / 全部）、债市温度计历史走势观察区间（近5年 / 近10年 / 全部）、两个温度计的自定义寒冷刻度线滑块（刻度线以下蓝色显示）、黄金板块（金价走势“金价市场” chips 在现货黄金 XAU/USD 与沪金主连 AU0 之间切换及各自分时 / 历史区间、三层十一项黄金估值指标（权重合计 100% 并按权重从高到低排列：金价 / 开采成本 AISC 30%、美元指数 15%、实际利率 10%、金油比 / 金铜比 / 长期趋势偏离度各 10%、实际价格分位 5%、GPR 3%、CFTC 3%、全球央行净购金 2%、ETF 2%，含央行净购金与 GPR 反向计分）与历史曲线弹窗（含 AISC 与央行净购金示例，近1年 / 近3年 / 近5年 / 近10年 / 全部）、金价温度计与历史温度走势（近5年 / 近10年 / 全部）、寒冷刻度线滑块）、刷新与 1240×820 窄屏检查）。日志写入输出目录的 `runner.log`（v1.22.0 输出 77 张 PNG + `runner.log` + `qa-drawdown.csv`）。不传此参数时不产生任何截图或 QA 日志。由于每月晴雨、红利指数（日线、实时报价与分时）、红利估值（易方达指数直通车 / 数息路）与 10 年收益率需要联网抓取公开接口，建议在联网环境下运行；黄金板块需要访问新浪财经、美联储、美国财政部、WGC、GPR、IMF、SPDR、Tradingster 与 t-goldream.com（AISC 转发）等公开数据源。QA 结束时会把寒冷刻度线恢复为默认 40° 并写回本机 `settings.json`。
 
 ## 常见问题
 

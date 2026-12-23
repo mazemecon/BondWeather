@@ -248,14 +248,14 @@ public class GoldTests
         Assert.Equal(GoldValuationAnalytics.AssignedWeightTotal, sum, 10);
         Assert.Equal(0.0, GoldValuationAnalytics.UnassignedWeight, 10);
         Assert.Equal(1.0, sum + GoldValuationAnalytics.UnassignedWeight, 10);
-        Assert.Equal(0.20, GoldValuationAnalytics.RealYieldWeight, 10);
+        Assert.Equal(0.10, GoldValuationAnalytics.RealYieldWeight, 10);
         Assert.Equal(0.15, GoldValuationAnalytics.DollarIndexWeight, 10);
         Assert.Equal(0.10, GoldValuationAnalytics.GoldOilWeight, 10);
         Assert.Equal(0.02, GoldValuationAnalytics.CentralBankWeight, 10);
         Assert.Equal(0.03, GoldValuationAnalytics.GeopoliticalRiskWeight, 10);
         Assert.Equal(0.10, GoldValuationAnalytics.GoldCopperWeight, 10);
         Assert.Equal(0.05, GoldValuationAnalytics.RealGoldPriceWeight, 10);
-        Assert.Equal(0.20, GoldValuationAnalytics.GoldAiscRatioWeight, 10);
+        Assert.Equal(0.30, GoldValuationAnalytics.GoldAiscRatioWeight, 10);
         Assert.Equal(0.02, GoldValuationAnalytics.EtfFlowWeight, 10);
         Assert.Equal(0.03, GoldValuationAnalytics.CftcWeight, 10);
         Assert.Equal(0.10, GoldValuationAnalytics.TrendDeviationWeight, 10);

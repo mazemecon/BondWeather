@@ -1,260 +1,255 @@
-[16:56:58.237] startup args=[--screenshots | artifacts\qa_v1210] screenshot=artifacts\qa_v1210
-[16:56:59.457] clock tick 16:56:59
-[16:57:00.602] Loaded
-[16:57:56.505] InitializeAsync completed
-[16:57:56.509] ScreenshotRunner entered
-[16:57:57.518] clock tick 16:57:57
-[16:57:58.532] clock tick 16:57:58
-[16:57:59.542] clock tick 16:57:59
-[16:58:00.041] clock after initial settle=16:57:59
-[16:58:00.603] clock tick 16:58:00
-[16:58:01.236] QA initial load marketBusy=False; historyBusy=False; valuationBusy=False; thermometer=True; score=82.8; zone='过热 · 高估'; verdict='债市过热 · 估值高估'; components=4; historyPoints=2500; historyRange='2016-12 至 2026-12  ·  2,500 个交易日'; historyStats='区间最高 99.0°（2024-01-10）  ·  最低 21.1°（2018-02-28）  ·  均值 68.3°'; equity=True; spread='6.11%'; spreadPct='近10年分位 85%'; spreadZone='股票性价比高'; error=''
-[16:58:01.661] QA header market badge='实时快照'; snapshot='数据源快照  2026-12-23 16:56:53'; fetched='本机快照  2026-12-23 16:57:02'; visibleBlocks=303; coverageRemoved=True; marketSubtitleRemoved=True
-[16:58:01.788] clock tick 16:58:01
-[16:58:02.696] QA interactions start
-[16:58:02.805] clock tick 16:58:02
-[16:58:03.212] QA indexCards count=3; chartPoints='249,249,249'; noteLength=152
-[16:58:03.673] QA indexDetail open=True; title=中债-新综合指数; chart=249; period='+4.14%'; upDays='184 / 249（74%）'; range='2025-12-22 → 2026-12-22 · 249 个交易日'; legacyModeWords=0
-[16:58:03.817] clock tick 16:58:03
-[16:58:04.253] QA indexDetailRange all chart=6245; moreThanOneYear=True; range='2002-01-04 → 2026-12-22 · 6,245 个交易日'
-[16:58:04.830] clock tick 16:58:04
-[16:58:04.844] QA indexDetail closed=True
-[16:58:04.853] QA market compactDefault=True; popup=False; compactCellButtons=0
-[16:58:04.856] QA weatherCardButtons visible=3
-[16:58:05.852] clock tick 16:58:05
-[16:58:06.878] clock tick 16:58:06
-[16:58:07.890] clock tick 16:58:07
-[16:58:08.682] QA monthWeather open=True; title=利率债; period=2026年12月; cells=35; tradingDays=16; kinds='晴/阴/雨'; canNext=False; error=False
-[16:58:08.688] QA monthWeatherLabels legacy='none'; dailyPercentLabels=0
-[16:58:08.898] clock tick 16:58:08
-[16:58:09.917] clock tick 16:58:09
-[16:58:10.927] clock tick 16:58:10
-[16:58:11.941] clock tick 16:58:11
-[16:58:12.969] clock tick 16:58:12
-[16:58:13.591] QA monthWeatherPrev period=2026年11月; cells=42; tradingDays=21; canNext=True; error=False; message=''
-[16:58:13.966] QA monthWeatherBack period=2026年12月; cells=35; tradingDays=16; canNext=False
-[16:58:13.988] clock tick 16:58:13
-[16:58:14.232] QA monthWeather closed=True
-[16:58:14.773] QA monthWeather open=True; title=信用债; period=2026年12月; cells=35; tradingDays=16; kinds='晴/多云/阴/雨'; canNext=False; error=False
-[16:58:15.007] clock tick 16:58:15
-[16:58:15.037] QA monthWeather closed=True
-[16:58:15.550] QA monthWeather open=True; title=同业存单; period=2026年12月; cells=35; tradingDays=16; kinds='晴/多云/阴/雨'; canNext=False; error=False
-[16:58:15.816] QA monthWeather closed=True
-[16:58:16.017] clock tick 16:58:16
-[16:58:16.602] QA buttons=113; cellButtons=81; targetVisible=yes
-[16:58:17.026] clock tick 16:58:17
-[16:58:17.220] QA popup open=True; title=利率债 / 国债 / 5–7年; rows=18; allMatch=True; hScroll=Visible; vScroll=Visible
-[16:58:17.575] QA popupSearch term=24 rows=1; narrower=True; allContain=True
-[16:58:18.047] clock tick 16:58:18
-[16:58:18.209] QA compactRestored=True; popupClosed=True
-[16:58:19.306] QA estimates embedded=True; rateCards=4; creditCards=2; cdCards=1; quote='实时行情：2026-12-23 16:56'; eggRanges='收蛋1~2个 | 收蛋5~8个 | 碎蛋0~1个 | 碎蛋1~2个 | 碎蛋2~12个 | 碎蛋15~30个 | 收蛋0~1个'
-[16:58:19.411] QA fundModel benchmarkSource='bond'; integerEggs=True; allRangesPresent=True
-[16:58:19.488] QA estimateLabels legacy='none'; realtimeLines=1; quote24h=False
-[16:58:19.499] clock tick 16:58:19
-[16:58:20.649] QA drawdownSection visible=True; yieldPoints=5205; yieldLatest='1.521%'; yieldChange='日变动 +0.6BP'; yieldSource='中债国债收益率曲线（10年）  ·  2006-03-01 至 2026-12-22  ·  5,205 个交易日'
-[16:58:20.653] QA drawdown defaultThreshold=3; episodes=2
-[16:58:20.804] clock tick 16:58:20
-[16:58:21.261] QA drawdown threshold=2; episodes 2->6; validation=''
-[16:58:21.825] clock tick 16:58:21
-[16:58:21.967] QA episodesPopup open=True; rows=6; columns=7; gridWidth=1168; columnsWidth=1168; hScroll=Collapsed; vScroll=Collapsed; badge='共 6 段'
-[16:58:22.654] QA episodesPopup closed=True
-[16:58:22.838] clock tick 16:58:22
-[16:58:23.359] QA combinedChart drawdownPoints=6245; yieldPoints=5205; sharedDateAxis=True; height=430
-[16:58:23.370] QA drawdownCsv rows=6; fileLines=7; bytes=855
-[16:58:23.591] QA drawdown invalid applied=2; hasValidation=True; message=请输入大于 0 且不超过 50 的数值，例如 1 或 1.5%。
-[16:58:23.857] clock tick 16:58:23
-[16:58:23.958] QA valuation thermometer has=True; score=82.8; zone='过热 · 高估'; verdict='债市过热 · 估值高估'; components=4; items='10年期国债收益率=1.521%/近5年分位 1%/热度 99/贡献 29.8° | 期限利差（10年 − 1年）=0.467%/近5年分位 29%/热度 71/贡献 14.2° | 信用利差（5年AAA中短票 − 5年国债）=0.501%/近5年分位 55%/热度 45/贡献 9.0° | 股债比价（沪深300盈利收益率 ÷ 10年国债）=5.02 倍/近5年分位 99%/热度 99/贡献 29.8°'; historyPoints=2500; historyRange='2016-12 至 2026-12  ·  2,500 个交易日'; historyStats='区间最高 99.0°（2024-01-10）  ·  最低 21.1°（2018-02-28）  ·  均值 68.3°'; source='数据来源：中债金融估值中心收益率曲线（10年/1年/5年国债、5年AAA中短票）  ·  中证指数有限公司（沪深300市盈率）  ·  温度按近5年滚动分位计算，观察区间只切换历史温度的展示范围  ·  截至 2026-12-22'
-[16:58:23.962] QA valuation equity has=True; spread='6.11%'; pct='近10年分位 85%'; zone='股票性价比高'; pe='13.11'; earnings='7.63%'; bond='1.521%'; ratio='5.02'; points=2430; range='区间最低 1.99%  ·  中位 5.04%  ·  最高 7.41%  ·  2,430 个交易日'
-[16:58:24.883] clock tick 16:58:24
-[16:58:25.700] QA temperatureChart visible=True; height=228; points=2500; coldThreshold=40
-[16:58:25.704] QA thermometer coldThreshold='40°' value=40; rangeOptions=近5年,近10年*,全部
-[16:58:25.918] clock tick 16:58:25
-[16:58:26.043] QA thermometer range=5y; points=1248; rangeText='2021-12 至 2026-12  ·  1,248 个交易日'; stats='区间最高 99.0°（2024-01-10）  ·  最低 57.3°（2023-01-28）  ·  均值 83.1°'
-[16:58:26.515] QA thermometer range=all; points=2636; rangeText='2016-06 至 2026-12  ·  2,636 个交易日'; stats='区间最高 99.0°（2024-01-10）  ·  最低 21.1°（2018-02-28）  ·  均值 68.9°'
-[16:58:26.941] clock tick 16:58:26
-[16:58:27.023] QA thermometer range=10y; points=2500; rangeText='2016-12 至 2026-12  ·  2,500 个交易日'; stats='区间最高 99.0°（2024-01-10）  ·  最低 21.1°（2018-02-28）  ·  均值 68.3°'
-[16:58:27.444] QA thermometer coldThreshold changed='30°' value=30; viaSlider=True; slider=30
-[16:58:27.936] QA thermometer coldThreshold restored='40°' value=40; slider=40
-[16:58:27.974] clock tick 16:58:27
-[16:58:28.997] clock tick 16:58:28
-[16:58:29.202] QA valuation window5='近5年'; pct='近5年分位 70%'; points=1213; range='区间最低 3.91%  ·  中位 5.74%  ·  最高 7.41%  ·  1,213 个交易日'
-[16:58:29.674] QA valuation windowAll='全部历史'; pct='全部历史分位 81%'; points=3700
-[16:58:30.118] clock tick 16:58:30
-[16:58:30.422] QA interactions completed; restored threshold=3
-[16:58:30.440] QA dividend start
-[16:58:31.370] QA dividend section active=True; title='红利研究工作台'; tagline='红利低波 · 走势 · 估值 · 温度计'; refresh='↻  刷新行情'; footer='实时行情每 60 秒自动刷新一次'; busy=True; cards=6
-[16:58:31.481] clock tick 16:58:31
-[16:58:32.535] clock tick 16:58:32
-[16:58:33.719] clock tick 16:58:33
-[16:58:34.498] QA dividend card id=h30269; code=H30269; name=中证红利低波; hasData=True; hasChart=True; points=242; latest=11377.02; daily='日 +0.87%'; latestAt='分时 15:00'; range='分时 · 截至 15:00'; rangeReturn='+0.87%'; baseline=11279.21; live=False; cache=False; message=''
-[16:58:34.504] QA dividend card id=931446; code=931446; name=东证红利低波; hasData=True; hasChart=True; points=242; latest=3520.89; daily='日 +0.87%'; latestAt='分时 15:00'; range='分时 · 截至 15:00'; rangeReturn='+0.87%'; baseline=3490.47; live=False; cache=False; message=''
-[16:58:34.508] QA dividend card id=930955; code=930955; name=红利低波100; hasData=True; hasChart=True; points=242; latest=11986.25; daily='日 +0.32%'; latestAt='分时 15:00'; range='分时 · 截至 15:00'; rangeReturn='+0.32%'; baseline=11947.83; live=False; cache=False; message=''
-[16:58:34.516] QA dividend card id=spcllhcp; code=SPCLLHCP; name=标普红利低波50; hasData=True; hasChart=False; points=0; latest=4026.69; daily='日 +0.62%'; latestAt='收盘 15:00'; range=''; rangeReturn='+0.62%'; baseline=NaN; live=False; cache=False; message='该指数暂无分时走势'
-[16:58:34.521] QA dividend card id=932422; code=932422; name=中证A500红利低波; hasData=True; hasChart=True; points=242; latest=3247.10; daily='日 +0.68%'; latestAt='分时 15:00'; range='分时 · 截至 15:00'; rangeReturn='+0.68%'; baseline=3225.03; live=False; cache=False; message=''
-[16:58:34.538] QA dividend card id=hsscsoy; code=HSSCSOY; name=恒生港股通央企红利; hasData=True; hasChart=True; points=332; latest=4177.18; daily='日 +1.08%'; latestAt='分时 16:00'; range='分时 · 截至 16:00'; rangeReturn='+1.08%'; baseline=4132.42; live=False; cache=False; message=''
-[16:58:34.552] QA dividend summary badge='实时快照'; snapshot='数据源快照  2026-12-23 15:00'; fetched='本机快照  2026-12-23 16:58:33'; withData=6/6; live=0/6; intradayCharts=5/6; rangeChipsOnCards=0; error=''; notice=''
-[16:58:34.738] clock tick 16:58:34
-[16:58:35.322] QA dividend valuation visible=True; has=True; date='估值数据截至 2026-12-23'; fetch='估值更新  2026-12-23 16:58:33'; rows=6
-[16:58:35.327] QA dividend valuation row=h30269; cells='4.43% (10年分位 42%) | 9.10 (10年分位 79%) | 0.87 (10年分位 64%) | 8.99% (10年分位 2%) | 9.47% (10年分位 21%) | 79% (偏高 · 10年分位) | +1.55% (10年分位 42%)'
-[16:58:35.340] QA dividend valuation row=931446; cells='3.92% (近6.7年分位 18%) | 9.39 (近6.7年分位 92%) | 0.87 (近6.7年分位 78%) | 8.35% (近6.3年分位 4%) | 9.13% (近6.7年分位 14%) | 92% (很高 · 近6.7年分位) | +2.59% (10年分位 38%)'
-[16:58:35.344] QA dividend valuation row=930955; cells='4.59% (10年分位 54%) | 9.88 (10年分位 92%) | 0.87 (10年分位 60%) | 8.35% (近9.3年分位 3%) | 8.60% (10年分位 17%) | 92% (很高 · 10年分位) | +2.47% (10年分位 50%)'
-[16:58:35.351] QA dividend valuation row=spcllhcp; cells='4.09% (近5.1年分位 1%) | 9.87 (近5.1年分位 98%) | 0.95 (近5.1年分位 99%) | — (暂无数据)[缺] | 8.61% (近5.1年分位 2%) | 98% (很高 · 近5.1年分位) | +6.63% (近2年分位 93%)'
-[16:58:35.355] QA dividend valuation row=932422; cells='3.85% (近1.7年分位 17%) | 10.72 (近1.7年分位 91%) | 0.99 (近1.7年分位 23%) | 8.59% (近1.3年分位 17%) | 7.81% (近1.7年分位 17%) | 91% (很高 · 近1.7年分位) | +4.47% (10年分位 56%)'
-[16:58:35.358] QA dividend valuation row=hsscsoy; cells='5.38% (近3.5年分位 13%) | 6.95 (近3.5年分位 87%) | 0.64 (近3.5年分位 65%) | — (暂无数据)[缺] | 12.87% (近3.5年分位 20%) | 87% (很高 · 近3.5年分位) | -1.15% (近2年分位 11%)'
-[16:58:35.756] clock tick 16:58:35
-[16:58:35.890] QA dividend valuation detail open open=True; id=h30269; verdict='可用权重 100/100 · 温度 72.3° · 偏热 · 高估'; date='估值数据截至 2026-12-22'; indicators=6; footnote='分位与中位按近 10 年窗口（历史不足按全部可得数据）计算；图表展示全部可得历史曲线；估值来源：易方达指数直通车（PE / PB / 股息率 / ROE）。'
-[16:58:35.894] QA dividend valuation detail open indicator=dividend_yield; value='4.43%'; percentile='10年分位 42%'; median='中位 4.76%'; points=3163; hasChart=True; sample='分位窗口 2016-12-22 至 2026-12-22 · 2,428 个交易日（易方达指数直通车）'
-[16:58:35.900] QA dividend valuation detail open indicator=pe; value='9.10'; percentile='10年分位 79%'; median='中位 7.00'; points=3163; hasChart=True; sample='分位窗口 2016-12-22 至 2026-12-22 · 2,428 个交易日（易方达指数直通车）'
-[16:58:35.904] QA dividend valuation detail open indicator=pb; value='0.87'; percentile='10年分位 64%'; median='中位 0.80'; points=3163; hasChart=True; sample='分位窗口 2016-12-22 至 2026-12-22 · 2,428 个交易日（易方达指数直通车）'
-[16:58:35.907] QA dividend valuation detail open indicator=roe; value='8.99%'; percentile='10年分位 2%'; median='中位 10.42%'; points=52; hasChart=True; sample='分位窗口 2016-09-30 至 2026-09-30 · 41 个报告期（易方达指数直通车）'
-[16:58:35.910] QA dividend valuation detail open indicator=spread; value='9.47%'; percentile='10年分位 21%'; median='中位 11.58%'; points=3163; hasChart=True; sample='分位窗口 2016-12-22 至 2026-12-22 · 2,428 个交易日（PE 源 + 10 年期国债）'
-[16:58:35.913] QA dividend valuation detail open indicator=ma_deviation; value='+1.55%'; percentile='10年分位 42%'; median='中位 +2.74%'; points=3388; hasChart=True; sample='分位窗口 2016-12-22 至 2026-12-22 · 2,429 个交易日（指数日线）'
-[16:58:36.078] QA dividend valuation detail rangeOptions=近1年,近3年,近5年,近10年,全部*; metricCharts=6
-[16:58:36.439] QA dividend valuation detail range=1y; selected='近1年'; id=h30269; date='估值数据截至 2026-12-22'; indicators=dividend_yield=243(2025-12-22~2026-12-22) | pe=243(2025-12-22~2026-12-22) | pb=243(2025-12-22~2026-12-22) | roe=5(2025-09-30~2026-09-30) | spread=243(2025-12-22~2026-12-22) | ma_deviation=243(2025-12-22~2026-12-22); footnote='分位与中位按近 10 年窗口（历史不足按全部可得数据）计算；图表只展示近1年（自各指标最新日期向前 1 年）内可得的历史曲线，切换观察区间不改变分位、中位与温度；估值来源：易方达指数直通车（PE / PB / 股息率 / ROE）。'
-[16:58:36.773] clock tick 16:58:36
-[16:58:36.885] QA dividend valuation detail range=3y; selected='近3年'; id=h30269; date='估值数据截至 2026-12-22'; indicators=dividend_yield=726(2023-12-22~2026-12-22) | pe=726(2023-12-22~2026-12-22) | pb=726(2023-12-22~2026-12-22) | roe=13(2023-09-30~2026-09-30) | spread=726(2023-12-22~2026-12-22) | ma_deviation=726(2023-12-22~2026-12-22); footnote='分位与中位按近 10 年窗口（历史不足按全部可得数据）计算；图表只展示近3年（自各指标最新日期向前 3 年）内可得的历史曲线，切换观察区间不改变分位、中位与温度；估值来源：易方达指数直通车（PE / PB / 股息率 / ROE）。'
-[16:58:37.306] QA dividend valuation detail range=5y; selected='近5年'; id=h30269; date='估值数据截至 2026-12-22'; indicators=dividend_yield=1212(2021-12-22~2026-12-22) | pe=1212(2021-12-22~2026-12-22) | pb=1212(2021-12-22~2026-12-22) | roe=21(2021-09-30~2026-09-30) | spread=1212(2021-12-22~2026-12-22) | ma_deviation=1212(2021-12-22~2026-12-22); footnote='分位与中位按近 10 年窗口（历史不足按全部可得数据）计算；图表只展示近5年（自各指标最新日期向前 5 年）内可得的历史曲线，切换观察区间不改变分位、中位与温度；估值来源：易方达指数直通车（PE / PB / 股息率 / ROE）。'
-[16:58:37.681] QA dividend valuation detail range=10y; selected='近10年'; id=h30269; date='估值数据截至 2026-12-22'; indicators=dividend_yield=2428(2016-12-22~2026-12-22) | pe=2428(2016-12-22~2026-12-22) | pb=2428(2016-12-22~2026-12-22) | roe=41(2016-09-30~2026-09-30) | spread=2428(2016-12-22~2026-12-22) | ma_deviation=2429(2016-12-22~2026-12-22); footnote='分位与中位按近 10 年窗口（历史不足按全部可得数据）计算；图表只展示近10年（自各指标最新日期向前 10 年）内可得的历史曲线，切换观察区间不改变分位、中位与温度；估值来源：易方达指数直通车（PE / PB / 股息率 / ROE）。'
-[16:58:37.779] clock tick 16:58:37
-[16:58:38.056] QA dividend valuation detail range=all; selected='全部'; id=h30269; date='估值数据截至 2026-12-22'; indicators=dividend_yield=3163(2013-12-19~2026-12-22) | pe=3163(2013-12-19~2026-12-22) | pb=3163(2013-12-19~2026-12-22) | roe=52(2013-12-31~2026-09-30) | spread=3163(2013-12-19~2026-12-22) | ma_deviation=3388(2013-01-11~2026-12-22); footnote='分位与中位按近 10 年窗口（历史不足按全部可得数据）计算；图表展示全部可得历史曲线；估值来源：易方达指数直通车（PE / PB / 股息率 / ROE）。'
-[16:58:38.432] QA dividend valuation detail spcllhcp open=True; id=spcllhcp; verdict='可用权重 100/100 · 温度 93.6° · 过热 · 极度高估'; date='估值数据截至 2026-12-23'; indicators=6; footnote='分位与中位按近 10 年窗口（历史不足按全部可得数据）计算；图表展示全部可得历史曲线；估值来源：数息路（标普红利低波估值 · 平安指数口径：PE / PB / 股息率）。'
-[16:58:38.436] QA dividend valuation detail spcllhcp indicator=dividend_yield; value='4.09%'; percentile='近5.1年分位 1%'; median='中位 4.98%'; points=1237; hasChart=True; sample='分位窗口 2021-11-19 至 2026-12-23 · 1,237 个交易日（数息路（平安指数口径））'
-[16:58:38.438] QA dividend valuation detail spcllhcp indicator=pe; value='9.87'; percentile='近5.1年分位 98%'; median='中位 7.00'; points=1596; hasChart=True; sample='分位窗口 2021-11-19 至 2026-12-23 · 1,596 个交易日（数息路（平安指数口径））'
-[16:58:38.440] QA dividend valuation detail spcllhcp indicator=pb; value='0.95'; percentile='近5.1年分位 99%'; median='中位 0.73'; points=1596; hasChart=True; sample='分位窗口 2021-11-19 至 2026-12-23 · 1,596 个交易日（数息路（平安指数口径））'
-[16:58:38.442] QA dividend valuation detail spcllhcp indicator=roe; value='—'; percentile='暂无数据'; median='—'; points=0; hasChart=False; sample=''
-[16:58:38.443] QA dividend valuation detail spcllhcp indicator=spread; value='8.61%'; percentile='近5.1年分位 2%'; median='中位 12.07%'; points=1596; hasChart=True; sample='分位窗口 2021-11-19 至 2026-12-23 · 1,596 个交易日（PE 源 + 10 年期国债）'
-[16:58:38.446] QA dividend valuation detail spcllhcp indicator=ma_deviation; value='+6.63%'; percentile='近2年分位 93%'; median='中位 +2.16%'; points=510; hasChart=True; sample='分位窗口 2024-12-31 至 2026-12-22 · 510 个交易日（指数日线）'
-[16:58:38.772] QA dividend valuation detail closed=True
-[16:58:38.787] clock tick 16:58:38
-[16:58:39.399] QA dividend temperature visible=True; score='78.4°'; zone='偏热 · 高估'; verdict='综合 6/6 只指数，红利低波整体处于「偏热 · 高估」区间。'; components=7; indexes=6
-[16:58:39.404] QA dividend temperature components: 估值位置=20% → 有效 20.4%/90°/+18.3° | 股息率=20% → 有效 20.4%/76°/+15.5° | 股债利差=20% → 有效 20.4%/85°/+17.3° | 年线偏离率=15% → 有效 15.3%/57°/+8.7° | ROE=5% → 有效 3.3%/94°/+3.1° | PE=10% → 有效 10.2%/88°/+9.0° | PB=10% → 有效 10.2%/65°/+6.6°
-[16:58:39.407] QA dividend temperature indexes: 中证红利低波=72.3°/偏热 · 高估/权重 100%/points=3177/first=2013-12-20/last=2026-12-22:72.3° | 东证红利低波=82.2°/过热 · 极度高估/权重 100%/points=1623/first=2020-04-22/last=2026-12-22:82.2° | 红利低波100=73.4°/偏热 · 高估/权重 100%/points=2339/first=2017-05-31/last=2026-12-22:73.4° | 标普红利低波50=93.6°/过热 · 极度高估/权重 100%/points=1595/first=2021-11-21/last=2026-12-23:93.6° | 中证A500红利低波=72.9°/偏热 · 高估/权重 100%/points=415/first=2025-04-10/last=2026-12-22:72.9° | 恒生港股通央企红利=76.0°/偏热 · 高估/权重 100%/points=869/first=2023-06-13/last=2026-12-22:76.0°
-[16:58:39.805] clock tick 16:58:39
-[16:58:39.960] QA dividend temperature coldThreshold='40°' value=40
-[16:58:40.423] QA dividend temperature detail open open=True; id=h30269; temp='72.3°'; zone='偏热 · 高估'; verdict='当前 72.3° · 偏热 · 高估 · 权重 100%'; range='近10年'; points=2443; hasChart=True; first=2016-12-22; last=2026-12-22:72.3°; rangeText='2016-12 至 2026-12  ·  2,443 个交易日'; stats='区间最高 96.4°（2017-06-27）  ·  最低 8.8°（2022-10-31）  ·  均值 47.9°'
-[16:58:40.810] clock tick 16:58:40
-[16:58:40.904] QA dividend temperature detail 5y open=True; id=h30269; temp='72.3°'; zone='偏热 · 高估'; verdict='当前 72.3° · 偏热 · 高估 · 权重 100%'; range='近5年'; points=1217; hasChart=True; first=2021-12-22; last=2026-12-22:72.3°; rangeText='2021-12 至 2026-12  ·  1,217 个交易日'; stats='区间最高 79.5°（2026-11-20）  ·  最低 8.8°（2022-10-31）  ·  均值 43.9°'
-[16:58:41.325] QA dividend temperature detail all open=True; id=h30269; temp='72.3°'; zone='偏热 · 高估'; verdict='当前 72.3° · 偏热 · 高估 · 权重 100%'; range='全部'; points=3177; hasChart=True; first=2013-12-20; last=2026-12-22:72.3°; rangeText='2013-12 至 2026-12  ·  3,177 个交易日'; stats='区间最高 99.1°（2015-06-08）  ·  最低 8.8°（2022-10-31）  ·  均值 51.4°'
-[16:58:41.759] QA dividend temperature detail 10y open=True; id=h30269; temp='72.3°'; zone='偏热 · 高估'; verdict='当前 72.3° · 偏热 · 高估 · 权重 100%'; range='近10年'; points=2443; hasChart=True; first=2016-12-22; last=2026-12-22:72.3°; rangeText='2016-12 至 2026-12  ·  2,443 个交易日'; stats='区间最高 96.4°（2017-06-27）  ·  最低 8.8°（2022-10-31）  ·  均值 47.9°'
-[16:58:41.822] clock tick 16:58:41
-[16:58:42.026] QA dividend temperature detail closed=True
-[16:58:42.306] QA dividend temperature coldThreshold changed='30°' value=30; viaSlider=True; slider=30; chartThresholds='30'
-[16:58:42.875] clock tick 16:58:42
-[16:58:43.079] QA dividend temperature coldThreshold restored='40°' value=40; slider=40
-[16:58:43.879] clock tick 16:58:43
-[16:58:44.052] QA dividend detail open open=True; id=h30269; range='近1年'; hasChart=True; points=243; latest=11377.02; daily='日 +0.87%'; latestAt='收盘 15:00'; rangeText='近1年 · 243 个交易日'; rangeReturn='+1.18%'; showAnnualized=True; statColumns=6; annualized='+1.18%'; annualizedSub='按 365 个自然日折算'; high=11620.31; low=9991.03; up=123; down=120; samples='243'; span='数据区间 2025-12-23 至 2026-12-23，共 243 个交易日'; message=''
-[16:58:44.476] QA dividend detail 1m open=True; id=h30269; range='近1月'; hasChart=True; points=23; latest=11377.02; daily='日 +0.87%'; latestAt='收盘 15:00'; rangeText='近1月 · 23 个交易日'; rangeReturn='-1.02%'; showAnnualized=False; statColumns=5; annualized='--'; annualizedSub=''; high=11507.14; low=11179.58; up=9; down=14; samples='23'; span='数据区间 2026-11-23 至 2026-12-23，共 23 个交易日'; message=''
-[16:58:44.890] clock tick 16:58:44
-[16:58:44.906] QA dividend detail 3m open=True; id=h30269; range='近3月'; hasChart=True; points=60; latest=11377.02; daily='日 +0.87%'; latestAt='收盘 15:00'; rangeText='近3月 · 60 个交易日'; rangeReturn='+4.88%'; showAnnualized=False; statColumns=5; annualized='--'; annualizedSub=''; high=11620.31; low=10819.28; up=28; down=32; samples='60'; span='数据区间 2026-09-23 至 2026-12-23，共 60 个交易日'; message=''
-[16:58:45.244] QA dividend detail 6m open=True; id=h30269; range='近6月'; hasChart=True; points=126; latest=11377.02; daily='日 +0.87%'; latestAt='收盘 15:00'; rangeText='近6月 · 126 个交易日'; rangeReturn='+7.76%'; showAnnualized=False; statColumns=5; annualized='--'; annualizedSub=''; high=11620.31; low=9991.03; up=67; down=59; samples='126'; span='数据区间 2026-06-23 至 2026-12-23，共 126 个交易日'; message=''
-[16:58:45.572] QA dividend detail 3y open=True; id=h30269; range='近3年'; hasChart=True; points=726; latest=11377.02; daily='日 +0.87%'; latestAt='收盘 15:00'; rangeText='近3年 · 726 个交易日'; rangeReturn='+20.78%'; showAnnualized=True; statColumns=6; annualized='+6.51%'; annualizedSub='按 1094 个自然日折算'; high=11946.95; low=9301.46; up=389; down=337; samples='726'; span='数据区间 2023-12-25 至 2026-12-23，共 726 个交易日'; message=''
-[16:58:45.902] QA dividend detail 5y open=True; id=h30269; range='近5年'; hasChart=True; points=1212; latest=11377.02; daily='日 +0.87%'; latestAt='收盘 15:00'; rangeText='近5年 · 1,212 个交易日'; rangeReturn='+24.48%'; showAnnualized=True; statColumns=6; annualized='+4.48%'; annualizedSub='按 1826 个自然日折算'; high=11946.95; low=8378.54; up=638; down=574; samples='1,212'; span='数据区间 2021-12-23 至 2026-12-23，共 1,212 个交易日'; message=''
-[16:58:45.909] clock tick 16:58:45
-[16:58:46.245] QA dividend detail 10y open=True; id=h30269; range='近10年'; hasChart=True; points=2429; latest=11377.02; daily='日 +0.87%'; latestAt='收盘 15:00'; rangeText='近10年 · 2,429 个交易日'; rangeReturn='+50.79%'; showAnnualized=True; statColumns=6; annualized='+4.19%'; annualizedSub='按 3652 个自然日折算'; high=11946.95; low=6882.79; up=1,256; down=1,172; samples='2,429'; span='数据区间 2016-12-23 至 2026-12-23，共 2,429 个交易日'; message=''
-[16:58:46.680] QA dividend detail all open=True; id=h30269; range='全部'; hasChart=True; points=3638; latest=11377.02; daily='日 +0.87%'; latestAt='收盘 15:00'; rangeText='全部 · 3,638 个交易日'; rangeReturn='+179.44%'; showAnnualized=True; statColumns=6; annualized='+7.10%'; annualizedSub='按 5470 个自然日折算'; high=11946.95; low=3562.60; up=1,904; down=1,731; samples='3,638'; span='全部可得日线：2012-01-01 至 2026-12-23，共 3,638 个交易日'; message=''
-[16:58:46.918] clock tick 16:58:46
-[16:58:47.136] QA dividend detail intraday open=True; id=h30269; range='分时'; hasChart=True; points=242; latest=11377.02; daily='日 +0.87%'; latestAt='分时 15:00'; rangeText='分时 · 截至 15:00'; rangeReturn='+0.87%'; showAnnualized=False; statColumns=5; annualized='--'; annualizedSub=''; high=11394.05; low=11277.25; up=--; down=--; samples='242 点'; span='分时区间 09:30–15:00，共 242 个分钟点；虚线为昨收 11279.21'; message=''
-[16:58:47.618] QA dividend detail spcllhcp-10y open=True; id=spcllhcp; range='近10年'; hasChart=True; points=760; latest=4026.69; daily='日 +0.62%'; latestAt='收盘 15:00'; rangeText='近10年 · 760 个交易日'; rangeReturn='+36.37%'; showAnnualized=True; statColumns=6; annualized='+10.88%'; annualizedSub='按 1097 个自然日折算'; high=4046.69; low=2952.87; up=376; down=345; samples='760'; span='数据源仅提供 2023-12-22 起的日线，近10年按全部可得数据展示（760 个交易日）'; message=''
-[16:58:47.927] clock tick 16:58:47
-[16:58:48.192] QA dividend detail closed=True
-[16:58:48.939] clock tick 16:58:48
-[16:58:49.952] clock tick 16:58:49
-[16:58:50.231] QA dividend refresh done=True; withData=6/6; live=0/6; charts=5; badge='实时快照'; valuation='估值数据截至 2026-12-23'; temperature='78.4°'; notice=''; error=''
-[16:58:50.494] QA dividend switchedBack bond=True; title='债券研究工作台'
-[16:58:50.504] QA gold start
-[16:58:51.039] clock tick 16:58:51
-[16:58:52.053] clock tick 16:58:52
-[16:58:53.066] clock tick 16:58:53
-[16:58:54.073] clock tick 16:58:54
-[16:58:55.086] clock tick 16:58:55
-[16:58:56.093] clock tick 16:58:56
-[16:58:57.109] clock tick 16:58:57
-[16:58:57.281] QA gold section active=True; title='黄金研究工作台'; tagline='金价 · 估值 · 温度计'; busy=False; badge='实时 · 现货黄金'; snapshot='现货黄金  3,607.70 美元/盎司  +0.23%'; fetched='本机快照  2026-12-23 16:58:56'; error=''; notice=''
-[16:58:57.285] QA gold price initial: market='现货黄金 XAU'; marketOptions='现货黄金 XAU*,沪金主连 AU'; unit='美元/盎司'; text='3,607.70'; change='+8.38  +0.23%'; updated='分时更新 12-23 16:56'; range='分时 · 07:00–16:56 · 597 个点'; baseline=3599.32; points=597; hasChart=True; message=''; source='新浪财经 · 现货黄金 XAU/USD（美元/盎司）'; snapshot='现货黄金  3,607.70 美元/盎司  +0.23%'; badge='实时 · 现货黄金'; rangeOptions='分时*,近1月,近3月,近6月,近1年,近3年,近5年,近10年,全部'; first=2026-12-23 07:00:3604.23; last=2026-12-23 16:56:3607.70
-[16:58:57.287] QA gold valuation has=True; verdict='黄金估值综合温度 43.0° · 中性（11/11 项指标可用）'; date='估值数据截至 2026-12-23'; rows=11; available=11/11; note='按三层十一项模型加权合成金价温度（权重合计 100%，指标卡按权重从高到低排列）：宏观定价环境 45%（美债10年期实际利率 20%、美元指数 15%、金油比 10%）、需求与避险环境 15%（金铜比 10%、全球地缘政治风险 GPR 3%、全球央行净购金 2%）、市场估值与交易状态 40%（金价 / 开采成本 AISC 20%、长期趋势偏离度 10%、黄金实际价格分位 5%、CFTC 投机净多头 3%、黄金 ETF 资金流 2%）。每项按近 10 年滚动分位换算为 0–100° 热度（实际利率、美元指数为「越低越热」，全球央行净购金、地缘政治风险为「越高越冷」，均按 100 − 分位反向计分），缺失项自动剔除并重新归一化权重。'; source='数据来源：美国财政部（10年期实际收益率）· 新浪财经（现货黄金 XAU、沪金主连 AU0、WTI 原油、COMEX 铜 HG）· 美联储 H.10（名义广义美元指数）· 世界黄金协会 WGC（全球央行季度净购金）· Caldara & Iacoviello（GPR 地缘政治风险）· IMF（美国 CPI）· 世界黄金协会 WGC / Metals Focus（全球金矿季度平均 AISC）· SPDR Gold Shares（GLD 月度持仓）· CFTC / Tradingster（COMEX 黄金投机净多头）。十一项权重合计 100%（无未分配权重），指标卡按权重从高到低排列，综合温度按有效权重加权、缺失项自动归一化；分位按近 10 年滚动窗口（历史不足按全部可得数据）计算；点击任意指标卡查看历史曲线。'
-[16:58:57.289] QA gold valuation row=real_yield; name='美债10年期实际利率'; role='越低越热 · 权重 20%'; value='2.86%'; percentile='近10年分位 99%'; heat='热度 1°'; hasValue=True; note='美国财政部 10 年期实际收益率曲线（10 YR） · 最新 2026-12-22 · 样本 2,499'; hint='10年期TIPS实际利率越低 → 持有黄金的机会成本越低 → 温度越高'
-[16:58:57.291] QA gold valuation row=gold_aisc_ratio; name='金价 / 开采成本 AISC'; role='越高越热 · 权重 20%'; value='1.87 倍'; percentile='近10年分位 75%'; heat='热度 75°'; hasValue=True; note='现货黄金 ÷ 世界黄金协会 WGC / Metals Focus 全球金矿季度平均 AISC（美元/盎司） · 最新 2026-12-23 · 样本 2,591'; hint='金价 ÷ 全球金矿平均 AISC 越高 → 相对开采成本越贵、越偏离成本支撑 → 温度越高'
-[16:58:57.293] QA gold valuation row=dollar_index; name='美元指数'; role='越低越热 · 权重 15%'; value='125.88'; percentile='近10年分位 95%'; heat='热度 5°'; hasValue=True; note='美联储 H.10 名义广义美元指数（日度，FRED DTWEXBGS 同源） · 最新 2026-12-18 · 样本 2,495'; hint='美元指数越弱 → 以美元计价的黄金相对越贵 → 温度越高'
-[16:58:57.295] QA gold valuation row=gold_oil_ratio; name='金油比'; role='越高越热 · 权重 10%'; value='43.71'; percentile='近10年分位 76%'; heat='热度 76°'; hasValue=True; note='现货黄金 ÷ WTI 原油期货（新浪财经） · 最新 2026-12-23 · 样本 2,586'; hint='金油比越高 → 黄金相对原油越强 → 温度越高'
-[16:58:57.298] QA gold valuation row=gold_copper_ratio; name='金铜比'; role='越高越热 · 权重 10%'; value='661.28'; percentile='近10年分位 84%'; heat='热度 84°'; hasValue=True; note='现货黄金 ÷ COMEX 铜期货（新浪财经，美元/磅） · 最新 2026-12-23 · 样本 2,589'; hint='金铜比越高 → 黄金相对铜越强 → 温度越高'
-[16:58:57.300] QA gold valuation row=trend_deviation; name='长期趋势偏离度'; role='越高越热 · 权重 10%'; value='+6.3%'; percentile='近10年分位 31%'; heat='热度 31°'; hasValue=True; note='现货黄金日线相对 3 年移动均线的偏离（%） · 最新 2026-12-23 · 样本 2,591'; hint='金价相对 3 年均线偏离越高 → 价格越过热 → 温度越高'
-[16:58:57.302] QA gold valuation row=real_gold_price; name='黄金实际价格分位'; role='越高越热 · 权重 5%'; value='2353.29'; percentile='近10年分位 89%'; heat='热度 89°'; hasValue=True; note='现货黄金月末价 ÷ 美国 CPI（IMF，2010=100） · 最新 2026-11 · 样本 120'; hint='金价 ÷ 美国 CPI 的实际价格越高 → 黄金越贵 → 温度越高'
-[16:58:57.304] QA gold valuation row=geopolitical_risk; name='全球地缘政治风险'; role='越高越冷 · 权重 3%'; value='119.0'; percentile='近10年分位 59%'; heat='热度 41°'; hasValue=True; note='Caldara & Iacoviello 地缘政治风险指数（月度） · 最新 2026-11 · 样本 121'; hint='GPR 地缘政治风险越高 → 避险需求越强、黄金越值得买入 → 温度越低（反向计分）'
-[16:58:57.305] QA gold valuation row=cftc_net_long; name='CFTC 投机净多头'; role='越高越热 · 权重 3%'; value='+168,557 手'; percentile='近10年分位 37%'; heat='热度 37°'; hasValue=True; note='CFTC COT（COMEX 黄金 088691，周度，Tradingster 整理） · 最新 2026-12-16 · 样本 521'; hint='COMEX 黄金非商业净多头越高 → 投机仓位越拥挤 → 温度越高'
-[16:58:57.307] QA gold valuation row=central_bank_buying; name='全球央行净购金'; role='越高越冷 · 权重 2%'; value='+321.2 吨'; percentile='近10年分位 89%'; heat='热度 11°'; hasValue=True; note='世界黄金协会 WGC 季度黄金需求（Central banks，吨） · 最新 2026-09 · 样本 41'; hint='全球央行季度净购金越多 → 黄金越值得买入 → 温度越低（反向计分）'
-[16:58:57.309] QA gold valuation row=etf_flow; name='黄金 ETF 资金流'; role='越高越热 · 权重 2%'; value='-9.2 吨'; percentile='近10年分位 38%'; heat='热度 38°'; hasValue=True; note='SPDR Gold Shares（GLD）月度持仓变化（吨） · 最新 2026-11 · 样本 121'; hint='SPDR 黄金 ETF 月度净流入越多 → 资金热度越高 → 温度越高'
-[16:58:57.311] QA gold temperature initial has=True; score='43.0°'; zone='中性'; verdict='金价中性 · 估值均衡'; comment='金价温度处于历史中枢附近：宏观定价、需求避险与估值交易三类信号多空均衡，黄金定价大致合理，适合均衡配置或定投。'; components=11; history=True; historyPoints=2334; range='近10年'; historyRange='2017-12 至 2026-12  ·  2,334 个交易日'; historyStats='区间最高 83.9°（2020-08-05）  ·  最低 19.1°（2022-10-20）  ·  均值 54.9°'; coldThreshold='40°'; badge='指标加权 · 实时估值'; empty=''; source='数据来源：美国财政部（10年期实际收益率）· 新浪财经（现货黄金、沪金主连、WTI 原油、COMEX 铜）· 美联储 H.10（名义广义美元指数）· WGC（全球央行净购金）· Caldara & Iacoviello（GPR）· IMF（美国 CPI）· WGC / Metals Focus（全球金矿平均 AISC）· SPDR Gold Shares（GLD 持仓）· CFTC / Tradingster（黄金投机净多头）  ·  截至 2026-12-23  ·  十一项权重合计 100%（无未分配权重），分项按权重从高到低排列；温度按近 10 年滚动分位计算，观察区间只切换历史温度的展示范围；曲线位于寒冷刻度线以下的部分以蓝色显示。'
-[16:58:57.314] QA gold temperature components: 美债10年期实际利率=越低越热 · 权重 20%/2.86%/近10年分位 99%/热度 1°/贡献 0.2° | 金价 / 开采成本 AISC=越高越热 · 权重 20%/1.87 倍/近10年分位 75%/热度 75°/贡献 15.1° | 美元指数=越低越热 · 权重 15%/125.88/近10年分位 95%/热度 5°/贡献 0.8° | 金油比=越高越热 · 权重 10%/43.71/近10年分位 76%/热度 76°/贡献 7.6° | 金铜比=越高越热 · 权重 10%/661.28/近10年分位 84%/热度 84°/贡献 8.4° | 长期趋势偏离度=越高越热 · 权重 10%/+6.3%/近10年分位 31%/热度 31°/贡献 3.1° | 黄金实际价格分位=越高越热 · 权重 5%/2353.29/近10年分位 89%/热度 89°/贡献 4.4° | 全球地缘政治风险=越高越冷 · 权重 3%/119.0/近10年分位 59%/热度 41°/贡献 1.2° | CFTC 投机净多头=越高越热 · 权重 3%/+168,557 手/近10年分位 37%/热度 37°/贡献 1.1° | 全球央行净购金=越高越冷 · 权重 2%/+321.2 吨/近10年分位 89%/热度 11°/贡献 0.2° | 黄金 ETF 资金流=越高越热 · 权重 2%/-9.2 吨/近10年分位 38%/热度 38°/贡献 0.8°
-[16:58:57.316] QA gold temperature history first=2017-12-19:41.5; last=2026-12-23:43.0; matchesCurrent=True
-[16:58:58.141] clock tick 16:58:58
-[16:58:58.202] QA gold price shfe: market='沪金主连 AU'; marketOptions='现货黄金 XAU,沪金主连 AU*'; unit='元/克'; text='778.56'; change='+0.24  +0.03%'; updated='分时更新 12-23 14:59'; range='分时 · 21:00–14:59 · 557 个点'; baseline=778.32; points=557; hasChart=True; message=''; source='新浪财经 · 沪金主连 AU0（元/克）'; snapshot='沪金主连  778.56 元/克  +0.03%'; badge='实时 · 沪金主连'; rangeOptions='分时*,近1月,近3月,近6月,近1年,近3年,近5年,近10年,全部'; first=2026-12-22 21:00:773.86; last=2026-12-23 14:59:778.56
-[16:58:58.543] QA gold shfe price range=1m; text='近1月 · 2026-11-23 至 2026-12-23 · 23 个交易日'; points=23; hasChart=True; price='778.56'; unit='元/克'; source='新浪财经 · 沪金主连 AU0（元/克）'; baseline=NaN; message=''
-[16:58:58.839] QA gold shfe price range=1y; text='近1年 · 2025-12-23 至 2026-12-23 · 243 个交易日'; points=243; hasChart=True; price='778.56'; unit='元/克'; source='新浪财经 · 沪金主连 AU0（元/克）'; baseline=NaN; message=''
-[16:58:59.153] clock tick 16:58:59
-[16:58:59.658] QA gold price xau-restored: market='现货黄金 XAU'; marketOptions='现货黄金 XAU*,沪金主连 AU'; unit='美元/盎司'; text='3,607.70'; change='+8.38  +0.23%'; updated='分时更新 12-23 16:56'; range='分时 · 07:00–16:56 · 597 个点'; baseline=3599.32; points=597; hasChart=True; message=''; source='新浪财经 · 现货黄金 XAU/USD（美元/盎司）'; snapshot='现货黄金  3,607.70 美元/盎司  +0.23%'; badge='实时 · 现货黄金'; rangeOptions='分时*,近1月,近3月,近6月,近1年,近3年,近5年,近10年,全部'; first=2026-12-23 07:00:3604.23; last=2026-12-23 16:56:3607.70
-[16:59:00.171] clock tick 16:59:00
-[16:59:01.178] clock tick 16:59:01
-[16:59:01.986] QA gold price range=1m; selected='近1月'; text='近1月 · 2026-11-23 至 2026-12-23 · 23 个交易日'; points=23; hasChart=True; baseline=NaN; message=''; first=2026-11-23 00:00:3635.23; last=2026-12-23 00:00:3606.97
-[16:59:02.190] clock tick 16:59:02
-[16:59:02.220] QA gold price range=1y; selected='近1年'; text='近1年 · 2025-12-23 至 2026-12-23 · 259 个交易日'; points=259; hasChart=True; baseline=NaN; message=''; first=2025-12-23 00:00:4484.54; last=2026-12-23 00:00:3606.97
-[16:59:02.501] QA gold price range=10y; selected='近10年'; text='近10年 · 2016-12-23 至 2026-12-23 · 2591 个交易日'; points=2591; hasChart=True; baseline=NaN; message=''; first=2016-12-23 00:00:1135.08; last=2026-12-23 00:00:3606.97
-[16:59:02.784] QA gold price range=all; selected='全部'; text='全部 · 2006-12-25 至 2026-12-23 · 5185 个交易日'; points=5185; hasChart=True; baseline=NaN; message=''; first=2006-12-25 00:00:620.75; last=2026-12-23 00:00:3606.97
-[16:59:03.011] QA gold price range=intraday; selected='分时'; text='分时 · 07:00–16:56 · 597 个点'; points=597; hasChart=True; baseline=3599.32; message=''; first=2026-12-23 07:00:3604.23; last=2026-12-23 16:56:3607.70
-[16:59:03.226] clock tick 16:59:03
-[16:59:03.257] QA gold temperature range=5y; selected='近5年'; points=1293; hasChart=True; rangeText='2021-12 至 2026-12  ·  1,293 个交易日'; stats='区间最高 69.8°（2025-09-16）  ·  最低 19.1°（2022-10-20）  ·  均值 50.9°'
-[16:59:03.491] QA gold temperature range=10y; selected='近10年'; points=2334; hasChart=True; rangeText='2017-12 至 2026-12  ·  2,334 个交易日'; stats='区间最高 83.9°（2020-08-05）  ·  最低 19.1°（2022-10-20）  ·  均值 54.9°'
-[16:59:03.721] QA gold temperature range=all; selected='全部'; points=2334; hasChart=True; rangeText='2017-12 至 2026-12  ·  2,334 个交易日'; stats='区间最高 83.9°（2020-08-05）  ·  最低 19.1°（2022-10-20）  ·  均值 54.9°'
-[16:59:04.231] clock tick 16:59:04
-[16:59:04.356] QA gold valuation detail open open=True; key=real_yield; name='美债10年期实际利率'; role='宏观定价 · 反向计分（值越高温度越低：热度 = 100 − 分位）'; value='2.86%'; percentile='近10年分位 99%'; heat='热度 1°'; latest='最新观测 2026-12-22'; window='近 10 年窗口（2016-12-22 起）：最低 -1.19%  ·  中位 0.79%  ·  最高 2.95%  ·  样本 2,499 个交易日'; range='近10年 · 2016-12 至 2026-12  ·  2,499 个交易日'; stats='区间最高 2.95%（2026-10-05）  ·  最低 -1.19%（2021-08-03）  ·  均值 0.84%'; points=2499; hasChart=True; first=2016-12-22; last=2026-12-22; footnote='指标口径：美国财政部 10 年期实际收益率曲线（10 YR）。10年期TIPS实际利率越低 → 持有黄金的机会成本越低 → 温度越高。分位与热度固定按近 10 年滚动窗口计算（每日更新，样本不足时按全部可得数据），不随观察区间变化；观察区间只切换下方历史曲线的展示范围。热度 1° × 有效权重 20% = 对综合温度的贡献 0.2°。'
-[16:59:04.433] QA gold valuation detail rangeOptions=近1年,近3年,近5年,近10年*,全部; metricCharts=1
-[16:59:04.715] QA gold valuation detail range=1y; selected='近1年'; key=real_yield; rangeText='近1年 · 2025-12 至 2026-12  ·  251 个交易日'; stats='区间最高 2.95%（2026-10-05）  ·  最低 1.72%（2026-02-27）  ·  均值 2.28%'; points=251; first=2025-12-22; last=2026-12-22
-[16:59:05.053] QA gold valuation detail range=3y; selected='近3年'; key=real_yield; rangeText='近3年 · 2023-12 至 2026-12  ·  748 个交易日'; stats='区间最高 2.95%（2026-10-05）  ·  最低 1.53%（2024-09-17）  ·  均值 2.06%'; points=748; first=2023-12-22; last=2026-12-22
-[16:59:05.248] clock tick 16:59:05
-[16:59:05.329] QA gold valuation detail range=5y; selected='近5年'; key=real_yield; rangeText='近5年 · 2021-12 至 2026-12  ·  1,249 个交易日'; stats='区间最高 2.95%（2026-10-05）  ·  最低 -1.06%（2021-12-30）  ·  均值 1.64%'; points=1249; first=2021-12-22; last=2026-12-22
-[16:59:05.607] QA gold valuation detail range=10y; selected='近10年'; key=real_yield; rangeText='近10年 · 2016-12 至 2026-12  ·  2,499 个交易日'; stats='区间最高 2.95%（2026-10-05）  ·  最低 -1.19%（2021-08-03）  ·  均值 0.84%'; points=2499; first=2016-12-22; last=2026-12-22
-[16:59:05.952] QA gold valuation detail range=all; selected='全部'; key=real_yield; rangeText='全部 · 2003-01 至 2026-12  ·  5,997 个交易日'; stats='区间最高 3.15%（2008-11-21）  ·  最低 -1.19%（2021-08-03）  ·  均值 1.03%'; points=5997; first=2003-01-02; last=2026-12-22
-[16:59:06.260] clock tick 16:59:06
-[16:59:06.367] QA gold valuation detail gold_aisc_ratio open=True; key=gold_aisc_ratio; name='金价 / 开采成本 AISC'; role='市场估值 · 正向计分（值越高温度越高：热度 = 分位）'; value='1.87 倍'; percentile='近10年分位 75%'; heat='热度 75°'; latest='最新观测 2026-12-23'; window='近 10 年窗口（2016-12-23 起）：最低 1.26 倍  ·  中位 1.59 倍  ·  最高 3.18 倍  ·  样本 2,591 个交易日'; range='全部 · 2012-04 至 2026-12  ·  3,825 个交易日'; stats='区间最高 3.18 倍（2026-01-28）  ·  最低 1.06 倍（2013-06-27）  ·  均值 1.61 倍'; points=3825; hasChart=True; first=2012-04-02; last=2026-12-23; footnote='指标口径：现货黄金 ÷ 世界黄金协会 WGC / Metals Focus 全球金矿季度平均 AISC（美元/盎司）。金价 ÷ 全球金矿平均 AISC 越高 → 相对开采成本越贵、越偏离成本支撑 → 温度越高。分位与热度固定按近 10 年滚动窗口计算（每日更新，样本不足时按全部可得数据），不随观察区间变化；观察区间只切换下方历史曲线的展示范围。热度 75° × 有效权重 20% = 对综合温度的贡献 15.1°。'
-[16:59:06.849] QA gold valuation detail central_bank_buying open=True; key=central_bank_buying; name='全球央行净购金'; role='需求避险 · 反向计分（值越高温度越低：热度 = 100 − 分位）'; value='+321.2 吨'; percentile='近10年分位 89%'; heat='热度 11°'; latest='最新观测 2026-09'; window='近 10 年窗口（2016-09-30 起）：最低 -10.6 吨  ·  中位 +158.57 吨  ·  最高 +456.91 吨  ·  样本 41 个季度'; range='全部 · 2010-03 至 2026-09  ·  67 个季度'; stats='区间最高 +456.91 吨（2022-09-30）  ·  最低 -18.81 吨（2010-12-31）  ·  均值 +155.55 吨'; points=67; hasChart=True; first=2010-03-31; last=2026-09-30; footnote='指标口径：世界黄金协会 WGC 季度黄金需求（Central banks，吨）。全球央行季度净购金越多 → 黄金越值得买入 → 温度越低（反向计分）。分位与热度固定按近 10 年滚动窗口计算（每季度更新，样本不足时按全部可得数据），不随观察区间变化；观察区间只切换下方历史曲线的展示范围。热度 11° × 有效权重 2% = 对综合温度的贡献 0.2°。'
-[16:59:07.176] QA gold valuation detail closed=True
-[16:59:07.271] clock tick 16:59:07
-[16:59:07.455] QA gold coldThreshold changed='30°' value=30; viaSlider=True; slider=30; gaugeThreshold=30; tempCharts=1; chartThresholds='30'
-[16:59:08.214] QA gold coldThreshold restored='40°' value=40; slider=40
-[16:59:08.278] clock tick 16:59:08
-[16:59:09.286] clock tick 16:59:09
-[16:59:10.299] clock tick 16:59:10
-[16:59:11.305] clock tick 16:59:11
-[16:59:12.317] clock tick 16:59:12
-[16:59:13.333] clock tick 16:59:13
-[16:59:13.553] QA gold refresh done=True; badge='实时 · 现货黄金'; price='3,607.70'; range='分时 · 07:00–16:56 · 597 个点'; valuationRows=11/11; temp='43.0°'; historyPoints=2334; error=''; notice=''
-[16:59:13.824] QA gold switchedBack bond=True; title='债券研究工作台'
-[16:59:13.826] QA gold done
-[16:59:14.350] clock tick 16:59:14
-[16:59:14.493] narrow requested=1240x820 actual=1240x820 state=Normal
-[16:59:15.357] clock tick 16:59:15
-[16:59:16.369] clock tick 16:59:16
-[16:59:17.385] clock tick 16:59:17
-[16:59:18.394] clock tick 16:59:18
-[16:59:19.411] clock tick 16:59:19
-[16:59:19.720] QA narrow episodesPopup open=True; rows=2; threshold=3
-[16:59:20.141] QA narrow layouts captured at 1240x820
-[16:59:20.421] clock tick 16:59:20
-[16:59:20.656] QA narrow dividend active=True; actual=1240x820; withData=6/6; charts=5/6; live=0/6; valuationRows=6; temperature='78.4°'
-[16:59:21.427] clock tick 16:59:21
-[16:59:21.707] QA dividend valuation detail narrow open=True; id=h30269; verdict='可用权重 100/100 · 温度 72.3° · 偏热 · 高估'; date='估值数据截至 2026-12-22'; indicators=6; footnote='分位与中位按近 10 年窗口（历史不足按全部可得数据）计算；图表展示全部可得历史曲线；估值来源：易方达指数直通车（PE / PB / 股息率 / ROE）。'
-[16:59:21.709] QA dividend valuation detail narrow indicator=dividend_yield; value='4.43%'; percentile='10年分位 42%'; median='中位 4.76%'; points=3163; hasChart=True; sample='分位窗口 2016-12-22 至 2026-12-22 · 2,428 个交易日（易方达指数直通车）'
-[16:59:21.711] QA dividend valuation detail narrow indicator=pe; value='9.10'; percentile='10年分位 79%'; median='中位 7.00'; points=3163; hasChart=True; sample='分位窗口 2016-12-22 至 2026-12-22 · 2,428 个交易日（易方达指数直通车）'
-[16:59:21.714] QA dividend valuation detail narrow indicator=pb; value='0.87'; percentile='10年分位 64%'; median='中位 0.80'; points=3163; hasChart=True; sample='分位窗口 2016-12-22 至 2026-12-22 · 2,428 个交易日（易方达指数直通车）'
-[16:59:21.717] QA dividend valuation detail narrow indicator=roe; value='8.99%'; percentile='10年分位 2%'; median='中位 10.42%'; points=52; hasChart=True; sample='分位窗口 2016-09-30 至 2026-09-30 · 41 个报告期（易方达指数直通车）'
-[16:59:21.719] QA dividend valuation detail narrow indicator=spread; value='9.47%'; percentile='10年分位 21%'; median='中位 11.58%'; points=3163; hasChart=True; sample='分位窗口 2016-12-22 至 2026-12-22 · 2,428 个交易日（PE 源 + 10 年期国债）'
-[16:59:21.721] QA dividend valuation detail narrow indicator=ma_deviation; value='+1.55%'; percentile='10年分位 42%'; median='中位 +2.74%'; points=3388; hasChart=True; sample='分位窗口 2016-12-22 至 2026-12-22 · 2,429 个交易日（指数日线）'
-[16:59:22.439] clock tick 16:59:22
-[16:59:23.450] clock tick 16:59:23
-[16:59:23.588] QA dividend temperature detail narrow open=True; id=h30269; temp='72.3°'; zone='偏热 · 高估'; verdict='当前 72.3° · 偏热 · 高估 · 权重 100%'; range='近10年'; points=2443; hasChart=True; first=2016-12-22; last=2026-12-22:72.3°; rangeText='2016-12 至 2026-12  ·  2,443 个交易日'; stats='区间最高 96.4°（2017-06-27）  ·  最低 8.8°（2022-10-31）  ·  均值 47.9°'
-[16:59:24.455] clock tick 16:59:24
-[16:59:25.468] clock tick 16:59:25
-[16:59:25.552] QA narrow gold active=True; actual=1240x820; price='3,607.70'; priceRange='分时 · 07:00–16:56 · 597 个点'; pricePoints=597; valuationRows=11/11; temp='43.0°'; historyPoints=2334; coldThreshold='40°'
-[16:59:26.487] clock tick 16:59:26
-[16:59:26.719] QA gold valuation detail narrow open=True; key=real_yield; name='美债10年期实际利率'; role='宏观定价 · 反向计分（值越高温度越低：热度 = 100 − 分位）'; value='2.86%'; percentile='近10年分位 99%'; heat='热度 1°'; latest='最新观测 2026-12-22'; window='近 10 年窗口（2016-12-22 起）：最低 -1.19%  ·  中位 0.79%  ·  最高 2.95%  ·  样本 2,499 个交易日'; range='全部 · 2003-01 至 2026-12  ·  5,997 个交易日'; stats='区间最高 3.15%（2008-11-21）  ·  最低 -1.19%（2021-08-03）  ·  均值 1.03%'; points=5997; hasChart=True; first=2003-01-02; last=2026-12-22; footnote='指标口径：美国财政部 10 年期实际收益率曲线（10 YR）。10年期TIPS实际利率越低 → 持有黄金的机会成本越低 → 温度越高。分位与热度固定按近 10 年滚动窗口计算（每日更新，样本不足时按全部可得数据），不随观察区间变化；观察区间只切换下方历史曲线的展示范围。热度 1° × 有效权重 20% = 对综合温度的贡献 0.2°。'
-[16:59:27.490] clock tick 16:59:27
-[16:59:28.423] ScreenshotRunner completed
+[17:52:52.428] startup args=[--screenshots | artifacts\qa_v1220] screenshot=artifacts\qa_v1220
+[17:52:53.533] clock tick 17:52:53
+[17:52:54.468] Loaded
+[17:53:47.264] InitializeAsync completed
+[17:53:47.269] ScreenshotRunner entered
+[17:53:48.280] clock tick 17:53:48
+[17:53:49.291] clock tick 17:53:49
+[17:53:50.300] clock tick 17:53:50
+[17:53:50.790] clock after initial settle=17:53:50
+[17:53:51.314] clock tick 17:53:51
+[17:53:51.933] QA initial load marketBusy=False; historyBusy=False; valuationBusy=False; thermometer=True; score=83.1; zone='过热 · 高估'; verdict='债市过热 · 估值高估'; components=4; historyPoints=2500; historyRange='2016-12 至 2026-12  ·  2,500 个交易日'; historyStats='区间最高 99.0°（2024-01-10）  ·  最低 21.1°（2018-02-28）  ·  均值 68.3°'; equity=True; spread='6.11%'; spreadPct='近10年分位 85%'; spreadZone='股票性价比高'; error=''
+[17:53:51.941] QA header market badge='实时快照'; snapshot='数据源快照  2026-12-23 17:51:48'; fetched='本机快照  2026-12-23 17:52:56'; visibleBlocks=303; coverageRemoved=True; marketSubtitleRemoved=True
+[17:53:52.370] clock tick 17:53:52
+[17:53:52.860] QA interactions start
+[17:53:53.365] QA indexCards count=3; chartPoints='249,249,249'; noteLength=152
+[17:53:53.388] clock tick 17:53:53
+[17:53:53.836] QA indexDetail open=True; title=中债-新综合指数; chart=249; period='+4.14%'; upDays='184 / 249（74%）'; range='2025-12-22 → 2026-12-22 · 249 个交易日'; legacyModeWords=0
+[17:53:54.406] clock tick 17:53:54
+[17:53:54.422] QA indexDetailRange all chart=6245; moreThanOneYear=True; range='2002-01-04 → 2026-12-22 · 6,245 个交易日'
+[17:53:55.006] QA indexDetail closed=True
+[17:53:55.010] QA market compactDefault=True; popup=False; compactCellButtons=0
+[17:53:55.013] QA weatherCardButtons visible=3
+[17:53:55.410] clock tick 17:53:55
+[17:53:56.419] clock tick 17:53:56
+[17:53:57.427] clock tick 17:53:57
+[17:53:58.438] clock tick 17:53:58
+[17:53:58.515] QA monthWeather open=True; title=利率债; period=2026年12月; cells=35; tradingDays=17; kinds='晴/阴/雨'; canNext=False; error=False
+[17:53:58.519] QA monthWeatherLabels legacy='none'; dailyPercentLabels=0
+[17:53:59.442] clock tick 17:53:59
+[17:54:00.450] clock tick 17:54:00
+[17:54:01.459] clock tick 17:54:01
+[17:54:02.476] QA monthWeatherPrev period=2026年11月; cells=42; tradingDays=21; canNext=True; error=False; message=''
+[17:54:02.549] clock tick 17:54:02
+[17:54:02.860] QA monthWeatherBack period=2026年12月; cells=35; tradingDays=17; canNext=False
+[17:54:03.122] QA monthWeather closed=True
+[17:54:03.557] clock tick 17:54:03
+[17:54:03.631] QA monthWeather open=True; title=信用债; period=2026年12月; cells=35; tradingDays=17; kinds='晴/多云/阴/雨'; canNext=False; error=False
+[17:54:03.894] QA monthWeather closed=True
+[17:54:04.416] QA monthWeather open=True; title=同业存单; period=2026年12月; cells=35; tradingDays=17; kinds='晴/多云/阴/雨'; canNext=False; error=False
+[17:54:04.570] clock tick 17:54:04
+[17:54:04.674] QA monthWeather closed=True
+[17:54:05.447] QA buttons=113; cellButtons=81; targetVisible=yes
+[17:54:05.578] clock tick 17:54:05
+[17:54:06.069] QA popup open=True; title=利率债 / 国债 / 5–7年; rows=18; allMatch=True; hScroll=Visible; vScroll=Visible
+[17:54:06.409] QA popupSearch term=24 rows=1; narrower=True; allContain=True
+[17:54:06.587] clock tick 17:54:06
+[17:54:07.024] QA compactRestored=True; popupClosed=True
+[17:54:07.607] clock tick 17:54:07
+[17:54:07.819] QA estimates embedded=True; rateCards=4; creditCards=2; cdCards=1; quote='实时行情：2026-12-23 16:56'; eggRanges='收蛋2~4个 | 收蛋3~5个 | 收蛋4~7个 | 收蛋12~23个 | 收蛋2~8个 | 收蛋4~8个 | 碎蛋1~收蛋1个'
+[17:54:07.823] QA fundModel benchmarkSource='curve'; integerEggs=True; allRangesPresent=True
+[17:54:07.826] QA estimateLabels legacy='none'; realtimeLines=1; quote24h=False
+[17:54:08.644] clock tick 17:54:08
+[17:54:08.898] QA drawdownSection visible=True; yieldPoints=5206; yieldLatest='1.521%'; yieldChange='日变动 0.0BP'; yieldSource='中债国债收益率曲线（10年）  ·  2006-03-01 至 2026-12-23  ·  5,206 个交易日'
+[17:54:08.900] QA drawdown defaultThreshold=3; episodes=2
+[17:54:09.379] QA drawdown threshold=2; episodes 2->6; validation=''
+[17:54:09.656] clock tick 17:54:09
+[17:54:09.963] QA episodesPopup open=True; rows=6; columns=7; gridWidth=1168; columnsWidth=1168; hScroll=Collapsed; vScroll=Collapsed; badge='共 6 段'
+[17:54:10.365] QA episodesPopup closed=True
+[17:54:10.663] clock tick 17:54:10
+[17:54:10.939] QA combinedChart drawdownPoints=6245; yieldPoints=5206; sharedDateAxis=True; height=430
+[17:54:10.946] QA drawdownCsv rows=6; fileLines=7; bytes=855
+[17:54:11.162] QA drawdown invalid applied=2; hasValidation=True; message=请输入大于 0 且不超过 50 的数值，例如 1 或 1.5%。
+[17:54:11.444] QA valuation thermometer has=True; score=83.1; zone='过热 · 高估'; verdict='债市过热 · 估值高估'; components=4; items='10年期国债收益率=1.521%/近5年分位 1%/热度 99/贡献 29.8° | 期限利差（10年 − 1年）=0.479%/近5年分位 31%/热度 69/贡献 13.8° | 信用利差（5年AAA中短票 − 5年国债）=0.483%/近5年分位 51%/热度 49/贡献 9.8° | 股债比价（沪深300盈利收益率 ÷ 10年国债）=5.02 倍/近5年分位 99%/热度 99/贡献 29.8°'; historyPoints=2500; historyRange='2016-12 至 2026-12  ·  2,500 个交易日'; historyStats='区间最高 99.0°（2024-01-10）  ·  最低 21.1°（2018-02-28）  ·  均值 68.3°'; source='数据来源：中债金融估值中心收益率曲线（10年/1年/5年国债、5年AAA中短票）  ·  中证指数有限公司（沪深300市盈率）  ·  温度按近5年滚动分位计算，观察区间只切换历史温度的展示范围  ·  截至 2026-12-23'
+[17:54:11.446] QA valuation equity has=True; spread='6.11%'; pct='近10年分位 85%'; zone='股票性价比高'; pe='13.11'; earnings='7.63%'; bond='1.521%'; ratio='5.02'; points=2430; range='区间最低 1.99%  ·  中位 5.04%  ·  最高 7.41%  ·  2,430 个交易日'
+[17:54:11.676] clock tick 17:54:11
+[17:54:12.688] clock tick 17:54:12
+[17:54:12.880] QA temperatureChart visible=True; height=228; points=2500; coldThreshold=40
+[17:54:12.882] QA thermometer coldThreshold='40°' value=40; rangeOptions=近5年,近10年*,全部
+[17:54:13.203] QA thermometer range=5y; points=1248; rangeText='2021-12 至 2026-12  ·  1,248 个交易日'; stats='区间最高 99.0°（2024-01-10）  ·  最低 57.3°（2023-01-28）  ·  均值 83.1°'
+[17:54:13.590] QA thermometer range=all; points=2637; rangeText='2016-06 至 2026-12  ·  2,637 个交易日'; stats='区间最高 99.0°（2024-01-10）  ·  最低 21.1°（2018-02-28）  ·  均值 68.9°'
+[17:54:13.699] clock tick 17:54:13
+[17:54:13.962] QA thermometer range=10y; points=2500; rangeText='2016-12 至 2026-12  ·  2,500 个交易日'; stats='区间最高 99.0°（2024-01-10）  ·  最低 21.1°（2018-02-28）  ·  均值 68.3°'
+[17:54:14.277] QA thermometer coldThreshold changed='30°' value=30; viaSlider=True; slider=30
+[17:54:14.573] QA thermometer coldThreshold restored='40°' value=40; slider=40
+[17:54:14.714] clock tick 17:54:14
+[17:54:15.726] clock tick 17:54:15
+[17:54:15.729] QA valuation window5='近5年'; pct='近5年分位 70%'; points=1213; range='区间最低 3.91%  ·  中位 5.74%  ·  最高 7.41%  ·  1,213 个交易日'
+[17:54:16.191] QA valuation windowAll='全部历史'; pct='全部历史分位 81%'; points=3700
+[17:54:16.734] clock tick 17:54:16
+[17:54:16.765] QA interactions completed; restored threshold=3
+[17:54:16.774] QA dividend start
+[17:54:17.009] QA dividend section active=True; title='红利研究工作台'; tagline='红利低波 · 走势 · 估值 · 温度计'; refresh='↻  刷新行情'; footer='实时行情每 60 秒自动刷新一次'; busy=True; cards=6
+[17:54:17.742] clock tick 17:54:17
+[17:54:18.753] clock tick 17:54:18
+[17:54:19.411] QA dividend card id=h30269; code=H30269; name=中证红利低波; hasData=True; hasChart=True; points=242; latest=11377.02; daily='日 +0.87%'; latestAt='分时 15:00'; range='分时 · 截至 15:00'; rangeReturn='+0.87%'; baseline=11279.21; live=False; cache=False; message=''
+[17:54:19.413] QA dividend card id=931446; code=931446; name=东证红利低波; hasData=True; hasChart=True; points=242; latest=3520.89; daily='日 +0.87%'; latestAt='分时 15:00'; range='分时 · 截至 15:00'; rangeReturn='+0.87%'; baseline=3490.47; live=False; cache=False; message=''
+[17:54:19.415] QA dividend card id=930955; code=930955; name=红利低波100; hasData=True; hasChart=True; points=242; latest=11986.25; daily='日 +0.32%'; latestAt='分时 15:00'; range='分时 · 截至 15:00'; rangeReturn='+0.32%'; baseline=11947.83; live=False; cache=False; message=''
+[17:54:19.416] QA dividend card id=spcllhcp; code=SPCLLHCP; name=标普红利低波50; hasData=True; hasChart=False; points=0; latest=4026.69; daily='日 +0.62%'; latestAt='收盘 15:00'; range=''; rangeReturn='+0.62%'; baseline=NaN; live=False; cache=False; message='该指数暂无分时走势'
+[17:54:19.418] QA dividend card id=932422; code=932422; name=中证A500红利低波; hasData=True; hasChart=True; points=242; latest=3247.10; daily='日 +0.68%'; latestAt='分时 15:00'; range='分时 · 截至 15:00'; rangeReturn='+0.68%'; baseline=3225.03; live=False; cache=False; message=''
+[17:54:19.420] QA dividend card id=hsscsoy; code=HSSCSOY; name=恒生港股通央企红利; hasData=True; hasChart=True; points=332; latest=4177.18; daily='日 +1.08%'; latestAt='分时 16:00'; range='分时 · 截至 16:00'; rangeReturn='+1.08%'; baseline=4132.42; live=False; cache=False; message=''
+[17:54:19.423] QA dividend summary badge='实时快照'; snapshot='数据源快照  2026-12-23 15:00'; fetched='本机快照  2026-12-23 17:54:18'; withData=6/6; live=0/6; intradayCharts=5/6; rangeChipsOnCards=0; error=''; notice=''
+[17:54:19.766] clock tick 17:54:19
+[17:54:19.987] QA dividend valuation visible=True; has=True; date='估值数据截至 2026-12-23'; fetch='估值更新  2026-12-23 17:54:17'; rows=6
+[17:54:19.990] QA dividend valuation row=h30269; cells='4.43% (10年分位 42%) | 9.10 (10年分位 79%) | 0.87 (10年分位 64%) | 8.99% (10年分位 2%) | 9.47% (10年分位 21%) | 79% (偏高 · 10年分位) | +1.55% (10年分位 42%)'
+[17:54:19.992] QA dividend valuation row=931446; cells='3.92% (近6.7年分位 18%) | 9.39 (近6.7年分位 92%) | 0.87 (近6.7年分位 78%) | 8.35% (近6.3年分位 4%) | 9.13% (近6.7年分位 14%) | 92% (很高 · 近6.7年分位) | +2.59% (10年分位 38%)'
+[17:54:19.994] QA dividend valuation row=930955; cells='4.59% (10年分位 54%) | 9.88 (10年分位 92%) | 0.87 (10年分位 60%) | 8.35% (近9.3年分位 3%) | 8.60% (10年分位 17%) | 92% (很高 · 10年分位) | +2.47% (10年分位 50%)'
+[17:54:19.995] QA dividend valuation row=spcllhcp; cells='4.09% (近5.1年分位 1%) | 9.87 (近5.1年分位 98%) | 0.95 (近5.1年分位 99%) | — (暂无数据)[缺] | 8.61% (近5.1年分位 2%) | 98% (很高 · 近5.1年分位) | +6.63% (近2年分位 93%)'
+[17:54:19.997] QA dividend valuation row=932422; cells='3.85% (近1.7年分位 17%) | 10.72 (近1.7年分位 91%) | 0.99 (近1.7年分位 23%) | 8.59% (近1.3年分位 17%) | 7.81% (近1.7年分位 17%) | 91% (很高 · 近1.7年分位) | +4.47% (10年分位 56%)'
+[17:54:19.999] QA dividend valuation row=hsscsoy; cells='5.38% (近3.5年分位 13%) | 6.95 (近3.5年分位 87%) | 0.64 (近3.5年分位 65%) | — (暂无数据)[缺] | 12.87% (近3.5年分位 20%) | 87% (很高 · 近3.5年分位) | -1.15% (近2年分位 11%)'
+[17:54:20.514] QA dividend valuation detail open open=True; id=h30269; verdict='可用权重 100/100 · 温度 72.3° · 偏热 · 高估'; date='估值数据截至 2026-12-22'; indicators=6; footnote='分位与中位按近 10 年窗口（历史不足按全部可得数据）计算；图表展示全部可得历史曲线；估值来源：易方达指数直通车（PE / PB / 股息率 / ROE）。'
+[17:54:20.516] QA dividend valuation detail open indicator=dividend_yield; value='4.43%'; percentile='10年分位 42%'; median='中位 4.76%'; points=3163; hasChart=True; sample='分位窗口 2016-12-22 至 2026-12-22 · 2,428 个交易日（易方达指数直通车）'
+[17:54:20.518] QA dividend valuation detail open indicator=pe; value='9.10'; percentile='10年分位 79%'; median='中位 7.00'; points=3163; hasChart=True; sample='分位窗口 2016-12-22 至 2026-12-22 · 2,428 个交易日（易方达指数直通车）'
+[17:54:20.521] QA dividend valuation detail open indicator=pb; value='0.87'; percentile='10年分位 64%'; median='中位 0.80'; points=3163; hasChart=True; sample='分位窗口 2016-12-22 至 2026-12-22 · 2,428 个交易日（易方达指数直通车）'
+[17:54:20.522] QA dividend valuation detail open indicator=roe; value='8.99%'; percentile='10年分位 2%'; median='中位 10.42%'; points=52; hasChart=True; sample='分位窗口 2016-09-30 至 2026-09-30 · 41 个报告期（易方达指数直通车）'
+[17:54:20.524] QA dividend valuation detail open indicator=spread; value='9.47%'; percentile='10年分位 21%'; median='中位 11.58%'; points=3163; hasChart=True; sample='分位窗口 2016-12-22 至 2026-12-22 · 2,428 个交易日（PE 源 + 10 年期国债）'
+[17:54:20.526] QA dividend valuation detail open indicator=ma_deviation; value='+1.55%'; percentile='10年分位 42%'; median='中位 +2.74%'; points=3388; hasChart=True; sample='分位窗口 2016-12-22 至 2026-12-22 · 2,429 个交易日（指数日线）'
+[17:54:20.606] QA dividend valuation detail rangeOptions=近1年,近3年,近5年,近10年,全部*; metricCharts=6
+[17:54:20.779] clock tick 17:54:20
+[17:54:20.889] QA dividend valuation detail range=1y; selected='近1年'; id=h30269; date='估值数据截至 2026-12-22'; indicators=dividend_yield=243(2025-12-22~2026-12-22) | pe=243(2025-12-22~2026-12-22) | pb=243(2025-12-22~2026-12-22) | roe=5(2025-09-30~2026-09-30) | spread=243(2025-12-22~2026-12-22) | ma_deviation=243(2025-12-22~2026-12-22); footnote='分位与中位按近 10 年窗口（历史不足按全部可得数据）计算；图表只展示近1年（自各指标最新日期向前 1 年）内可得的历史曲线，切换观察区间不改变分位、中位与温度；估值来源：易方达指数直通车（PE / PB / 股息率 / ROE）。'
+[17:54:21.264] QA dividend valuation detail range=3y; selected='近3年'; id=h30269; date='估值数据截至 2026-12-22'; indicators=dividend_yield=726(2023-12-22~2026-12-22) | pe=726(2023-12-22~2026-12-22) | pb=726(2023-12-22~2026-12-22) | roe=13(2023-09-30~2026-09-30) | spread=726(2023-12-22~2026-12-22) | ma_deviation=726(2023-12-22~2026-12-22); footnote='分位与中位按近 10 年窗口（历史不足按全部可得数据）计算；图表只展示近3年（自各指标最新日期向前 3 年）内可得的历史曲线，切换观察区间不改变分位、中位与温度；估值来源：易方达指数直通车（PE / PB / 股息率 / ROE）。'
+[17:54:21.622] QA dividend valuation detail range=5y; selected='近5年'; id=h30269; date='估值数据截至 2026-12-22'; indicators=dividend_yield=1212(2021-12-22~2026-12-22) | pe=1212(2021-12-22~2026-12-22) | pb=1212(2021-12-22~2026-12-22) | roe=21(2021-09-30~2026-09-30) | spread=1212(2021-12-22~2026-12-22) | ma_deviation=1212(2021-12-22~2026-12-22); footnote='分位与中位按近 10 年窗口（历史不足按全部可得数据）计算；图表只展示近5年（自各指标最新日期向前 5 年）内可得的历史曲线，切换观察区间不改变分位、中位与温度；估值来源：易方达指数直通车（PE / PB / 股息率 / ROE）。'
+[17:54:21.788] clock tick 17:54:21
+[17:54:21.976] QA dividend valuation detail range=10y; selected='近10年'; id=h30269; date='估值数据截至 2026-12-22'; indicators=dividend_yield=2428(2016-12-22~2026-12-22) | pe=2428(2016-12-22~2026-12-22) | pb=2428(2016-12-22~2026-12-22) | roe=41(2016-09-30~2026-09-30) | spread=2428(2016-12-22~2026-12-22) | ma_deviation=2429(2016-12-22~2026-12-22); footnote='分位与中位按近 10 年窗口（历史不足按全部可得数据）计算；图表只展示近10年（自各指标最新日期向前 10 年）内可得的历史曲线，切换观察区间不改变分位、中位与温度；估值来源：易方达指数直通车（PE / PB / 股息率 / ROE）。'
+[17:54:22.338] QA dividend valuation detail range=all; selected='全部'; id=h30269; date='估值数据截至 2026-12-22'; indicators=dividend_yield=3163(2013-12-19~2026-12-22) | pe=3163(2013-12-19~2026-12-22) | pb=3163(2013-12-19~2026-12-22) | roe=52(2013-12-31~2026-09-30) | spread=3163(2013-12-19~2026-12-22) | ma_deviation=3388(2013-01-11~2026-12-22); footnote='分位与中位按近 10 年窗口（历史不足按全部可得数据）计算；图表展示全部可得历史曲线；估值来源：易方达指数直通车（PE / PB / 股息率 / ROE）。'
+[17:54:22.712] QA dividend valuation detail spcllhcp open=True; id=spcllhcp; verdict='可用权重 100/100 · 温度 93.6° · 过热 · 极度高估'; date='估值数据截至 2026-12-23'; indicators=6; footnote='分位与中位按近 10 年窗口（历史不足按全部可得数据）计算；图表展示全部可得历史曲线；估值来源：数息路（标普红利低波估值 · 平安指数口径：PE / PB / 股息率）。'
+[17:54:22.714] QA dividend valuation detail spcllhcp indicator=dividend_yield; value='4.09%'; percentile='近5.1年分位 1%'; median='中位 4.98%'; points=1237; hasChart=True; sample='分位窗口 2021-11-19 至 2026-12-23 · 1,237 个交易日（数息路（平安指数口径））'
+[17:54:22.716] QA dividend valuation detail spcllhcp indicator=pe; value='9.87'; percentile='近5.1年分位 98%'; median='中位 7.00'; points=1596; hasChart=True; sample='分位窗口 2021-11-19 至 2026-12-23 · 1,596 个交易日（数息路（平安指数口径））'
+[17:54:22.718] QA dividend valuation detail spcllhcp indicator=pb; value='0.95'; percentile='近5.1年分位 99%'; median='中位 0.73'; points=1596; hasChart=True; sample='分位窗口 2021-11-19 至 2026-12-23 · 1,596 个交易日（数息路（平安指数口径））'
+[17:54:22.721] QA dividend valuation detail spcllhcp indicator=roe; value='—'; percentile='暂无数据'; median='—'; points=0; hasChart=False; sample=''
+[17:54:22.723] QA dividend valuation detail spcllhcp indicator=spread; value='8.61%'; percentile='近5.1年分位 2%'; median='中位 12.07%'; points=1596; hasChart=True; sample='分位窗口 2021-11-19 至 2026-12-23 · 1,596 个交易日（PE 源 + 10 年期国债）'
+[17:54:22.724] QA dividend valuation detail spcllhcp indicator=ma_deviation; value='+6.63%'; percentile='近2年分位 93%'; median='中位 +2.16%'; points=510; hasChart=True; sample='分位窗口 2024-12-31 至 2026-12-22 · 510 个交易日（指数日线）'
+[17:54:22.807] clock tick 17:54:22
+[17:54:23.043] QA dividend valuation detail closed=True
+[17:54:23.589] QA dividend temperature visible=True; score='78.4°'; zone='偏热 · 高估'; verdict='综合 6/6 只指数，红利低波整体处于「偏热 · 高估」区间。'; components=7; indexes=6
+[17:54:23.591] QA dividend temperature components: 估值位置=20% → 有效 20.4%/90°/+18.3° | 股息率=20% → 有效 20.4%/76°/+15.5° | 股债利差=20% → 有效 20.4%/85°/+17.3° | 年线偏离率=15% → 有效 15.3%/57°/+8.7° | ROE=5% → 有效 3.3%/94°/+3.1° | PE=10% → 有效 10.2%/88°/+9.0° | PB=10% → 有效 10.2%/65°/+6.6°
+[17:54:23.594] QA dividend temperature indexes: 中证红利低波=72.3°/偏热 · 高估/权重 100%/points=3177/first=2013-12-20/last=2026-12-22:72.3° | 东证红利低波=82.2°/过热 · 极度高估/权重 100%/points=1623/first=2020-04-22/last=2026-12-22:82.2° | 红利低波100=73.4°/偏热 · 高估/权重 100%/points=2339/first=2017-05-31/last=2026-12-22:73.4° | 标普红利低波50=93.6°/过热 · 极度高估/权重 100%/points=1595/first=2021-11-21/last=2026-12-23:93.6° | 中证A500红利低波=72.9°/偏热 · 高估/权重 100%/points=415/first=2025-04-10/last=2026-12-22:72.9° | 恒生港股通央企红利=76.0°/偏热 · 高估/权重 100%/points=869/first=2023-06-13/last=2026-12-22:76.0°
+[17:54:23.820] clock tick 17:54:23
+[17:54:24.165] QA dividend temperature coldThreshold='40°' value=40
+[17:54:24.627] QA dividend temperature detail open open=True; id=h30269; temp='72.3°'; zone='偏热 · 高估'; verdict='当前 72.3° · 偏热 · 高估 · 权重 100%'; range='近10年'; points=2443; hasChart=True; first=2016-12-22; last=2026-12-22:72.3°; rangeText='2016-12 至 2026-12  ·  2,443 个交易日'; stats='区间最高 96.4°（2017-06-27）  ·  最低 8.8°（2022-10-31）  ·  均值 47.9°'
+[17:54:24.833] clock tick 17:54:24
+[17:54:25.049] QA dividend temperature detail 5y open=True; id=h30269; temp='72.3°'; zone='偏热 · 高估'; verdict='当前 72.3° · 偏热 · 高估 · 权重 100%'; range='近5年'; points=1217; hasChart=True; first=2021-12-22; last=2026-12-22:72.3°; rangeText='2021-12 至 2026-12  ·  1,217 个交易日'; stats='区间最高 79.5°（2026-11-20）  ·  最低 8.8°（2022-10-31）  ·  均值 43.9°'
+[17:54:25.458] QA dividend temperature detail all open=True; id=h30269; temp='72.3°'; zone='偏热 · 高估'; verdict='当前 72.3° · 偏热 · 高估 · 权重 100%'; range='全部'; points=3177; hasChart=True; first=2013-12-20; last=2026-12-22:72.3°; rangeText='2013-12 至 2026-12  ·  3,177 个交易日'; stats='区间最高 99.1°（2015-06-08）  ·  最低 8.8°（2022-10-31）  ·  均值 51.4°'
+[17:54:25.846] clock tick 17:54:25
+[17:54:25.891] QA dividend temperature detail 10y open=True; id=h30269; temp='72.3°'; zone='偏热 · 高估'; verdict='当前 72.3° · 偏热 · 高估 · 权重 100%'; range='近10年'; points=2443; hasChart=True; first=2016-12-22; last=2026-12-22:72.3°; rangeText='2016-12 至 2026-12  ·  2,443 个交易日'; stats='区间最高 96.4°（2017-06-27）  ·  最低 8.8°（2022-10-31）  ·  均值 47.9°'
+[17:54:26.159] QA dividend temperature detail closed=True
+[17:54:26.423] QA dividend temperature coldThreshold changed='30°' value=30; viaSlider=True; slider=30; chartThresholds='30'
+[17:54:26.858] clock tick 17:54:26
+[17:54:27.187] QA dividend temperature coldThreshold restored='40°' value=40; slider=40
+[17:54:27.876] clock tick 17:54:27
+[17:54:28.165] QA dividend detail open open=True; id=h30269; range='近1年'; hasChart=True; points=243; latest=11377.02; daily='日 +0.87%'; latestAt='收盘 15:00'; rangeText='近1年 · 243 个交易日'; rangeReturn='+1.18%'; showAnnualized=True; statColumns=6; annualized='+1.18%'; annualizedSub='按 365 个自然日折算'; high=11620.31; low=9991.03; up=123; down=120; samples='243'; span='数据区间 2025-12-23 至 2026-12-23，共 243 个交易日'; message=''
+[17:54:28.607] QA dividend detail 1m open=True; id=h30269; range='近1月'; hasChart=True; points=23; latest=11377.02; daily='日 +0.87%'; latestAt='收盘 15:00'; rangeText='近1月 · 23 个交易日'; rangeReturn='-1.02%'; showAnnualized=False; statColumns=5; annualized='--'; annualizedSub=''; high=11507.14; low=11179.58; up=9; down=14; samples='23'; span='数据区间 2026-11-23 至 2026-12-23，共 23 个交易日'; message=''
+[17:54:28.887] clock tick 17:54:28
+[17:54:29.008] QA dividend detail 3m open=True; id=h30269; range='近3月'; hasChart=True; points=60; latest=11377.02; daily='日 +0.87%'; latestAt='收盘 15:00'; rangeText='近3月 · 60 个交易日'; rangeReturn='+4.88%'; showAnnualized=False; statColumns=5; annualized='--'; annualizedSub=''; high=11620.31; low=10819.28; up=28; down=32; samples='60'; span='数据区间 2026-09-23 至 2026-12-23，共 60 个交易日'; message=''
+[17:54:29.338] QA dividend detail 6m open=True; id=h30269; range='近6月'; hasChart=True; points=126; latest=11377.02; daily='日 +0.87%'; latestAt='收盘 15:00'; rangeText='近6月 · 126 个交易日'; rangeReturn='+7.76%'; showAnnualized=False; statColumns=5; annualized='--'; annualizedSub=''; high=11620.31; low=9991.03; up=67; down=59; samples='126'; span='数据区间 2026-06-23 至 2026-12-23，共 126 个交易日'; message=''
+[17:54:29.692] QA dividend detail 3y open=True; id=h30269; range='近3年'; hasChart=True; points=726; latest=11377.02; daily='日 +0.87%'; latestAt='收盘 15:00'; rangeText='近3年 · 726 个交易日'; rangeReturn='+20.78%'; showAnnualized=True; statColumns=6; annualized='+6.51%'; annualizedSub='按 1094 个自然日折算'; high=11946.95; low=9301.46; up=389; down=337; samples='726'; span='数据区间 2023-12-25 至 2026-12-23，共 726 个交易日'; message=''
+[17:54:29.895] clock tick 17:54:29
+[17:54:30.040] QA dividend detail 5y open=True; id=h30269; range='近5年'; hasChart=True; points=1212; latest=11377.02; daily='日 +0.87%'; latestAt='收盘 15:00'; rangeText='近5年 · 1,212 个交易日'; rangeReturn='+24.48%'; showAnnualized=True; statColumns=6; annualized='+4.48%'; annualizedSub='按 1826 个自然日折算'; high=11946.95; low=8378.54; up=638; down=574; samples='1,212'; span='数据区间 2021-12-23 至 2026-12-23，共 1,212 个交易日'; message=''
+[17:54:30.373] QA dividend detail 10y open=True; id=h30269; range='近10年'; hasChart=True; points=2429; latest=11377.02; daily='日 +0.87%'; latestAt='收盘 15:00'; rangeText='近10年 · 2,429 个交易日'; rangeReturn='+50.79%'; showAnnualized=True; statColumns=6; annualized='+4.19%'; annualizedSub='按 3652 个自然日折算'; high=11946.95; low=6882.79; up=1,256; down=1,172; samples='2,429'; span='数据区间 2016-12-23 至 2026-12-23，共 2,429 个交易日'; message=''
+[17:54:30.780] QA dividend detail all open=True; id=h30269; range='全部'; hasChart=True; points=3638; latest=11377.02; daily='日 +0.87%'; latestAt='收盘 15:00'; rangeText='全部 · 3,638 个交易日'; rangeReturn='+179.44%'; showAnnualized=True; statColumns=6; annualized='+7.10%'; annualizedSub='按 5470 个自然日折算'; high=11946.95; low=3562.60; up=1,904; down=1,731; samples='3,638'; span='全部可得日线：2012-01-01 至 2026-12-23，共 3,638 个交易日'; message=''
+[17:54:30.908] clock tick 17:54:30
+[17:54:31.173] QA dividend detail intraday open=True; id=h30269; range='分时'; hasChart=True; points=242; latest=11377.02; daily='日 +0.87%'; latestAt='分时 15:00'; rangeText='分时 · 截至 15:00'; rangeReturn='+0.87%'; showAnnualized=False; statColumns=5; annualized='--'; annualizedSub=''; high=11394.05; low=11277.25; up=--; down=--; samples='242 点'; span='分时区间 09:30–15:00，共 242 个分钟点；虚线为昨收 11279.21'; message=''
+[17:54:31.654] QA dividend detail spcllhcp-10y open=True; id=spcllhcp; range='近10年'; hasChart=True; points=760; latest=4026.69; daily='日 +0.62%'; latestAt='收盘 15:00'; rangeText='近10年 · 760 个交易日'; rangeReturn='+36.37%'; showAnnualized=True; statColumns=6; annualized='+10.88%'; annualizedSub='按 1097 个自然日折算'; high=4046.69; low=2952.87; up=376; down=345; samples='760'; span='数据源仅提供 2023-12-22 起的日线，近10年按全部可得数据展示（760 个交易日）'; message=''
+[17:54:31.917] clock tick 17:54:31
+[17:54:32.244] QA dividend detail closed=True
+[17:54:32.928] clock tick 17:54:32
+[17:54:33.939] clock tick 17:54:33
+[17:54:34.138] QA dividend refresh done=True; withData=6/6; live=0/6; charts=5; badge='实时快照'; valuation='估值数据截至 2026-12-23'; temperature='78.4°'; notice='有 4 只红利指数未更新成功，已保留最近一次可用数据。'; error=''
+[17:54:34.478] QA dividend switchedBack bond=True; title='债券研究工作台'
+[17:54:34.485] QA gold start
+[17:54:34.981] clock tick 17:54:34
+[17:54:36.059] clock tick 17:54:36
+[17:54:37.065] clock tick 17:54:37
+[17:54:38.079] clock tick 17:54:38
+[17:54:39.091] clock tick 17:54:39
+[17:54:40.112] clock tick 17:54:40
+[17:54:41.123] clock tick 17:54:41
+[17:54:41.610] QA gold section active=True; title='黄金研究工作台'; tagline='金价 · 估值 · 温度计'; busy=False; badge='实时 · 现货黄金'; snapshot='现货黄金  3,604.73 美元/盎司  +0.15%'; fetched='本机快照  2026-12-23 17:54:40'; error=''; notice=''
+[17:54:41.613] QA gold price initial: market='现货黄金 XAU'; marketOptions='现货黄金 XAU*,沪金主连 AU'; unit='美元/盎司'; text='3,604.73'; change='+5.41  +0.15%'; updated='分时更新 12-23 17:52'; range='分时 · 07:00–17:52 · 653 个点'; baseline=3599.32; points=653; hasChart=True; message=''; source='新浪财经 · 现货黄金 XAU/USD（美元/盎司）'; snapshot='现货黄金  3,604.73 美元/盎司  +0.15%'; badge='实时 · 现货黄金'; rangeOptions='分时*,近1月,近3月,近6月,近1年,近3年,近5年,近10年,全部'; first=2026-12-23 07:00:3604.23; last=2026-12-23 17:52:3604.73
+[17:54:41.615] QA gold valuation has=True; verdict='黄金估值综合温度 50.5° · 中性（11/11 项指标可用）'; date='估值数据截至 2026-12-23'; rows=11; available=11/11; note='按三层十一项模型加权合成金价温度（权重合计 100%，指标卡按权重从高到低排列）：宏观定价环境 35%（美元指数 15%、金油比 10%、美债10年期实际利率 10%）、需求与避险环境 15%（金铜比 10%、全球地缘政治风险 GPR 3%、全球央行净购金 2%）、市场估值与交易状态 50%（金价 / 开采成本 AISC 30%、长期趋势偏离度 10%、黄金实际价格分位 5%、CFTC 投机净多头 3%、黄金 ETF 资金流 2%）。每项按近 10 年滚动分位换算为 0–100° 热度（实际利率、美元指数为「越低越热」，全球央行净购金、地缘政治风险为「越高越冷」，均按 100 − 分位反向计分），缺失项自动剔除并重新归一化权重。'; source='数据来源：美国财政部（10年期实际收益率）· 新浪财经（现货黄金 XAU、沪金主连 AU0、WTI 原油、COMEX 铜 HG）· 美联储 H.10（名义广义美元指数）· 世界黄金协会 WGC（全球央行季度净购金）· Caldara & Iacoviello（GPR 地缘政治风险）· IMF（美国 CPI）· 世界黄金协会 WGC / Metals Focus（全球金矿季度平均 AISC）· SPDR Gold Shares（GLD 月度持仓）· CFTC / Tradingster（COMEX 黄金投机净多头）。十一项权重合计 100%（无未分配权重），指标卡按权重从高到低排列，综合温度按有效权重加权、缺失项自动归一化；分位按近 10 年滚动窗口（历史不足按全部可得数据）计算；点击任意指标卡查看历史曲线。'
+[17:54:41.617] QA gold valuation row=gold_aisc_ratio; name='金价 / 开采成本 AISC'; role='越高越热 · 权重 30%'; value='1.87 倍'; percentile='近10年分位 75%'; heat='热度 75°'; hasValue=True; note='现货黄金 ÷ 世界黄金协会 WGC / Metals Focus 全球金矿季度平均 AISC（美元/盎司） · 最新 2026-12-23 · 样本 2,591'; hint='金价 ÷ 全球金矿平均 AISC 越高 → 相对开采成本越贵、越偏离成本支撑 → 温度越高'
+[17:54:41.620] QA gold valuation row=dollar_index; name='美元指数'; role='越低越热 · 权重 15%'; value='125.88'; percentile='近10年分位 95%'; heat='热度 5°'; hasValue=True; note='美联储 H.10 名义广义美元指数（日度，FRED DTWEXBGS 同源） · 最新 2026-12-18 · 样本 2,495'; hint='美元指数越弱 → 以美元计价的黄金相对越贵 → 温度越高'
+[17:54:41.623] QA gold valuation row=real_yield; name='美债10年期实际利率'; role='越低越热 · 权重 10%'; value='2.86%'; percentile='近10年分位 99%'; heat='热度 1°'; hasValue=True; note='美国财政部 10 年期实际收益率曲线（10 YR） · 最新 2026-12-22 · 样本 2,499'; hint='10年期TIPS实际利率越低 → 持有黄金的机会成本越低 → 温度越高'
+[17:54:41.624] QA gold valuation row=gold_oil_ratio; name='金油比'; role='越高越热 · 权重 10%'; value='44.06'; percentile='近10年分位 77%'; heat='热度 77°'; hasValue=True; note='现货黄金 ÷ WTI 原油期货（新浪财经） · 最新 2026-12-23 · 样本 2,586'; hint='金油比越高 → 黄金相对原油越强 → 温度越高'
+[17:54:41.627] QA gold valuation row=gold_copper_ratio; name='金铜比'; role='越高越热 · 权重 10%'; value='661.27'; percentile='近10年分位 84%'; heat='热度 84°'; hasValue=True; note='现货黄金 ÷ COMEX 铜期货（新浪财经，美元/磅） · 最新 2026-12-23 · 样本 2,589'; hint='金铜比越高 → 黄金相对铜越强 → 温度越高'
+[17:54:41.629] QA gold valuation row=trend_deviation; name='长期趋势偏离度'; role='越高越热 · 权重 10%'; value='+6.2%'; percentile='近10年分位 31%'; heat='热度 31°'; hasValue=True; note='现货黄金日线相对 3 年移动均线的偏离（%） · 最新 2026-12-23 · 样本 2,591'; hint='金价相对 3 年均线偏离越高 → 价格越过热 → 温度越高'
+[17:54:41.630] QA gold valuation row=real_gold_price; name='黄金实际价格分位'; role='越高越热 · 权重 5%'; value='2353.29'; percentile='近10年分位 89%'; heat='热度 89°'; hasValue=True; note='现货黄金月末价 ÷ 美国 CPI（IMF，2010=100） · 最新 2026-11 · 样本 120'; hint='金价 ÷ 美国 CPI 的实际价格越高 → 黄金越贵 → 温度越高'
+[17:54:41.632] QA gold valuation row=geopolitical_risk; name='全球地缘政治风险'; role='越高越冷 · 权重 3%'; value='119.0'; percentile='近10年分位 59%'; heat='热度 41°'; hasValue=True; note='Caldara & Iacoviello 地缘政治风险指数（月度） · 最新 2026-11 · 样本 121'; hint='GPR 地缘政治风险越高 → 避险需求越强、黄金越值得买入 → 温度越低（反向计分）'
+[17:54:41.633] QA gold valuation row=cftc_net_long; name='CFTC 投机净多头'; role='越高越热 · 权重 3%'; value='+168,557 手'; percentile='近10年分位 37%'; heat='热度 37°'; hasValue=True; note='CFTC COT（COMEX 黄金 088691，周度，Tradingster 整理） · 最新 2026-12-16 · 样本 521'; hint='COMEX 黄金非商业净多头越高 → 投机仓位越拥挤 → 温度越高'
+[17:54:41.635] QA gold valuation row=central_bank_buying; name='全球央行净购金'; role='越高越冷 · 权重 2%'; value='+321.2 吨'; percentile='近10年分位 89%'; heat='热度 11°'; hasValue=True; note='世界黄金协会 WGC 季度黄金需求（Central banks，吨） · 最新 2026-09 · 样本 41'; hint='全球央行季度净购金越多 → 黄金越值得买入 → 温度越低（反向计分）'
+[17:54:41.638] QA gold valuation row=etf_flow; name='黄金 ETF 资金流'; role='越高越热 · 权重 2%'; value='-9.2 吨'; percentile='近10年分位 38%'; heat='热度 38°'; hasValue=True; note='SPDR Gold Shares（GLD）月度持仓变化（吨） · 最新 2026-11 · 样本 121'; hint='SPDR 黄金 ETF 月度净流入越多 → 资金热度越高 → 温度越高'
+[17:54:41.640] QA gold temperature initial has=True; score='50.5°'; zone='中性'; verdict='金价中性 · 估值均衡'; comment='金价温度处于历史中枢附近：宏观定价、需求避险与估值交易三类信号多空均衡，黄金定价大致合理，适合均衡配置或定投。'; components=11; history=True; historyPoints=2334; range='近10年'; historyRange='2017-12 至 2026-12  ·  2,334 个交易日'; historyStats='区间最高 83.9°（2020-08-05）  ·  最低 20.9°（2022-10-20）  ·  均值 58.9°'; coldThreshold='40°'; badge='指标加权 · 实时估值'; empty=''; source='数据来源：美国财政部（10年期实际收益率）· 新浪财经（现货黄金、沪金主连、WTI 原油、COMEX 铜）· 美联储 H.10（名义广义美元指数）· WGC（全球央行净购金）· Caldara & Iacoviello（GPR）· IMF（美国 CPI）· WGC / Metals Focus（全球金矿平均 AISC）· SPDR Gold Shares（GLD 持仓）· CFTC / Tradingster（黄金投机净多头）  ·  截至 2026-12-23  ·  十一项权重合计 100%（无未分配权重），分项按权重从高到低排列；温度按近 10 年滚动分位计算，观察区间只切换历史温度的展示范围；曲线位于寒冷刻度线以下的部分以蓝色显示。'
+[17:54:41.643] QA gold temperature components: 金价 / 开采成本 AISC=越高越热 · 权重 30%/1.87 倍/近10年分位 75%/热度 75°/贡献 22.6° | 美元指数=越低越热 · 权重 15%/125.88/近10年分位 95%/热度 5°/贡献 0.8° | 美债10年期实际利率=越低越热 · 权重 10%/2.86%/近10年分位 99%/热度 1°/贡献 0.1° | 金油比=越高越热 · 权重 10%/44.06/近10年分位 77%/热度 77°/贡献 7.7° | 金铜比=越高越热 · 权重 10%/661.27/近10年分位 84%/热度 84°/贡献 8.4° | 长期趋势偏离度=越高越热 · 权重 10%/+6.2%/近10年分位 31%/热度 31°/贡献 3.1° | 黄金实际价格分位=越高越热 · 权重 5%/2353.29/近10年分位 89%/热度 89°/贡献 4.4° | 全球地缘政治风险=越高越冷 · 权重 3%/119.0/近10年分位 59%/热度 41°/贡献 1.2° | CFTC 投机净多头=越高越热 · 权重 3%/+168,557 手/近10年分位 37%/热度 37°/贡献 1.1° | 全球央行净购金=越高越冷 · 权重 2%/+321.2 吨/近10年分位 89%/热度 11°/贡献 0.2° | 黄金 ETF 资金流=越高越热 · 权重 2%/-9.2 吨/近10年分位 38%/热度 38°/贡献 0.8°
+[17:54:41.645] QA gold temperature history first=2017-12-19:42.4; last=2026-12-23:50.5; matchesCurrent=True
+[17:54:42.140] clock tick 17:54:42
+[17:54:42.533] QA gold price shfe: market='沪金主连 AU'; marketOptions='现货黄金 XAU,沪金主连 AU*'; unit='元/克'; text='778.56'; change='+0.24  +0.03%'; updated='分时更新 12-23 14:59'; range='分时 · 21:00–14:59 · 557 个点'; baseline=778.32; points=557; hasChart=True; message=''; source='新浪财经 · 沪金主连 AU0（元/克）'; snapshot='沪金主连  778.56 元/克  +0.03%'; badge='实时 · 沪金主连'; rangeOptions='分时*,近1月,近3月,近6月,近1年,近3年,近5年,近10年,全部'; first=2026-12-22 21:00:773.86; last=2026-12-23 14:59:778.56
+[17:54:42.874] QA gold shfe price range=1m; text='近1月 · 2026-11-23 至 2026-12-23 · 23 个交易日'; points=23; hasChart=True; price='778.56'; unit='元/克'; source='新浪财经 · 沪金主连 AU0（元/克）'; baseline=NaN; message=''
+[17:54:43.155] clock tick 17:54:43
+[17:54:43.159] QA gold shfe price range=1y; text='近1年 · 2025-12-23 至 2026-12-23 · 243 个交易日'; points=243; hasChart=True; price='778.56'; unit='元/克'; source='新浪财经 · 沪金主连 AU0（元/克）'; baseline=NaN; message=''
+[17:54:43.981] QA gold price xau-restored: market='现货黄金 XAU'; marketOptions='现货黄金 XAU*,沪金主连 AU'; unit='美元/盎司'; text='3,604.73'; change='+5.41  +0.15%'; updated='分时更新 12-23 17:52'; range='分时 · 07:00–17:52 · 653 个点'; baseline=3599.32; points=653; hasChart=True; message=''; source='新浪财经 · 现货黄金 XAU/USD（美元/盎司）'; snapshot='现货黄金  3,604.73 美元/盎司  +0.15%'; badge='实时 · 现货黄金'; rangeOptions='分时*,近1月,近3月,近6月,近1年,近3年,近5年,近10年,全部'; first=2026-12-23 07:00:3604.23; last=2026-12-23 17:52:3604.73
+[17:54:44.168] clock tick 17:54:44
+[17:54:45.178] clock tick 17:54:45
+[17:54:46.189] clock tick 17:54:46
+[17:54:46.281] QA gold price range=1m; selected='近1月'; text='近1月 · 2026-11-23 至 2026-12-23 · 23 个交易日'; points=23; hasChart=True; baseline=NaN; message=''; first=2026-11-23 00:00:3635.23; last=2026-12-23 00:00:3603.94
+[17:54:46.519] QA gold price range=1y; selected='近1年'; text='近1年 · 2025-12-23 至 2026-12-23 · 259 个交易日'; points=259; hasChart=True; baseline=NaN; message=''; first=2025-12-23 00:00:4484.54; last=2026-12-23 00:00:3603.94
+[17:54:46.798] QA gold price range=10y; selected='近10年'; text='近10年 · 2016-12-23 至 2026-12-23 · 2591 个交易日'; points=2591; hasChart=True; baseline=NaN; message=''; first=2016-12-23 00:00:1135.08; last=2026-12-23 00:00:3603.94
+[17:54:47.091] QA gold price range=all; selected='全部'; text='全部 · 2006-12-25 至 2026-12-23 · 5185 个交易日'; points=5185; hasChart=True; baseline=NaN; message=''; first=2006-12-25 00:00:620.75; last=2026-12-23 00:00:3603.94
+[17:54:47.200] clock tick 17:54:47
+[17:54:47.325] QA gold price range=intraday; selected='分时'; text='分时 · 07:00–17:52 · 653 个点'; points=653; hasChart=True; baseline=3599.32; message=''; first=2026-12-23 07:00:3604.23; last=2026-12-23 17:52:3604.73
+[17:54:47.554] QA gold temperature range=5y; selected='近5年'; points=1293; hasChart=True; rangeText='2021-12 至 2026-12  ·  1,293 个交易日'; stats='区间最高 77.7°（2025-09-16）  ·  最低 20.9°（2022-10-20）  ·  均值 57.5°'
+[17:54:47.789] QA gold temperature range=10y; selected='近10年'; points=2334; hasChart=True; rangeText='2017-12 至 2026-12  ·  2,334 个交易日'; stats='区间最高 83.9°（2020-08-05）  ·  最低 20.9°（2022-10-20）  ·  均值 58.9°'
+[17:54:48.026] QA gold temperature range=all; selected='全部'; points=2334; hasChart=True; rangeText='2017-12 至 2026-12  ·  2,334 个交易日'; stats='区间最高 83.9°（2020-08-05）  ·  最低 20.9°（2022-10-20）  ·  均值 58.9°'
+[17:54:48.212] clock tick 17:54:48
+[17:54:48.646] QA gold valuation detail open open=True; key=gold_aisc_ratio; name='金价 / 开采成本 AISC'; role='市场估值 · 正向计分（值越高温度越高：热度 = 分位）'; value='1.87 倍'; percentile='近10年分位 75%'; heat='热度 75°'; latest='最新观测 2026-12-23'; window='近 10 年窗口（2016-12-23 起）：最低 1.26 倍  ·  中位 1.59 倍  ·  最高 3.18 倍  ·  样本 2,591 个交易日'; range='近10年 · 2016-12 至 2026-12  ·  2,591 个交易日'; stats='区间最高 3.18 倍（2026-01-28）  ·  最低 1.26 倍（2018-08-15）  ·  均值 1.71 倍'; points=2591; hasChart=True; first=2016-12-23; last=2026-12-23; footnote='指标口径：现货黄金 ÷ 世界黄金协会 WGC / Metals Focus 全球金矿季度平均 AISC（美元/盎司）。金价 ÷ 全球金矿平均 AISC 越高 → 相对开采成本越贵、越偏离成本支撑 → 温度越高。分位与热度固定按近 10 年滚动窗口计算（每日更新，样本不足时按全部可得数据），不随观察区间变化；观察区间只切换下方历史曲线的展示范围。热度 75° × 有效权重 30% = 对综合温度的贡献 22.6°。'
+[17:54:48.710] QA gold valuation detail rangeOptions=近1年,近3年,近5年,近10年*,全部; metricCharts=1
+[17:54:48.975] QA gold valuation detail range=1y; selected='近1年'; key=gold_aisc_ratio; rangeText='近1年 · 2025-12 至 2026-12  ·  259 个交易日'; stats='区间最高 3.18 倍（2026-01-28）  ·  最低 1.83 倍（2026-11-20）  ·  均值 2.41 倍'; points=259; first=2025-12-23; last=2026-12-23
+[17:54:49.229] clock tick 17:54:49
+[17:54:49.306] QA gold valuation detail range=3y; selected='近3年'; key=gold_aisc_ratio; rangeText='近3年 · 2023-12 至 2026-12  ·  774 个交易日'; stats='区间最高 3.18 倍（2026-01-28）  ·  最低 1.48 倍（2024-02-14）  ·  均值 2.11 倍'; points=774; first=2023-12-26; last=2026-12-23
+[17:54:49.587] QA gold valuation detail range=5y; selected='近5年'; key=gold_aisc_ratio; rangeText='近5年 · 2021-12 至 2026-12  ·  1,293 个交易日'; stats='区间最高 3.18 倍（2026-01-28）  ·  最低 1.28 倍（2022-10-20）  ·  均值 1.86 倍'; points=1293; first=2021-12-23; last=2026-12-23
+[17:54:49.864] QA gold valuation detail range=10y; selected='近10年'; key=gold_aisc_ratio; rangeText='近10年 · 2016-12 至 2026-12  ·  2,591 个交易日'; stats='区间最高 3.18 倍（2026-01-28）  ·  最低 1.26 倍（2018-08-15）  ·  均值 1.71 倍'; points=2591; first=2016-12-23; last=2026-12-23
+[17:54:50.206] QA gold valuation detail range=all; selected='全部'; key=gold_aisc_ratio; rangeText='全部 · 2012-04 至 2026-12  ·  3,825 个交易日'; stats='区间最高 3.18 倍（2026-01-28）  ·  最低 1.06 倍（2013-06-27）  ·  均值 1.61 倍'; points=3825; first=2012-04-02; last=2026-12-23
+[17:54:50.238] clock tick 17:54:50
+[17:54:50.625] QA gold valuation detail gold_aisc_ratio open=True; key=gold_aisc_ratio; name='金价 / 开采成本 AISC'; role='市场估值 · 正向计分（值越高温度越高：热度 = 分位）'; value='1.87 倍'; percentile='近10年分位 75%'; heat='热度 75°'; latest='最新观测 2026-12-23'; window='近 10 年窗口（2016-12-23 起）：最低 1.26 倍  ·  中位 1.59 倍  ·  最高 3.18 倍  ·  样本 2,591 个交易日'; range='全部 · 2012-04 至 2026-12  ·  3,825 个交易日'; stats='区间最高 3.18 倍（2026-01-28）  ·  最低 1.06 倍（2013-06-27）  ·  均值 1.61 倍'; points=3825; hasChart=True; first=2012-04-02; last=2026-12-23; footnote='指标口径：现货黄金 ÷ 世界黄金协会 WGC / Metals Focus 全球金矿季度平均 AISC（美元/盎司）。金价 ÷ 全球金矿平均 AISC 越高 → 相对开采成本越贵、越偏离成本支撑 → 温度越高。分位与热度固定按近 10 年滚动窗口计算（每日更新，样本不足时按全部可得数据），不随观察区间变化；观察区间只切换下方历史曲线的展示范围。热度 75° × 有效权重 30% = 对综合温度的贡献 22.6°。'
+[17:54:51.106] QA gold valuation detail central_bank_buying open=True; key=central_bank_buying; name='全球央行净购金'; role='需求避险 · 反向计分（值越高温度越低：热度 = 100 − 分位）'; value='+321.2 吨'; percentile='近10年分位 89%'; heat='热度 11°'; latest='最新观测 2026-09'; window='近 10 年窗口（2016-09-30 起）：最低 -10.6 吨  ·  中位 +158.57 吨  ·  最高 +456.91 吨  ·  样本 41 个季度'; range='全部 · 2010-03 至 2026-09  ·  67 个季度'; stats='区间最高 +456.91 吨（2022-09-30）  ·  最低 -18.81 吨（2010-12-31）  ·  均值 +155.55 吨'; points=67; hasChart=True; first=2010-03-31; last=2026-09-30; footnote='指标口径：世界黄金协会 WGC 季度黄金需求（Central banks，吨）。全球央行季度净购金越多 → 黄金越值得买入 → 温度越低（反向计分）。分位与热度固定按近 10 年滚动窗口计算（每季度更新，样本不足时按全部可得数据），不随观察区间变化；观察区间只切换下方历史曲线的展示范围。热度 11° × 有效权重 2% = 对综合温度的贡献 0.2°。'
+[17:54:51.246] clock tick 17:54:51
+[17:54:51.416] QA gold valuation detail closed=True
+[17:54:51.682] QA gold coldThreshold changed='30°' value=30; viaSlider=True; slider=30; gaugeThreshold=30; tempCharts=1; chartThresholds='30'
+[17:54:52.257] clock tick 17:54:52
+[17:54:52.426] QA gold coldThreshold restored='40°' value=40; slider=40
+[17:54:53.270] clock tick 17:54:53
+[17:54:54.285] clock tick 17:54:54
+[17:54:55.293] clock tick 17:54:55
+[17:54:56.306] clock tick 17:54:56
+[17:54:57.319] QA gold refresh done=True; badge='实时 · 现货黄金'; price='3,604.89'; range='分时 · 07:00–17:53 · 654 个点'; valuationRows=11/11; temp='50.5°'; historyPoints=2334; error=''; notice=''
+[17:54:57.324] clock tick 17:54:57
+[17:54:57.582] QA gold switchedBack bond=True; title='债券研究工作台'
+[17:54:57.584] QA gold done
+[17:54:58.271] narrow requested=1240x820 actual=1240x820 state=Normal
+[17:54:58.333] clock tick 17:54:58
+[17:54:59.347] clock tick 17:54:59
+[17:55:00.360] clock tick 17:55:00
+[17:55:01.424] clock tick 17:55:01
+[17:55:02.432] clock tick 17:55:02
+[17:55:03.441] clock tick 17:55:03
+[17:55:03.618] QA narrow episodesPopup open=True; rows=2; threshold=3
+[17:55:04.030] QA narrow layouts captured at 1240x820
+[17:55:04.453] clock tick 17:55:04
+[17:55:04.546] QA narrow dividend active=True; actual=1240x820; withData=6/6; charts=5/6; live=0/6; valuationRows=6; temperature='78.4°'
+[17:55:05.467] clock tick 17:55:05
+[17:55:05.579] QA dividend valuation detail narrow open=True; id=h30269; verdict='可用权重 100/100 · 温度 72.3° · 偏热 · 高估'; date='估值数据截至 2026-12-22'; indicators=6; footnote='分位与中位按近 10 年窗口（历史不足按全部可得数据）计算；图表展示全部可得历史曲线；估值来源：易方达指数直通车（PE / PB / 股息率 / ROE）。'
+[17:55:05.581] QA dividend valuation detail narrow indicator=dividend_yield; value='4.43%'; percentile='10年分位 42%'; median='中位 4.76%'; points=3163; hasChart=True; sample='分位窗口 2016-12-22 至 2026-12-22 · 2,428 个交易日（易方达指数直通车）'
+[17:55:05.583] QA dividend valuation detail narrow indicator=pe; value='9.10'; percentile='10年分位 79%'; median='中位 7.00'; points=3163; hasChart=True; sample='分位窗口 2016-12-22 至 2026-12-22 · 2,428 个交易日（易方达指数直通车）'
+[17:55:05.587] QA dividend valuation detail narrow indicator=pb; value='0.87'; percentile='10年分位 64%'; median='中位 0.80'; points=3163; hasChart=True; sample='分位窗口 2016-12-22 至 2026-12-22 · 2,428 个交易日（易方达指数直通车）'
+[17:55:05.591] QA dividend valuation detail narrow indicator=roe; value='8.99%'; percentile='10年分位 2%'; median='中位 10.42%'; points=52; hasChart=True; sample='分位窗口 2016-09-30 至 2026-09-30 · 41 个报告期（易方达指数直通车）'
+[17:55:05.593] QA dividend valuation detail narrow indicator=spread; value='9.47%'; percentile='10年分位 21%'; median='中位 11.58%'; points=3163; hasChart=True; sample='分位窗口 2016-12-22 至 2026-12-22 · 2,428 个交易日（PE 源 + 10 年期国债）'
+[17:55:05.595] QA dividend valuation detail narrow indicator=ma_deviation; value='+1.55%'; percentile='10年分位 42%'; median='中位 +2.74%'; points=3388; hasChart=True; sample='分位窗口 2016-12-22 至 2026-12-22 · 2,429 个交易日（指数日线）'
+[17:55:06.478] clock tick 17:55:06
+[17:55:07.473] QA dividend temperature detail narrow open=True; id=h30269; temp='72.3°'; zone='偏热 · 高估'; verdict='当前 72.3° · 偏热 · 高估 · 权重 100%'; range='近10年'; points=2443; hasChart=True; first=2016-12-22; last=2026-12-22:72.3°; rangeText='2016-12 至 2026-12  ·  2,443 个交易日'; stats='区间最高 96.4°（2017-06-27）  ·  最低 8.8°（2022-10-31）  ·  均值 47.9°'
+[17:55:07.566] clock tick 17:55:07
+[17:55:08.581] clock tick 17:55:08
+[17:55:09.437] QA narrow gold active=True; actual=1240x820; price='3,604.89'; priceRange='分时 · 07:00–17:53 · 654 个点'; pricePoints=654; valuationRows=11/11; temp='50.5°'; historyPoints=2334; coldThreshold='40°'
+[17:55:09.636] clock tick 17:55:09
+[17:55:10.588] QA gold valuation detail narrow open=True; key=real_yield; name='美债10年期实际利率'; role='宏观定价 · 反向计分（值越高温度越低：热度 = 100 − 分位）'; value='2.86%'; percentile='近10年分位 99%'; heat='热度 1°'; latest='最新观测 2026-12-22'; window='近 10 年窗口（2016-12-22 起）：最低 -1.19%  ·  中位 0.79%  ·  最高 2.95%  ·  样本 2,499 个交易日'; range='全部 · 2003-01 至 2026-12  ·  5,997 个交易日'; stats='区间最高 3.15%（2008-11-21）  ·  最低 -1.19%（2021-08-03）  ·  均值 1.03%'; points=5997; hasChart=True; first=2003-01-02; last=2026-12-22; footnote='指标口径：美国财政部 10 年期实际收益率曲线（10 YR）。10年期TIPS实际利率越低 → 持有黄金的机会成本越低 → 温度越高。分位与热度固定按近 10 年滚动窗口计算（每日更新，样本不足时按全部可得数据），不随观察区间变化；观察区间只切换下方历史曲线的展示范围。热度 1° × 有效权重 10% = 对综合温度的贡献 0.1°。'
+[17:55:10.651] clock tick 17:55:10
+[17:55:11.673] clock tick 17:55:11
+[17:55:12.308] ScreenshotRunner completed

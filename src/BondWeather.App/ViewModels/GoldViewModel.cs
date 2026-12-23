@@ -115,12 +115,12 @@ public sealed class GoldViewModel : PageViewModelBase
     // from the heaviest weight to the lightest (ties keep the layer order).
     private static readonly IndicatorMeta[] Catalog =
     [
-        new(GoldIndicatorKeys.RealYield, "美债10年期实际利率", "宏观定价", "越低越热",
-            "10年期TIPS实际利率越低 → 持有黄金的机会成本越低 → 温度越高",
-            "美国财政部 10 年期实际收益率曲线（10 YR）"),
         new(GoldIndicatorKeys.GoldAiscRatio, "金价 / 开采成本 AISC", "市场估值", "越高越热",
             "金价 ÷ 全球金矿平均 AISC 越高 → 相对开采成本越贵、越偏离成本支撑 → 温度越高",
             "现货黄金 ÷ 世界黄金协会 WGC / Metals Focus 全球金矿季度平均 AISC（美元/盎司）"),
+        new(GoldIndicatorKeys.RealYield, "美债10年期实际利率", "宏观定价", "越低越热",
+            "10年期TIPS实际利率越低 → 持有黄金的机会成本越低 → 温度越高",
+            "美国财政部 10 年期实际收益率曲线（10 YR）"),
         new(GoldIndicatorKeys.DollarIndex, "美元指数", "宏观定价", "越低越热",
             "美元指数越弱 → 以美元计价的黄金相对越贵 → 温度越高",
             "美联储 H.10 名义广义美元指数（日度，FRED DTWEXBGS 同源）"),
@@ -172,9 +172,9 @@ public sealed class GoldViewModel : PageViewModelBase
     private IReadOnlyList<GoldValuationIndicatorUi> _valuationIndicators = [];
     private string _valuationVerdictText = "黄金估值载入中…";
     private string _valuationNote =
-        "按三层十一项模型加权合成金价温度（权重合计 100%，指标卡按权重从高到低排列）：宏观定价环境 45%（美债10年期实际利率 20%、美元指数 15%、金油比 10%）、" +
+        "按三层十一项模型加权合成金价温度（权重合计 100%，指标卡按权重从高到低排列）：宏观定价环境 35%（美元指数 15%、金油比 10%、美债10年期实际利率 10%）、" +
         "需求与避险环境 15%（金铜比 10%、全球地缘政治风险 GPR 3%、全球央行净购金 2%）、" +
-        "市场估值与交易状态 40%（金价 / 开采成本 AISC 20%、长期趋势偏离度 10%、黄金实际价格分位 5%、CFTC 投机净多头 3%、黄金 ETF 资金流 2%）。" +
+        "市场估值与交易状态 50%（金价 / 开采成本 AISC 30%、长期趋势偏离度 10%、黄金实际价格分位 5%、CFTC 投机净多头 3%、黄金 ETF 资金流 2%）。" +
         "每项按近 10 年滚动分位换算为 0–100° 热度" +
         "（实际利率、美元指数为「越低越热」，全球央行净购金、地缘政治风险为「越高越冷」，均按 100 − 分位反向计分），缺失项自动剔除并重新归一化权重。";
     private string _valuationSourceText = "";
