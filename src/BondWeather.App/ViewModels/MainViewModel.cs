@@ -27,6 +27,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private DateTime _lastAutoRefreshUtc = DateTime.UtcNow;
     private DateTime _lastBondHistoryUtc = DateTime.UtcNow;
     private DateTime _lastDividendHistoryUtc = DateTime.UtcNow;
+    private DateTime _lastGoldHistoryUtc = DateTime.UtcNow;
     private bool _initializing;
     private bool _clockStarted;
 
@@ -59,6 +60,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             if (IsGoldSection)
             {
                 await Gold.RefreshAsync();
+                _lastGoldHistoryUtc = DateTime.UtcNow;
                 return;
             }
             await Task.WhenAll(Market.RefreshAsync(), History.RefreshAsync(), Valuation.RefreshAsync());
@@ -130,6 +132,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 CurrentPage = Gold;
                 _lastAutoRefreshUtc = DateTime.UtcNow;
             }
+            _lastGoldHistoryUtc = DateTime.UtcNow;
             return Gold.EnsureLoadedAsync();
         }
         if (!IsBondSection)
@@ -193,6 +196,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 {
                     _lastDividendHistoryUtc = now;
                     _ = Dividend.RefreshHistoryAsync();
+                }
+                // Gold daily history and the macro valuation series are published daily;
+                // the 60-second loop below only polls the intraday gold quote.
+                if (IsGoldSection && now - _lastGoldHistoryUtc >= HistoryRefreshInterval)
+                {
+                    _lastGoldHistoryUtc = now;
+                    _ = Gold.RefreshHistoryAsync();
                 }
 
                 if (now - _lastAutoRefreshUtc < AutoRefreshInterval) continue;

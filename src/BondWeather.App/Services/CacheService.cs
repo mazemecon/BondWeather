@@ -113,6 +113,18 @@ public sealed class CacheService
         Save(Path.Combine(AppPaths.CacheDirectory, "dividend-valuations.json"), cache);
     }
 
+    public GoldInputs? LoadGoldInputs()
+    {
+        var value = Load<GoldInputs>(Path.Combine(AppPaths.CacheDirectory, "gold-inputs.json"));
+        if (value is not null) value.IsFromCache = true;
+        return value;
+    }
+
+    public void SaveGoldInputs(GoldInputs inputs)
+    {
+        Save(Path.Combine(AppPaths.CacheDirectory, "gold-inputs.json"), inputs);
+    }
+
     private static T? Load<T>(string path) where T : class
     {
         if (!File.Exists(path)) return null;

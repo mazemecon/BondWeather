@@ -126,7 +126,7 @@
                 <StackPanel Grid.Row="3" Margin="22,0,18,18">
                     <Border Height="1" Background="#23414D" Margin="0,0,4,15" />
                     <TextBlock Text="{Binding FooterHint}" FontSize="10" Foreground="#84A2AA" TextWrapping="Wrap" />
-                    <TextBlock Text="v1.17.0  债券 · 红利 · 黄金  ·  仅供研究参考" FontSize="9" Foreground="#708D98" Margin="1,10,0,0" />
+                    <TextBlock Text="v1.18.0  债券 · 红利 · 黄金  ·  仅供研究参考" FontSize="9" Foreground="#708D98" Margin="1,10,0,0" />
                 </StackPanel>
             </Grid>
         </Border>

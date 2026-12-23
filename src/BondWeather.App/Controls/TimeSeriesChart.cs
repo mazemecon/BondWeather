@@ -511,7 +511,7 @@ public sealed class TimeSeriesChart : FrameworkElement
         }
         else if (Kind == ChartKind.Temperature)
         {
-            lines.Add(("债市温度", p.Value.ToString("F1", CultureInfo.InvariantCulture) + "°"));
+            lines.Add((p.TooltipLabel ?? "债市温度", p.Value.ToString("F1", CultureInfo.InvariantCulture) + "°"));
             lines.Add(("所处区间", TemperatureZone(p.Value)));
         }
         else if (Kind == ChartKind.DividendTemperature)
@@ -525,14 +525,14 @@ public sealed class TimeSeriesChart : FrameworkElement
         }
         else if (Kind == ChartKind.Index && intraday)
         {
-            lines.Add(("指数", p.Value.ToString("F2", CultureInfo.InvariantCulture)));
+            lines.Add((p.TooltipLabel ?? "指数", p.TooltipValue ?? p.Value.ToString("F2", CultureInfo.InvariantCulture)));
             lines.Add(("涨跌", p.DailyReturnPct is null ? "--" : FormatSigned(p.DailyReturnPct.Value, 2) + "%"));
             if (!double.IsNaN(BaselineValue) && !double.IsInfinity(BaselineValue))
                 lines.Add(("昨收", BaselineValue.ToString("F2", CultureInfo.InvariantCulture)));
         }
         else
         {
-            lines.Add(("指数", p.Close.ToString("F4", CultureInfo.InvariantCulture)));
+            lines.Add((p.TooltipLabel ?? "指数", p.TooltipValue ?? p.Close.ToString("F4", CultureInfo.InvariantCulture)));
             lines.Add(("当日", p.DailyReturnPct is null ? "--" : FormatSigned(p.DailyReturnPct.Value, 2) + "%"));
             lines.Add(("区间累计", p.CumulativeReturnPct is null ? "--" : FormatSigned(p.CumulativeReturnPct.Value, 2) + "%"));
         }

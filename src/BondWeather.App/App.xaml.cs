@@ -55,7 +55,7 @@ public partial class App : Application
             var efValuationClient = new EfIndexValuationClient(http);
             var xushiluValuationClient = new XushiluValuationClient(http);
             var dividendSession = new DividendSession(dividendClient, dividendQuoteClient, efValuationClient, xushiluValuationClient, cache);
-            var goldSession = new GoldSession();
+            var goldSession = new GoldSession(new GoldDataClient(http), cache);
             var viewModel = new MainViewModel(marketSession, historySession, valuationSession, dividendSession, goldSession, settings);
             var window = new MainWindow { DataContext = viewModel };
             MainWindow = window;

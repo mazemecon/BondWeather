@@ -55,24 +55,50 @@ public static class ScreenshotRunner
         await CaptureGoldAsync(window, vm, directory, app);
         await CaptureNarrowLayoutsAsync(window, vm, directory, app);
         await CaptureNarrowDividendAsync(window, vm, directory, app);
+        await CaptureNarrowGoldAsync(window, vm, directory, app);
     }
 
-    /// <summary>QA for the 黄金 page framework: three blocks, default 分时 chips, range switching and cold threshold.</summary>
+    private static string Num(double value, string format = "F2") =>
+        double.IsNaN(value) || double.IsInfinity(value) ? "NaN" : value.ToString(format, System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>QA for the 黄金 page: price ranges, six valuation indicators, thermometer history/details and cold threshold.</summary>
     private static async Task CaptureGoldAsync(MainWindow window, MainViewModel vm, string directory, App? app)
     {
         app?.TraceQa("QA gold start");
         var gold = vm.Gold;
         var loadTask = vm.SelectSectionAsync(MainViewModel.GoldSectionKey);
-        await WaitUntilAsync(() => loadTask.IsCompleted && !gold.IsBusy, 30000);
-        await Task.Delay(400);
+        await WaitUntilAsync(() => loadTask.IsCompleted && !gold.IsBusy, 180000);
+        await Task.Delay(700);
         window.UpdateLayout();
-        app?.TraceQa($"QA gold section active={vm.IsGoldSection}; title='{vm.WorkspaceTitle}'; tagline='{vm.WorkspaceTagline}'; busy={gold.IsBusy}; badge='{gold.BadgeText}'; priceRange='{gold.PriceRangeText}'; hasChart={gold.HasPriceChart}; message='{gold.PriceChartMessage}'; valuation={gold.HasValuation}; verdict='{gold.ValuationVerdictText}'; thermometer={gold.HasThermometer}; components={gold.TemperatureComponents.Count}; coldThreshold='{gold.ColdThresholdText}'");
-        app?.TraceQa($"QA gold rangeOptions={string.Join(",", gold.PriceRangeOptions.Select(o => o.Label + (o.IsSelected ? "*" : "")))}; error='{gold.Error}'; notice='{gold.Notice}'");
+        app?.TraceQa($"QA gold section active={vm.IsGoldSection}; title='{vm.WorkspaceTitle}'; tagline='{vm.WorkspaceTagline}'; busy={gold.IsBusy}; badge='{gold.BadgeText}'; snapshot='{gold.SnapshotLine}'; fetched='{gold.FetchedLine}'; error='{gold.Error}'; notice='{gold.Notice}'");
+        app?.TraceQa($"QA gold price range='{gold.PriceRangeText}'; text='{gold.PriceText}'; change='{gold.PriceChangeText}'; updated='{gold.PriceUpdatedText}'; baseline={Num(gold.PriceBaseline)}; points={gold.PriceChartPoints.Count}; hasChart={gold.HasPriceChart}; message='{gold.PriceChartMessage}'; source='{gold.PriceSourceText}'; rangeOptions='{string.Join(",", gold.PriceRangeOptions.Select(o => o.Label + (o.IsSelected ? "*" : "")))}'");
+        LogGoldValuation(gold, app);
+        LogGoldTemperature(gold, app, "initial");
+
         var scroll = FindBestScrollViewer(window);
-        if (scroll is not null) scroll.ScrollToTop();
-        await Task.Delay(150);
+        scroll?.ScrollToTop();
+        await Task.Delay(200);
         window.UpdateLayout();
         Capture(window, Path.Combine(directory, "14-gold-top.png"));
+
+        var valuationBlock = FindByName<Border>(window, "GoldValuationBlock");
+        if (valuationBlock is not null)
+        {
+            await ScrollElementIntoViewAsync(window, valuationBlock, 10);
+            Capture(window, Path.Combine(directory, "14-gold-valuation.png"));
+        }
+        var thermometerBlock = FindByName<Border>(window, "GoldThermometerBlock");
+        if (thermometerBlock is not null)
+        {
+            await ScrollElementIntoViewAsync(window, thermometerBlock, 8);
+            Capture(window, Path.Combine(directory, "14-gold-temperature.png"));
+        }
+        var historyBlock = FindByName<Border>(window, "GoldTemperatureHistoryBlock");
+        if (historyBlock is not null)
+        {
+            await ScrollElementIntoViewAsync(window, historyBlock, 10);
+            Capture(window, Path.Combine(directory, "14-gold-temperature-history.png"));
+        }
         if (scroll is not null && scroll.ScrollableHeight > 40)
         {
             scroll.ScrollToEnd();
@@ -80,23 +106,182 @@ public static class ScreenshotRunner
             window.UpdateLayout();
             Capture(window, Path.Combine(directory, "14-gold-bottom.png"));
             scroll.ScrollToTop();
-            await Task.Delay(120);
+            await Task.Delay(150);
         }
-        foreach (var key in new[] { "1y", "10y", "all", "intraday" })
+
+        // ---- Price ranges ----
+        foreach (var key in new[] { "1m", "1y", "10y", "all", "intraday" })
         {
             gold.SelectPriceRangeCommand.Execute(key);
-            await Task.Delay(180);
+            await Task.Delay(220);
             window.UpdateLayout();
-            app?.TraceQa($"QA gold range={key}; selected='{gold.PriceRangeOptions.FirstOrDefault(o => o.IsSelected)?.Label}'; text='{gold.PriceRangeText}'; message='{gold.PriceChartMessage}'");
+            var points = gold.PriceChartPoints;
+            var ends = points.Count > 0
+                ? $"; first={points[0].Date:yyyy-MM-dd HH:mm}:{Num(points[0].Value)}; last={points[^1].Date:yyyy-MM-dd HH:mm}:{Num(points[^1].Value)}"
+                : "";
+            app?.TraceQa($"QA gold price range={key}; selected='{gold.PriceRangeOptions.FirstOrDefault(o => o.IsSelected)?.Label}'; text='{gold.PriceRangeText}'; points={points.Count}; hasChart={gold.HasPriceChart}; baseline={Num(gold.PriceBaseline)}; message='{gold.PriceChartMessage}'{ends}");
+            if (key is "1y" or "10y")
+                Capture(window, Path.Combine(directory, $"14-gold-range-{key}.png"));
         }
-        var coldSlider = FindDescendants<Slider>(window).FirstOrDefault();
+
+        // ---- Temperature observation ranges ----
+        foreach (var key in new[] { "5y", "10y", "all" })
+        {
+            gold.SelectTemperatureRangeCommand.Execute(key);
+            await Task.Delay(220);
+            window.UpdateLayout();
+            app?.TraceQa($"QA gold temperature range={key}; selected='{gold.TemperatureRangeOptions.FirstOrDefault(o => o.IsSelected)?.Label}'; points={gold.TemperatureHistoryPoints.Count}; hasChart={gold.HasThermometerHistory}; rangeText='{gold.TemperatureHistoryRangeText}'; stats='{gold.TemperatureHistoryStats}'");
+        }
+        gold.SelectTemperatureRangeCommand.Execute("10y");
+        await Task.Delay(150);
+
+        // ---- Valuation indicator detail popup (click a card → history curve with 1y/3y/5y/10y/all) ----
+        var firstIndicatorButton = FindAllButtons(window).FirstOrDefault(b => b.IsVisible && b.DataContext is GoldValuationIndicatorUi);
+        if (firstIndicatorButton is not null) await InvokeButtonAsync(firstIndicatorButton);
+        else gold.OpenValuationDetailCommand.Execute("real_yield");
+        await Task.Delay(450);
+        window.UpdateLayout();
+        LogGoldDetail(gold, app, "open");
+        Capture(window, Path.Combine(directory, "14-gold-valuation-detail.png"));
+        app?.TraceQa($"QA gold valuation detail rangeOptions={string.Join(",", gold.ValuationDetailRangeOptions.Select(o => o.Label + (o.IsSelected ? "*" : "")))}; metricCharts={FindDescendants<TimeSeriesChart>(window).Count(c => c.IsVisible && c.Kind == ChartKind.Metric)}");
+        foreach (var rangeKey in new[] { "1y", "3y", "5y", "10y", "all" })
+        {
+            gold.SelectValuationDetailRangeCommand.Execute(rangeKey);
+            await Task.Delay(260);
+            window.UpdateLayout();
+            LogGoldDetailRange(gold, app, rangeKey);
+            if (rangeKey is "1y" or "10y")
+                Capture(window, Path.Combine(directory, $"14-gold-valuation-detail-{rangeKey}.png"));
+        }
+        gold.OpenValuationDetailCommand.Execute("us_epu");
+        await Task.Delay(400);
+        window.UpdateLayout();
+        LogGoldDetail(gold, app, "us_epu");
+        Capture(window, Path.Combine(directory, "14-gold-valuation-detail-epu.png"));
+        gold.OpenValuationDetailCommand.Execute("central_bank_buying");
+        await Task.Delay(400);
+        window.UpdateLayout();
+        LogGoldDetail(gold, app, "central_bank_buying");
+        Capture(window, Path.Combine(directory, "14-gold-valuation-detail-cb.png"));
+        gold.CloseValuationDetailCommand.Execute(null);
+        await Task.Delay(250);
+        app?.TraceQa($"QA gold valuation detail closed={!gold.IsValuationDetailOpen}");
+
+        // ---- Cold threshold: gauge + temperature charts follow the slider ----
+        var coldSlider = thermometerBlock is null ? null : FindDescendants<Slider>(thermometerBlock).FirstOrDefault();
         if (coldSlider is not null) coldSlider.Value = 30; else gold.ColdThreshold = 30;
-        await Task.Delay(200);
-        app?.TraceQa($"QA gold coldThreshold changed='{gold.ColdThresholdText}' value={gold.ColdThreshold}; viaSlider={coldSlider is not null}; slider={coldSlider?.Value}");
+        await Task.Delay(250);
+        window.UpdateLayout();
+        var gauge = FindDescendant<ThermometerGauge>(window);
+        var tempCharts = FindDescendants<TimeSeriesChart>(window).Where(c => c.IsVisible && c.Kind == ChartKind.Temperature).ToList();
+        app?.TraceQa($"QA gold coldThreshold changed='{gold.ColdThresholdText}' value={gold.ColdThreshold}; viaSlider={coldSlider is not null}; slider={coldSlider?.Value}; gaugeThreshold={gauge?.Threshold}; tempCharts={tempCharts.Count}; chartThresholds='{string.Join(",", tempCharts.Select(c => c.ColdThreshold).Distinct())}'");
+        if (historyBlock is not null)
+        {
+            await ScrollElementIntoViewAsync(window, historyBlock, 10);
+            Capture(window, Path.Combine(directory, "14-gold-temperature-cold30.png"));
+        }
         if (coldSlider is not null) coldSlider.Value = 40; else gold.ColdThreshold = 40;
-        await Task.Delay(200);
+        await Task.Delay(220);
         app?.TraceQa($"QA gold coldThreshold restored='{gold.ColdThresholdText}' value={gold.ColdThreshold}; slider={coldSlider?.Value}");
+
+        // ---- Full refresh from the gold page ----
+        var refreshTask = gold.RefreshAsync();
+        await WaitUntilAsync(() => refreshTask.IsCompleted && !gold.IsBusy, 180000);
+        await Task.Delay(500);
+        window.UpdateLayout();
+        app?.TraceQa($"QA gold refresh done={refreshTask.IsCompleted}; badge='{gold.BadgeText}'; price='{gold.PriceText}'; range='{gold.PriceRangeText}'; valuationRows={gold.ValuationIndicators.Count(x => x.HasValue)}/6; temp='{gold.TemperatureScoreText}'; historyPoints={gold.TemperatureHistoryPoints.Count}; error='{gold.Error}'; notice='{gold.Notice}'");
+
+        await vm.SelectSectionAsync(MainViewModel.BondSectionKey);
+        await Task.Delay(250);
+        app?.TraceQa($"QA gold switchedBack bond={vm.IsBondSection}; title='{vm.WorkspaceTitle}'");
         app?.TraceQa("QA gold done");
+    }
+
+    private static void LogGoldValuation(GoldViewModel gold, App? app)
+    {
+        app?.TraceQa($"QA gold valuation has={gold.HasValuation}; verdict='{gold.ValuationVerdictText}'; date='{gold.ValuationDateText}'; rows={gold.ValuationIndicators.Count}; available={gold.ValuationIndicators.Count(x => x.HasValue)}/6; note='{gold.ValuationNote}'; source='{gold.ValuationSourceText}'");
+        foreach (var row in gold.ValuationIndicators)
+        {
+            app?.TraceQa($"QA gold valuation row={row.Key}; name='{row.Name}'; role='{row.Role}'; value='{row.ValueText}'; percentile='{row.PercentileText}'; heat='{row.HeatText}'; hasValue={row.HasValue}; note='{row.Note}'; hint='{row.Hint}'");
+        }
+    }
+
+    private static void LogGoldTemperature(GoldViewModel gold, App? app, string stage)
+    {
+        app?.TraceQa($"QA gold temperature {stage} has={gold.HasThermometer}; score='{gold.TemperatureScoreText}'; zone='{gold.TemperatureZoneLabel}'; verdict='{gold.TemperatureVerdictText}'; comment='{gold.TemperatureComment}'; components={gold.TemperatureComponents.Count}; history={gold.HasThermometerHistory}; historyPoints={gold.TemperatureHistoryPoints.Count}; range='{gold.TemperatureRangeOptions.FirstOrDefault(o => o.IsSelected)?.Label}'; historyRange='{gold.TemperatureHistoryRangeText}'; historyStats='{gold.TemperatureHistoryStats}'; coldThreshold='{gold.ColdThresholdText}'; badge='{gold.TemperatureBadgeText}'; empty='{gold.TemperatureEmptyText}'; source='{gold.TemperatureSourceLine}'");
+        app?.TraceQa("QA gold temperature components: " + string.Join(" | ", gold.TemperatureComponents.Select(c => $"{c.Name}={c.Role}/{c.ValueText}/{c.PercentileText}/{c.HeatText}/{c.ContributionText}")));
+        if (gold.TemperatureHistoryPoints.Count > 0)
+        {
+            var first = gold.TemperatureHistoryPoints[0];
+            var last = gold.TemperatureHistoryPoints[^1];
+            app?.TraceQa($"QA gold temperature history first={first.Date:yyyy-MM-dd}:{Num(first.Value, "F1")}; last={last.Date:yyyy-MM-dd}:{Num(last.Value, "F1")}; matchesCurrent={Math.Abs(last.Value - gold.TemperatureScore) < 0.05}");
+        }
+    }
+
+    private static void LogGoldDetail(GoldViewModel gold, App? app, string stage)
+    {
+        var d = gold.ValuationDetail;
+        if (d is null)
+        {
+            app?.TraceQa($"QA gold valuation detail {stage} open={gold.IsValuationDetailOpen}; detail=null");
+            return;
+        }
+        var first = d.Points.Count > 0 ? d.Points[0].Date.ToString("yyyy-MM-dd") : "-";
+        var last = d.Points.Count > 0 ? d.Points[^1].Date.ToString("yyyy-MM-dd") : "-";
+        app?.TraceQa($"QA gold valuation detail {stage} open={gold.IsValuationDetailOpen}; key={d.Key}; name='{d.Name}'; role='{d.Role}'; value='{d.ValueText}'; percentile='{d.PercentileText}'; heat='{d.HeatText}'; latest='{d.LatestText}'; window='{d.WindowStatsText}'; range='{d.RangeText}'; stats='{d.StatsText}'; points={d.Points.Count}; hasChart={d.HasChart}; first={first}; last={last}; footnote='{d.Footnote}'");
+    }
+
+    private static void LogGoldDetailRange(GoldViewModel gold, App? app, string rangeKey)
+    {
+        var d = gold.ValuationDetail;
+        if (d is null) return;
+        var selected = gold.ValuationDetailRangeOptions.FirstOrDefault(o => o.IsSelected)?.Label ?? "";
+        var ends = d.Points.Count > 0 ? $"; first={d.Points[0].Date:yyyy-MM-dd}; last={d.Points[^1].Date:yyyy-MM-dd}" : "";
+        app?.TraceQa($"QA gold valuation detail range={rangeKey}; selected='{selected}'; key={d.Key}; rangeText='{d.RangeText}'; stats='{d.StatsText}'; points={d.Points.Count}{ends}");
+    }
+
+    private static async Task CaptureNarrowGoldAsync(MainWindow window, MainViewModel vm, string directory, App? app)
+    {
+        var gold = vm.Gold;
+        var loadTask = vm.SelectSectionAsync(MainViewModel.GoldSectionKey);
+        await WaitUntilAsync(() => loadTask.IsCompleted && !gold.IsBusy, 120000);
+        await Task.Delay(500);
+        window.UpdateLayout();
+        app?.TraceQa($"QA narrow gold active={vm.IsGoldSection}; actual={window.ActualWidth:F0}x{window.ActualHeight:F0}; price='{gold.PriceText}'; priceRange='{gold.PriceRangeText}'; pricePoints={gold.PriceChartPoints.Count}; valuationRows={gold.ValuationIndicators.Count(x => x.HasValue)}/6; temp='{gold.TemperatureScoreText}'; historyPoints={gold.TemperatureHistoryPoints.Count}; coldThreshold='{gold.ColdThresholdText}'");
+        var scroll = FindBestScrollViewer(window);
+        scroll?.ScrollToTop();
+        await Task.Delay(150);
+        window.UpdateLayout();
+        Capture(window, Path.Combine(directory, "13-narrow-gold.png"));
+        var valuationBlock = FindByName<Border>(window, "GoldValuationBlock");
+        if (valuationBlock is not null)
+        {
+            await ScrollElementIntoViewAsync(window, valuationBlock, 10);
+            Capture(window, Path.Combine(directory, "13-narrow-gold-valuation.png"));
+        }
+        gold.OpenValuationDetailCommand.Execute("real_yield");
+        await Task.Delay(450);
+        window.UpdateLayout();
+        LogGoldDetail(gold, app, "narrow");
+        Capture(window, Path.Combine(directory, "13-narrow-gold-valuation-detail.png"));
+        gold.CloseValuationDetailCommand.Execute(null);
+        await Task.Delay(250);
+        var thermometerBlock = FindByName<Border>(window, "GoldThermometerBlock");
+        if (thermometerBlock is not null)
+        {
+            await ScrollElementIntoViewAsync(window, thermometerBlock, 8);
+            Capture(window, Path.Combine(directory, "13-narrow-gold-temperature.png"));
+        }
+        var historyBlock = FindByName<Border>(window, "GoldTemperatureHistoryBlock");
+        if (historyBlock is not null)
+        {
+            await ScrollElementIntoViewAsync(window, historyBlock, 10);
+            Capture(window, Path.Combine(directory, "13-narrow-gold-temperature-history.png"));
+        }
+        scroll?.ScrollToTop();
+        await Task.Delay(150);
+        await vm.SelectSectionAsync(MainViewModel.BondSectionKey);
+        await Task.Delay(200);
     }
 
     /// <summary>QA for the 红利 page: intraday-only cards, detail popup ranges, valuation table and thermometer.</summary>
