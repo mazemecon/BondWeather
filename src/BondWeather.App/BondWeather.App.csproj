@@ -15,8 +15,8 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <AssemblyTitle>债市晴雨</AssemblyTitle>
     <Product>债市晴雨 · BondWeather</Product>
-    <Version>1.20.0</Version>
-    <FileVersion>1.20.0.0</FileVersion>
+    <Version>1.21.0</Version>
+    <FileVersion>1.21.0.0</FileVersion>
     <Copyright>仅供研究参考</Copyright>
   </PropertyGroup>
 

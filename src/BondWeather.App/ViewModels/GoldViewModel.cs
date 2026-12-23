@@ -111,41 +111,43 @@ public sealed class GoldViewModel : PageViewModelBase
 
     private sealed record IndicatorMeta(string Key, string Name, string Kind, string Direction, string Hint, string Source);
 
+    // Kept in descending weight order so the card grid reads left-to-right, top-to-bottom
+    // from the heaviest weight to the lightest (ties keep the layer order).
     private static readonly IndicatorMeta[] Catalog =
     [
         new(GoldIndicatorKeys.RealYield, "美债10年期实际利率", "宏观定价", "越低越热",
             "10年期TIPS实际利率越低 → 持有黄金的机会成本越低 → 温度越高",
             "美国财政部 10 年期实际收益率曲线（10 YR）"),
+        new(GoldIndicatorKeys.GoldAiscRatio, "金价 / 开采成本 AISC", "市场估值", "越高越热",
+            "金价 ÷ 全球金矿平均 AISC 越高 → 相对开采成本越贵、越偏离成本支撑 → 温度越高",
+            "现货黄金 ÷ 世界黄金协会 WGC / Metals Focus 全球金矿季度平均 AISC（美元/盎司）"),
         new(GoldIndicatorKeys.DollarIndex, "美元指数", "宏观定价", "越低越热",
             "美元指数越弱 → 以美元计价的黄金相对越贵 → 温度越高",
             "美联储 H.10 名义广义美元指数（日度，FRED DTWEXBGS 同源）"),
         new(GoldIndicatorKeys.GoldOilRatio, "金油比", "宏观定价", "越高越热",
             "金油比越高 → 黄金相对原油越强 → 温度越高",
             "现货黄金 ÷ WTI 原油期货（新浪财经）"),
-        new(GoldIndicatorKeys.CentralBankBuying, "全球央行净购金", "需求避险", "越高越冷",
-            "全球央行季度净购金越多 → 黄金越值得买入 → 温度越低（反向计分）",
-            "世界黄金协会 WGC 季度黄金需求（Central banks，吨）"),
-        new(GoldIndicatorKeys.GeopoliticalRisk, "全球地缘政治风险", "需求避险", "越高越冷",
-            "GPR 地缘政治风险越高 → 避险需求越强、黄金越值得买入 → 温度越低（反向计分）",
-            "Caldara & Iacoviello 地缘政治风险指数（月度）"),
         new(GoldIndicatorKeys.GoldCopperRatio, "金铜比", "需求避险", "越高越热",
             "金铜比越高 → 黄金相对铜越强 → 温度越高",
             "现货黄金 ÷ COMEX 铜期货（新浪财经，美元/磅）"),
-        new(GoldIndicatorKeys.RealGoldPrice, "黄金实际价格分位", "市场估值", "越高越热",
-            "金价 ÷ 美国 CPI 的实际价格越高 → 黄金越贵 → 温度越高",
-            "现货黄金月末价 ÷ 美国 CPI（IMF，2010=100）"),
-        new(GoldIndicatorKeys.GoldAiscRatio, "金价 / 开采成本 AISC", "市场估值", "越高越热",
-            "金价 ÷ 全球金矿平均 AISC 越高 → 相对开采成本越贵、越偏离成本支撑 → 温度越高",
-            "现货黄金 ÷ 世界黄金协会 WGC / Metals Focus 全球金矿季度平均 AISC（美元/盎司）"),
-        new(GoldIndicatorKeys.EtfFlow, "黄金 ETF 资金流", "市场估值", "越高越热",
-            "SPDR 黄金 ETF 月度净流入越多 → 资金热度越高 → 温度越高",
-            "SPDR Gold Shares（GLD）月度持仓变化（吨）"),
-        new(GoldIndicatorKeys.CftcNetLong, "CFTC 投机净多头", "市场估值", "越高越热",
-            "COMEX 黄金非商业净多头越高 → 投机仓位越拥挤 → 温度越高",
-            "CFTC COT（COMEX 黄金 088691，周度，Tradingster 整理）"),
         new(GoldIndicatorKeys.TrendDeviation, "长期趋势偏离度", "市场估值", "越高越热",
             "金价相对 3 年均线偏离越高 → 价格越过热 → 温度越高",
             "现货黄金日线相对 3 年移动均线的偏离（%）"),
+        new(GoldIndicatorKeys.RealGoldPrice, "黄金实际价格分位", "市场估值", "越高越热",
+            "金价 ÷ 美国 CPI 的实际价格越高 → 黄金越贵 → 温度越高",
+            "现货黄金月末价 ÷ 美国 CPI（IMF，2010=100）"),
+        new(GoldIndicatorKeys.GeopoliticalRisk, "全球地缘政治风险", "需求避险", "越高越冷",
+            "GPR 地缘政治风险越高 → 避险需求越强、黄金越值得买入 → 温度越低（反向计分）",
+            "Caldara & Iacoviello 地缘政治风险指数（月度）"),
+        new(GoldIndicatorKeys.CftcNetLong, "CFTC 投机净多头", "市场估值", "越高越热",
+            "COMEX 黄金非商业净多头越高 → 投机仓位越拥挤 → 温度越高",
+            "CFTC COT（COMEX 黄金 088691，周度，Tradingster 整理）"),
+        new(GoldIndicatorKeys.CentralBankBuying, "全球央行净购金", "需求避险", "越高越冷",
+            "全球央行季度净购金越多 → 黄金越值得买入 → 温度越低（反向计分）",
+            "世界黄金协会 WGC 季度黄金需求（Central banks，吨）"),
+        new(GoldIndicatorKeys.EtfFlow, "黄金 ETF 资金流", "市场估值", "越高越热",
+            "SPDR 黄金 ETF 月度净流入越多 → 资金热度越高 → 温度越高",
+            "SPDR Gold Shares（GLD）月度持仓变化（吨）"),
     ];
 
     private readonly GoldSession _session;
@@ -170,10 +172,10 @@ public sealed class GoldViewModel : PageViewModelBase
     private IReadOnlyList<GoldValuationIndicatorUi> _valuationIndicators = [];
     private string _valuationVerdictText = "黄金估值载入中…";
     private string _valuationNote =
-        "按三层十一项模型加权合成金价温度：宏观定价环境 50%（美债10年期实际利率 25%、美元指数 15%、金油比 10%）、" +
-        "需求与避险环境 10%（全球央行净购金 2%、全球地缘政治风险 GPR 3%、金铜比 5%）、" +
-        "市场估值与交易状态 33%（黄金实际价格分位 5%、金价 / 开采成本 AISC 15%、黄金 ETF 资金流 5%、CFTC 投机净多头 4%、长期趋势偏离度 4%）。" +
-        "已分配权重合计 93%，剩余 7% 暂未分配，综合温度按已分配权重重新归一化。每项按近 10 年滚动分位换算为 0–100° 热度" +
+        "按三层十一项模型加权合成金价温度（权重合计 100%，指标卡按权重从高到低排列）：宏观定价环境 45%（美债10年期实际利率 20%、美元指数 15%、金油比 10%）、" +
+        "需求与避险环境 15%（金铜比 10%、全球地缘政治风险 GPR 3%、全球央行净购金 2%）、" +
+        "市场估值与交易状态 40%（金价 / 开采成本 AISC 20%、长期趋势偏离度 10%、黄金实际价格分位 5%、CFTC 投机净多头 3%、黄金 ETF 资金流 2%）。" +
+        "每项按近 10 年滚动分位换算为 0–100° 热度" +
         "（实际利率、美元指数为「越低越热」，全球央行净购金、地缘政治风险为「越高越冷」，均按 100 − 分位反向计分），缺失项自动剔除并重新归一化权重。";
     private string _valuationSourceText = "";
     private string _valuationDateText = "";
@@ -634,7 +636,7 @@ public sealed class GoldViewModel : PageViewModelBase
     {
         var showEffective = result.Indicators.Count(x => Catalog.Any(m => m.Key == x.Key)) < Catalog.Length;
         var rows = new List<GoldValuationIndicatorUi>(Catalog.Length);
-        foreach (var meta in Catalog)
+        foreach (var meta in Catalog.OrderByDescending(m => BaseWeight(m.Key)))
         {
             var item = result.Find(meta.Key);
             if (item is null)
@@ -687,7 +689,7 @@ public sealed class GoldViewModel : PageViewModelBase
             "数据来源：美国财政部（10年期实际收益率）· 新浪财经（现货黄金 XAU、沪金主连 AU0、WTI 原油、COMEX 铜 HG）· " +
             "美联储 H.10（名义广义美元指数）· 世界黄金协会 WGC（全球央行季度净购金）· Caldara & Iacoviello（GPR 地缘政治风险）· " +
             "IMF（美国 CPI）· 世界黄金协会 WGC / Metals Focus（全球金矿季度平均 AISC）· SPDR Gold Shares（GLD 月度持仓）· CFTC / Tradingster（COMEX 黄金投机净多头）。" +
-            $"已分配权重合计 {GoldValuationAnalytics.AssignedWeightTotal * 100:0}%（剩余 {GoldValuationAnalytics.UnassignedWeight * 100:0}% 暂未分配），综合温度按已分配权重重归一化；" +
+            $"十一项权重合计 {GoldValuationAnalytics.AssignedWeightTotal * 100:0}%（无未分配权重），指标卡按权重从高到低排列，综合温度按有效权重加权、缺失项自动归一化；" +
             $"分位按近 {result.WindowYears} 年滚动窗口（历史不足按全部可得数据）计算；点击任意指标卡查看历史曲线。";
     }
 
@@ -710,8 +712,8 @@ public sealed class GoldViewModel : PageViewModelBase
 
     /// <summary>
     /// Raw weight, plus the renormalised effective weight when at least one indicator is
-    /// unavailable (the plain 93% → 100% scaling from the unassigned 7% is explained in the
-    /// valuation note instead of being repeated on every card).
+    /// unavailable (with all eleven weights adding up to 100%, the effective weight only
+    /// differs from the raw weight after a missing indicator is dropped).
     /// </summary>
     private static string WeightText(GoldIndicatorResult item, bool showEffective)
     {
@@ -819,7 +821,8 @@ public sealed class GoldViewModel : PageViewModelBase
 
         var components = new List<GoldTemperatureComponentUi>(result.Indicators.Count);
         var showEffective = result.Indicators.Count < Catalog.Length;
-        foreach (var item in result.Indicators)
+        // Heaviest weight first (ties keep the catalog order) to mirror the valuation card grid.
+        foreach (var item in result.Indicators.OrderByDescending(x => x.Weight))
         {
             var meta = Catalog.FirstOrDefault(x => x.Key == item.Key);
             var heatBrush = ZoneBrush(GoldValuationAnalytics.ZoneForTemperature(item.HeatScore));
@@ -841,10 +844,7 @@ public sealed class GoldViewModel : PageViewModelBase
                 Available = true,
             });
         }
-        // Keep the catalog order so the list never reshuffles when an indicator drops out.
-        TemperatureComponents = components
-            .OrderBy(c => Array.FindIndex(Catalog, m => m.Name == c.Name))
-            .ToList();
+        TemperatureComponents = components;
 
         _historyAll = _analysisHistory;
         ApplyTemperatureRange();
@@ -857,7 +857,7 @@ public sealed class GoldViewModel : PageViewModelBase
         return "数据来源：美国财政部（10年期实际收益率）· 新浪财经（现货黄金、沪金主连、WTI 原油、COMEX 铜）· " +
                "美联储 H.10（名义广义美元指数）· WGC（全球央行净购金）· Caldara & Iacoviello（GPR）· IMF（美国 CPI）· " +
                $"WGC / Metals Focus（全球金矿平均 AISC）· SPDR Gold Shares（GLD 持仓）· CFTC / Tradingster（黄金投机净多头）{asOf}  ·  " +
-               $"已分配权重 {GoldValuationAnalytics.AssignedWeightTotal * 100:0}%（剩余 {GoldValuationAnalytics.UnassignedWeight * 100:0}% 暂未分配），" +
+               $"十一项权重合计 {GoldValuationAnalytics.AssignedWeightTotal * 100:0}%（无未分配权重），分项按权重从高到低排列；" +
                $"温度按近 {GoldValuationAnalytics.WindowYears} 年滚动分位计算，观察区间只切换历史温度的展示范围；" +
                "曲线位于寒冷刻度线以下的部分以蓝色显示。";
     }

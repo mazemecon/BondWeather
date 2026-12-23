@@ -236,7 +236,7 @@ public class GoldTests
     }
 
     [Fact]
-    public void Gold_analytics_weights_assigned_to_93_percent_and_respect_directions()
+    public void Gold_analytics_weights_sum_to_100_percent_and_respect_directions()
     {
         var sum = GoldValuationAnalytics.RealYieldWeight + GoldValuationAnalytics.DollarIndexWeight +
                   GoldValuationAnalytics.GoldOilWeight + GoldValuationAnalytics.CentralBankWeight +
@@ -244,21 +244,21 @@ public class GoldTests
                   GoldValuationAnalytics.RealGoldPriceWeight + GoldValuationAnalytics.GoldAiscRatioWeight +
                   GoldValuationAnalytics.EtfFlowWeight + GoldValuationAnalytics.CftcWeight +
                   GoldValuationAnalytics.TrendDeviationWeight;
-        Assert.Equal(0.93, sum, 10);
+        Assert.Equal(1.0, sum, 10);
         Assert.Equal(GoldValuationAnalytics.AssignedWeightTotal, sum, 10);
-        Assert.Equal(0.07, GoldValuationAnalytics.UnassignedWeight, 10);
+        Assert.Equal(0.0, GoldValuationAnalytics.UnassignedWeight, 10);
         Assert.Equal(1.0, sum + GoldValuationAnalytics.UnassignedWeight, 10);
-        Assert.Equal(0.25, GoldValuationAnalytics.RealYieldWeight, 10);
+        Assert.Equal(0.20, GoldValuationAnalytics.RealYieldWeight, 10);
         Assert.Equal(0.15, GoldValuationAnalytics.DollarIndexWeight, 10);
         Assert.Equal(0.10, GoldValuationAnalytics.GoldOilWeight, 10);
         Assert.Equal(0.02, GoldValuationAnalytics.CentralBankWeight, 10);
         Assert.Equal(0.03, GoldValuationAnalytics.GeopoliticalRiskWeight, 10);
-        Assert.Equal(0.05, GoldValuationAnalytics.GoldCopperWeight, 10);
+        Assert.Equal(0.10, GoldValuationAnalytics.GoldCopperWeight, 10);
         Assert.Equal(0.05, GoldValuationAnalytics.RealGoldPriceWeight, 10);
-        Assert.Equal(0.15, GoldValuationAnalytics.GoldAiscRatioWeight, 10);
-        Assert.Equal(0.05, GoldValuationAnalytics.EtfFlowWeight, 10);
-        Assert.Equal(0.04, GoldValuationAnalytics.CftcWeight, 10);
-        Assert.Equal(0.04, GoldValuationAnalytics.TrendDeviationWeight, 10);
+        Assert.Equal(0.20, GoldValuationAnalytics.GoldAiscRatioWeight, 10);
+        Assert.Equal(0.02, GoldValuationAnalytics.EtfFlowWeight, 10);
+        Assert.Equal(0.03, GoldValuationAnalytics.CftcWeight, 10);
+        Assert.Equal(0.10, GoldValuationAnalytics.TrendDeviationWeight, 10);
 
         var inputs = BuildSyntheticInputs();
         var result = GoldValuationAnalytics.Analyze(inputs);
@@ -267,7 +267,7 @@ public class GoldTests
         Assert.Equal(11, result.Indicators.Count(x => x.EffectiveWeight > 0));
         Assert.Equal(1.0, result.Indicators.Sum(x => x.EffectiveWeight), 10);
         Assert.All(result.Indicators, x =>
-            Assert.InRange(x.EffectiveWeight, x.Weight / 0.93 - 1e-9, x.Weight / 0.93 + 1e-9));
+            Assert.InRange(x.EffectiveWeight, x.Weight - 1e-9, x.Weight + 1e-9));
         Assert.DoesNotContain(result.Indicators, x => x.Key == "us_epu" || x.Key == "gold_silver_ratio");
 
         var realYield = result.Find(GoldIndicatorKeys.RealYield)!;

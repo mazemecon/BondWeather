@@ -41,23 +41,22 @@ public sealed record GoldValuationResult(
 
 /// <summary>
 /// Transparent three-layer gold valuation model (金价温度计 / 黄金估值):
-///  第一层 · 黄金宏观定价环境 (50%):
-///   1. 美债10年期实际利率 25%  — lower real yield = hotter (invert).
+///  第一层 · 黄金宏观定价环境 (45%):
+///   1. 美债10年期实际利率 20%  — lower real yield = hotter (invert).
 ///   2. 美元指数 15%             — weaker dollar = hotter (invert).
 ///   3. 金油比 10%               — higher ratio = gold stronger vs oil = hotter.
-///  第二层 · 黄金需求与避险环境 (10%):
+///  第二层 · 黄金需求与避险环境 (15%):
 ///   4. 全球央行净购金 2%        — heavier official buying = MORE WORTH BUYING = cooler (invert; quarterly, WGC).
 ///   5. 全球地缘政治风险 GPR 3%  — higher geopolitical risk = stronger safe-haven demand = cooler (invert).
-///   6. 金铜比 5%                — higher ratio = gold stronger vs copper = hotter.
-///  第三层 · 黄金市场估值与交易状态 (33%):
+///   6. 金铜比 10%               — higher ratio = gold stronger vs copper = hotter.
+///  第三层 · 黄金市场估值与交易状态 (40%):
 ///   7. 黄金实际价格历史分位 5%  — higher real price = hotter.
-///   8. 金价 ÷ 全球金矿平均 AISC 15% — higher gold / mining cost = more expensive = hotter.
-///   9. 黄金 ETF 资金流 5%       — stronger net inflow = hotter.
-///  10. CFTC 投机净多头 4%       — more crowded longs = hotter.
-///  11. 价格相对长期趋势偏离度 4% — further above trend = hotter.
-/// Assigned weights add up to 93%; the remaining 7% is intentionally unassigned
-/// (pending the user's next adjustment) and the composite is renormalised over
-/// the available assigned weights.
+///   8. 金价 ÷ 全球金矿平均 AISC 20% — higher gold / mining cost = more expensive = hotter.
+///   9. 黄金 ETF 资金流 2%       — stronger net inflow = hotter.
+///  10. CFTC 投机净多头 3%       — more crowded longs = hotter.
+///  11. 价格相对长期趋势偏离度 10% — further above trend = hotter.
+/// All eleven weights add up to 100% (45% + 15% + 40%), with no unassigned weight;
+/// the composite is renormalised over the available weights when an indicator is missing.
 /// Every indicator is ranked inside a rolling 10-year window (or all available data
 /// when shorter). Heat score = percentile for “越高越热” indicators and 100 −
 /// percentile for “越低越热 / 越高越冷” (inverted) indicators; the composite
@@ -71,26 +70,26 @@ public static class GoldValuationAnalytics
     public const int MinMonthlySamples = 60;
     public const int MinQuarterlySamples = 20;
 
-    public const double RealYieldWeight = 0.25;
+    public const double RealYieldWeight = 0.20;
     public const double DollarIndexWeight = 0.15;
     public const double GoldOilWeight = 0.10;
     public const double CentralBankWeight = 0.02;
     public const double GeopoliticalRiskWeight = 0.03;
-    public const double GoldCopperWeight = 0.05;
+    public const double GoldCopperWeight = 0.10;
     public const double RealGoldPriceWeight = 0.05;
-    public const double GoldAiscRatioWeight = 0.15;
-    public const double EtfFlowWeight = 0.05;
-    public const double CftcWeight = 0.04;
-    public const double TrendDeviationWeight = 0.04;
+    public const double GoldAiscRatioWeight = 0.20;
+    public const double EtfFlowWeight = 0.02;
+    public const double CftcWeight = 0.03;
+    public const double TrendDeviationWeight = 0.10;
 
-    /// <summary>Sum of the eleven assigned weights (93%); 7% is left unassigned for now.</summary>
+    /// <summary>Sum of the eleven weights (100%; 45% + 15% + 40%).</summary>
     public const double AssignedWeightTotal =
         RealYieldWeight + DollarIndexWeight + GoldOilWeight + CentralBankWeight +
         GeopoliticalRiskWeight + GoldCopperWeight + RealGoldPriceWeight + GoldAiscRatioWeight +
         EtfFlowWeight + CftcWeight + TrendDeviationWeight;
 
-    /// <summary>Weight not yet assigned to any indicator (100% − 93% = 7%).</summary>
-    public const double UnassignedWeight = 0.07;
+    /// <summary>Weight not assigned to any indicator (0% — all eleven weights now add up to 100%).</summary>
+    public const double UnassignedWeight = 0.0;
 
     private const int MaxStaleDailyDays = 14;
     private const int MaxStaleWeeklyDays = 16;
