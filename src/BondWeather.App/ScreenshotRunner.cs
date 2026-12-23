@@ -52,8 +52,51 @@ public static class ScreenshotRunner
         }
         await RunInteractionsAsync(window, vm, directory, app);
         await CaptureDividendAsync(window, vm, directory, app);
+        await CaptureGoldAsync(window, vm, directory, app);
         await CaptureNarrowLayoutsAsync(window, vm, directory, app);
         await CaptureNarrowDividendAsync(window, vm, directory, app);
+    }
+
+    /// <summary>QA for the 黄金 page framework: three blocks, default 分时 chips, range switching and cold threshold.</summary>
+    private static async Task CaptureGoldAsync(MainWindow window, MainViewModel vm, string directory, App? app)
+    {
+        app?.TraceQa("QA gold start");
+        var gold = vm.Gold;
+        var loadTask = vm.SelectSectionAsync(MainViewModel.GoldSectionKey);
+        await WaitUntilAsync(() => loadTask.IsCompleted && !gold.IsBusy, 30000);
+        await Task.Delay(400);
+        window.UpdateLayout();
+        app?.TraceQa($"QA gold section active={vm.IsGoldSection}; title='{vm.WorkspaceTitle}'; tagline='{vm.WorkspaceTagline}'; busy={gold.IsBusy}; badge='{gold.BadgeText}'; priceRange='{gold.PriceRangeText}'; hasChart={gold.HasPriceChart}; message='{gold.PriceChartMessage}'; valuation={gold.HasValuation}; verdict='{gold.ValuationVerdictText}'; thermometer={gold.HasThermometer}; components={gold.TemperatureComponents.Count}; coldThreshold='{gold.ColdThresholdText}'");
+        app?.TraceQa($"QA gold rangeOptions={string.Join(",", gold.PriceRangeOptions.Select(o => o.Label + (o.IsSelected ? "*" : "")))}; error='{gold.Error}'; notice='{gold.Notice}'");
+        var scroll = FindBestScrollViewer(window);
+        if (scroll is not null) scroll.ScrollToTop();
+        await Task.Delay(150);
+        window.UpdateLayout();
+        Capture(window, Path.Combine(directory, "14-gold-top.png"));
+        if (scroll is not null && scroll.ScrollableHeight > 40)
+        {
+            scroll.ScrollToEnd();
+            await Task.Delay(250);
+            window.UpdateLayout();
+            Capture(window, Path.Combine(directory, "14-gold-bottom.png"));
+            scroll.ScrollToTop();
+            await Task.Delay(120);
+        }
+        foreach (var key in new[] { "1y", "10y", "all", "intraday" })
+        {
+            gold.SelectPriceRangeCommand.Execute(key);
+            await Task.Delay(180);
+            window.UpdateLayout();
+            app?.TraceQa($"QA gold range={key}; selected='{gold.PriceRangeOptions.FirstOrDefault(o => o.IsSelected)?.Label}'; text='{gold.PriceRangeText}'; message='{gold.PriceChartMessage}'");
+        }
+        var coldSlider = FindDescendants<Slider>(window).FirstOrDefault();
+        if (coldSlider is not null) coldSlider.Value = 30; else gold.ColdThreshold = 30;
+        await Task.Delay(200);
+        app?.TraceQa($"QA gold coldThreshold changed='{gold.ColdThresholdText}' value={gold.ColdThreshold}; viaSlider={coldSlider is not null}; slider={coldSlider?.Value}");
+        if (coldSlider is not null) coldSlider.Value = 40; else gold.ColdThreshold = 40;
+        await Task.Delay(200);
+        app?.TraceQa($"QA gold coldThreshold restored='{gold.ColdThresholdText}' value={gold.ColdThreshold}; slider={coldSlider?.Value}");
+        app?.TraceQa("QA gold done");
     }
 
     /// <summary>QA for the 红利 page: intraday-only cards, detail popup ranges, valuation table and thermometer.</summary>

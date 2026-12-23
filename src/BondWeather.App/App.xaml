@@ -23,6 +23,9 @@
             <DataTemplate DataType="{x:Type vm:DividendViewModel}">
                 <views:DividendView />
             </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:GoldViewModel}">
+                <views:GoldView />
+            </DataTemplate>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

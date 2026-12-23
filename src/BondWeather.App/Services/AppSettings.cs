@@ -11,6 +11,8 @@ public sealed class AppSettings
     public double BondThermometerColdThreshold { get; set; } = 40;
     /// <summary>User-defined cold threshold (0-100°) of the 红利温度计; below it the arc/curve is blue.</summary>
     public double DividendThermometerColdThreshold { get; set; } = 40;
+    /// <summary>User-defined cold threshold (0-100°) of the 金价温度计; below it the gauge/curve is blue.</summary>
+    public double GoldThermometerColdThreshold { get; set; } = 40;
 
     public static AppSettings Load()
     {

@@ -95,10 +95,30 @@
                             </StackPanel>
                         </Grid>
                     </RadioButton>
+                    <RadioButton Style="{StaticResource NavButtonStyle}"
+                                 IsChecked="{Binding IsGoldSection, Mode=OneWay}"
+                                 Command="{Binding SelectSectionCommand}" CommandParameter="gold">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Width="35" Height="35" CornerRadius="10" Background="#3A3223">
+                                <TextBlock Text="金" FontSize="14" FontWeight="SemiBold" Foreground="#F0CE84"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="黄金" FontSize="14" FontWeight="SemiBold" Foreground="#F5F8F8" />
+                                <TextBlock Text="走势 · 估值 · 温度计" FontSize="9.5" Foreground="#93ADB4" Margin="0,3,0,0" />
+                            </StackPanel>
+                        </Grid>
+                    </RadioButton>
                     <Border Height="1" Background="#23414D" Margin="24,20,22,0" />
                     <TextBlock Text="红涨绿跌看清方向，久期票息估算净值。" FontSize="10" Foreground="#7F9BA3"
                                TextWrapping="Wrap" Margin="24,15,24,0" LineHeight="17" />
                     <TextBlock Text="红利板块：六只红利低波指数的分时走势、估值与红利温度计。" FontSize="10" Foreground="#7F9BA3"
+                               TextWrapping="Wrap" Margin="24,7,24,0" LineHeight="17" />
+                    <TextBlock Text="黄金板块：金价分时与历史走势、黄金估值与金价温度计。" FontSize="10" Foreground="#7F9BA3"
                                TextWrapping="Wrap" Margin="24,7,24,0" LineHeight="17" />
                 </StackPanel>
 
@@ -106,7 +126,7 @@
                 <StackPanel Grid.Row="3" Margin="22,0,18,18">
                     <Border Height="1" Background="#23414D" Margin="0,0,4,15" />
                     <TextBlock Text="{Binding FooterHint}" FontSize="10" Foreground="#84A2AA" TextWrapping="Wrap" />
-                    <TextBlock Text="v1.16.0  债券 · 红利  ·  仅供研究参考" FontSize="9" Foreground="#708D98" Margin="1,10,0,0" />
+                    <TextBlock Text="v1.17.0  债券 · 红利 · 黄金  ·  仅供研究参考" FontSize="9" Foreground="#708D98" Margin="1,10,0,0" />
                 </StackPanel>
             </Grid>
         </Border>

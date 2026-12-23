@@ -1,4 +1,43 @@
-# 验收记录 · BondWeather v1.16.0
+# 验收记录 · BondWeather v1.17.0
+
+验收时间：2026-12-23（北京时间 09:31–09:34，盘前）  
+验收构建：`dist\BondWeather.exe`，63,268,838 字节  
+SHA-256：`EDB205921FE24327DDEEE3654CA68AC96A018E7DEA21440203EF3164EFC16245`  
+环境：Windows x64，.NET 9 SDK 9.0.302；WPF Release 自包含单文件发布。
+
+## v1.17.0 本轮需求验收（黄金板块框架）
+
+| 本次指令 | 实现与验证 |
+| --- | --- |
+| 接下来做第三个大板块，第三个大板块是黄金：① 金价走势，默认显示分时图，可以选择显示历史金价；② 黄金估值，使用几个指标和算法对黄金进行系统估值（具体指标和算法稍后给出）；③ 金价温度计，通过黄金估值给出的指标加权判断黄金现在的实际温度（高估还是低估）。先搭个框架出来，下一条指令再详细填充 | ① **金价走势**：侧边栏新增“黄金”板块入口（`MainViewModel.GoldSectionKey = "gold"`），页面第一区块为“金价走势”——默认选中 `分时`，观察区间 chips 提供 `分时 / 近1月 / 近3月 / 近6月 / 近1年 / 近3年 / 近5年 / 近10年 / 全部`（`PriceRangeOptions`、`SelectPriceRangeCommand`），切换后区间文案与空态提示即时更新；金价数据源尚未接入时显示明确空态“金价分时数据待接入 / 金价近1年历史数据待接入…”而非空图。② **黄金估值**：第二区块预留“黄金估值”，包含 估值指标 / 最新数值 / 历史分位 / 估值结论 四个占位格与说明文字，标注“系统估值 · 指标与算法待接入”。③ **金价温度计**：第三区块预留 0–100° 半圆仪表盘（`ThermometerGauge`，Score=NaN 空态）、中性结论横幅“等待黄金估值指标接入”、分项权重与贡献占位区，以及自定义寒冷刻度线滑块（默认 40°，保存于 `settings.json` 的 `GoldThermometerColdThreshold`，刻度线以下以蓝色显示）。实测：点击侧栏“黄金”后 `active=True; title='黄金研究工作台'; tagline='金价 · 估值 · 温度计'; badge='框架 · 待接入'`；`rangeOptions=分时*,近1月,近3月,近6月,近1年,近3年,近5年,近10年,全部`，依次切 近1年 / 近10年 / 全部 / 分时 文案与提示同步更新；寒冷刻度滑块真实拖动 40°→30°（`slider=30`）再恢复 40°；截图 `14-gold-top.png`、`14-gold-bottom.png` 已核对。 |
+
+### 实现要点（v1.17.0）
+
+- **新增文件**：`Services/GoldSession.cs`（数据源占位，预留 `RefreshAllAsync / RefreshHistoryAsync / RefreshRealtimeAsync`）、`ViewModels/GoldViewModel.cs`（三区块状态、区间 chips、寒冷刻度设置持久化、`GoldValuationIndicatorUi` 与 `GoldTemperatureComponentUi` 预留给下一步）、`Views/GoldView.xaml` 与 `Views/GoldView.xaml.cs`。
+- **导航与宿主**：`MainViewModel` 新增 `GoldSectionKey = "gold"`、`Gold` 属性、`IsGoldSection`、`SelectSectionAsync` 的金色分支、`RefreshCommand` 与 `AutoRefreshActivePageAsync` 路由；`WorkspaceTitle / WorkspaceTagline` 增加黄金分支；`App.xaml` 增加 `GoldViewModel → GoldView` 数据模板；`App.xaml.cs` 注入 `GoldSession`。
+- **界面**：`MainWindow.xaml` 侧边栏新增“黄金”（金色“金”图标、“走势 · 估值 · 温度计”），新增黄金板块说明文字，版本行改为 `v1.17.0  债券 · 红利 · 黄金  ·  仅供研究参考`；`AppSettings` 新增 `GoldThermometerColdThreshold = 40`。
+- **QA 脚本**：`ScreenshotRunner` 新增 `CaptureGoldAsync`——切换黄金板块、记录三区块状态与 `rangeOptions`、依次切换 `1y / 10y / all / intraday`、拖动寒冷刻度滑块 40°→30°→40°，产出 `14-gold-top.png`、`14-gold-bottom.png`。
+- **版本**：`1.17.0` / FileVersion `1.17.0.0`（csproj、build.ps1、侧栏同步）。
+- **测试**：Core 未改，`dotnet test` 75 项全部通过；新增交互由 `--screenshots` 自动验收覆盖。
+
+### 最终构建验收（v1.17.0）
+
+| 检查 | 结果 |
+| --- | --- |
+| `dotnet test`（核心库） | **75 通过 / 0 失败 / 0 跳过** |
+| 构建 | 删除 `src`、`tests` 下全部 `bin/obj` 与旧 `dist\BondWeather.exe` 后发布，连续做了**两次**干净构建，两次产物大小与 SHA-256 完全一致：`dist\BondWeather.exe` **63,268,838 字节**，SHA-256 `EDB205921FE24327DDEEE3654CA68AC96A018E7DEA21440203EF3164EFC16245`（未做另一路径源码副本的二次复建） |
+| `--screenshots` 自动验收（最终 exe，`artifacts\qa_v1170`，09:31–09:34） | 退出码 **0**；无 `last-error.log`；共 55 个文件；1480×980 与 1240×820 截图全部产出；黄金框架检查通过，债券页与红利页回归全部通过 |
+| 黄金板块框架 | `IsGoldSection=True`、`title='黄金研究工作台'`、`tagline='金价 · 估值 · 温度计'`、`badge='框架 · 待接入'`；`rangeOptions=分时*,近1月,近3月,近6月,近1年,近3年,近5年,近10年,全部`；切 1y → `近1年 · 等待数据 / 金价近1年历史数据待接入`，10y、all 同理，切回分时恢复；`valuation=False`（无虚构数值）；`thermometer=False`（空仪表盘）、`components=0`；寒冷刻度滑块 `viaSlider=True; slider=30` → 恢复 `slider=40`，`settings.json` 写回 40 |
+| 回归 | 债券页与红利页全部自动检查通过；`settings.json` 中 `BondThermometerColdThreshold = DividendThermometerColdThreshold = GoldThermometerColdThreshold = 40` |
+
+### 已知说明（v1.17.0）
+
+- 黄金板块本轮仅搭建界面框架：金价数据源（分时与历史日线）、黄金估值指标与算法、金价温度计分项与权重均未接入，界面显示“待接入 / 等待数据”占位，不展示任何虚构行情或估值结论。
+- 下一步将按下发口径在 `GoldSession` 接入金价数据、在 `Core` 新增黄金估值分析与测试，并填充 `GoldView` 的估值表与温度计分项。
+
+---
+
+# 历史验收记录 · v1.16.0
 
 验收时间：2026-12-22（北京时间 17:51–17:52 进行界面验收；A 股与港股均已收盘）  
 验收构建：`dist\BondWeather.exe`，63,262,863 字节  
