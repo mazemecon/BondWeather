@@ -46,7 +46,7 @@
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="290" />
                             </Grid.ColumnDefinitions>
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal">
@@ -57,18 +57,35 @@
                                     <TextBlock Text="金价走势" FontSize="18" FontWeight="SemiBold" Foreground="#173541"
                                                VerticalAlignment="Center" Margin="9,0,0,0" />
                                     <Border Background="#FFF4D9" CornerRadius="9" Padding="9,3" Margin="10,1,0,0" VerticalAlignment="Center">
-                                        <TextBlock Text="默认分时  ·  可切换历史金价" FontSize="10.5" Foreground="#8A5A12" FontWeight="Medium" />
+                                        <TextBlock Text="默认分时  ·  可切换现货 / 沪金" FontSize="10.5" Foreground="#8A5A12" FontWeight="Medium" />
                                     </Border>
                                 </StackPanel>
                                 <TextBlock FontSize="11.5" Foreground="#81918F" Margin="0,7,0,0" TextWrapping="Wrap" LineHeight="18"
                                            MaxWidth="760" HorizontalAlignment="Left"
-                                           Text="默认展示今日盘中分时金价（07:00 起至最新），可切换近1月、近3月、近6月、近1年、近3年、近5年、近10年与全部历史金价。数据来源为东方财富现货黄金 XAU/USD 报价（美元/盎司），红涨绿跌。" />
+                                           Text="默认展示今日盘中分时金价，右上角可在国际现货黄金与国内沪金主连之间切换；观察区间可切换分时、近1月、近3月、近6月、近1年、近3年、近5年、近10年与全部历史。现货黄金为新浪财经 XAU/USD（美元/盎司），沪金主连为新浪财经 AU0（元/克），红涨绿跌；黄金估值与金价温度计始终采用国际现货黄金。" />
                             </StackPanel>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Top" Margin="18,6,0,0">
+                            <StackPanel Grid.Column="1" VerticalAlignment="Top" Margin="6,2,0,0">
                                 <TextBlock Text="盘中每 60 秒刷新" FontSize="10.5" FontWeight="SemiBold" Foreground="#B7781F"
                                            HorizontalAlignment="Right" />
                                 <TextBlock Text="金价 · 历史区间" FontSize="9.5" Foreground="#8A9B98"
                                            HorizontalAlignment="Right" Margin="0,3,0,0" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                                    <TextBlock Text="金价市场" FontSize="10.5" Foreground="#7B8D8A" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <ItemsControl ItemsSource="{Binding PriceMarketOptions}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <RadioButton Style="{StaticResource ChipRadioStyle}" GroupName="GoldPriceMarket"
+                                                             Content="{Binding Label}" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                             FontSize="11"
+                                                             Command="{Binding DataContext.SelectPriceMarketCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                                             CommandParameter="{Binding Key}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
                             </StackPanel>
                         </Grid>
 
@@ -94,7 +111,7 @@
                         <Grid Margin="0,13,0,0">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
                                 <TextBlock Text="{Binding PriceText}" FontSize="26" FontWeight="Bold" Foreground="#203E48" />
-                                <TextBlock Text="美元/盎司" FontSize="10.5" Foreground="#8A9B98" VerticalAlignment="Bottom" Margin="6,0,0,5" />
+                                <TextBlock Text="{Binding PriceUnitText}" FontSize="10.5" Foreground="#8A9B98" VerticalAlignment="Bottom" Margin="6,0,0,5" />
                                 <TextBlock Text="{Binding PriceChangeText}" FontSize="12" FontWeight="SemiBold"
                                            Foreground="{Binding PriceChangeBrush}" VerticalAlignment="Bottom" Margin="12,0,0,4" />
                                 <TextBlock Text="{Binding PriceUpdatedText}" FontSize="10.5" Foreground="#8A9B98"
@@ -127,7 +144,7 @@
                     </StackPanel>
                 </Border>
 
-                <!-- ============ Block 2: 黄金估值（六项指标 + 权重 + 历史分位） ============ -->
+                <!-- ============ Block 2: 黄金估值（三层十一项指标 + 权重 + 历史分位） ============ -->
                 <Border x:Name="GoldValuationBlock" Background="White" BorderBrush="#E5ECE8" BorderThickness="1" CornerRadius="18"
                         Padding="18,15,18,14" Margin="0,0,0,12">
                     <StackPanel>
@@ -141,7 +158,7 @@
                                     <TextBlock Text="黄金估值" FontSize="18" FontWeight="SemiBold" Foreground="#173541"
                                                VerticalAlignment="Center" Margin="9,0,0,0" />
                                     <Border Background="#F2F5EF" CornerRadius="9" Padding="9,3" Margin="10,1,0,0" VerticalAlignment="Center">
-                                        <TextBlock Text="系统估值  ·  六项指标加权" FontSize="10.5" Foreground="#4F6A39" FontWeight="Medium" />
+                                        <TextBlock Text="系统估值  ·  三层十一项加权" FontSize="10.5" Foreground="#4F6A39" FontWeight="Medium" />
                                     </Border>
                                 </StackPanel>
                                 <TextBlock Text="{Binding ValuationNote}" FontSize="11.5" Foreground="#81918F" Margin="0,7,0,0"
@@ -159,7 +176,7 @@
                                        HorizontalAlignment="Right" VerticalAlignment="Center" />
                         </Grid>
 
-                        <!-- Six clickable indicator cards -->
+                        <!-- Eleven clickable indicator cards -->
                         <ItemsControl ItemsSource="{Binding ValuationIndicators}" Margin="0,10,-12,0">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate>
@@ -208,7 +225,7 @@
                     </StackPanel>
                 </Border>
 
-                <!-- ============ Block 3: 金价温度计（六项指标加权 → 高估 / 低估） ============ -->
+                <!-- ============ Block 3: 金价温度计（三层十一项指标加权 → 高估 / 低估） ============ -->
                 <Border x:Name="GoldThermometerBlock" Background="White" BorderBrush="#E5ECE8" BorderThickness="1" CornerRadius="18"
                         Padding="20,16,20,14" Margin="0,0,0,12">
                     <StackPanel>
@@ -227,7 +244,7 @@
                                 </StackPanel>
                                 <TextBlock FontSize="11.5" Foreground="#81918F" Margin="0,7,0,0" TextWrapping="Wrap" LineHeight="18"
                                            MaxWidth="900" HorizontalAlignment="Left"
-                                           Text="由黄金估值的六项指标加权合成 0–100° 的金价温度：美债实际利率 30%、美元指数 20%、金油比 10%、金铜比 10%、中国央行购金 15%、美国 EPU 15%。越低越热的指标按 100 − 分位计分，其余按分位计分；温度越高代表黄金越贵（高估），温度越低代表越便宜（低估）。仪表盘与历史曲线都支持自定义寒冷刻度线，刻度线以下以蓝色显示。" />
+                                           Text="由黄金估值的三层十一项指标加权合成 0–100° 的金价温度：宏观定价环境 50%（美债10年期实际利率 25%、美元指数 15%、金油比 10%）、需求与避险环境 30%（全球央行净购金 12%、地缘政治风险 GPR 8%、美国 EPU 5%、金银比 5%）、市场估值与交易状态 20%（黄金实际价格分位 7%、黄金 ETF 资金流 5%、CFTC 投机净多头 4%、长期趋势偏离度 4%）。越低越热的指标按 100 − 分位计分，其余按分位计分；温度越高代表黄金越贵（高估），温度越低代表越便宜（低估）。仪表盘与历史曲线都支持自定义寒冷刻度线，刻度线以下以蓝色显示。" />
                             </StackPanel>
                             <Border HorizontalAlignment="Right" VerticalAlignment="Top" Background="#FFF4D9" CornerRadius="13"
                                     Padding="11,5" Margin="20,1,0,0">

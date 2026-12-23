@@ -6,17 +6,19 @@ using BondWeather.Core.Models;
 namespace BondWeather.App.Services;
 
 /// <summary>
-/// Loads and caches the gold page inputs: the spot gold daily history and minute
-/// series (东方财富 122.XAU), plus the six valuation series — US 10Y TIPS real yield
-/// (US Treasury), dollar index / WTI / COMEX copper (东方财富), China official gold
-/// reserves (IMF IFS + 国家外汇管理局) and the US EPU index (PolicyUncertainty.com).
+/// Loads and caches the gold page inputs: spot gold (新浪财经 XAU/USD) and 沪金主连
+/// (新浪财经 AU0) daily + minute series, plus the three-layer valuation model's
+/// raw series — US 10Y real yield (US Treasury), broad dollar index (Fed H.10),
+/// WTI / silver (新浪财经), global central bank net gold demand (World Gold Council),
+/// global geopolitical risk (Caldara &amp; Iacoviello GPR), US EPU (PolicyUncertainty.com),
+/// US CPI (IMF), gold ETF monthly net flow (SPDR GLD) and CFTC gold net long (Tradingster).
 /// Each source is fetched and cached independently so one failing endpoint never
 /// blanks the rest; the previously cached series are kept for that source.
 /// </summary>
 public sealed class GoldSession : INotifyPropertyChanged
 {
-    // gold daily + 6 valuation inputs
-    private const int TotalInputSources = 7;
+    // 12 history sources (2 gold price + 10 macro/flow) + 2 intraday sources
+    private const int TotalInputSources = 14;
 
     private readonly GoldDataClient _client;
     private readonly CacheService _cache;
@@ -44,11 +46,12 @@ public sealed class GoldSession : INotifyPropertyChanged
     public bool IsFromCache => _inputs.IsFromCache;
     public GoldInputs Inputs => _inputs;
     public DateTime FetchedAt => _inputs.FetchedAt;
+    public static int SourceCount => TotalInputSources;
 
     public event EventHandler? Changed;
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    /// <summary>Full refresh: gold daily history, intraday series and the six valuation inputs.</summary>
+    /// <summary>Full refresh: daily histories, both intraday series and the valuation inputs.</summary>
     public async Task RefreshAllAsync(bool includeIntraday = true)
     {
         if (_isBusy) return;
@@ -60,11 +63,11 @@ public sealed class GoldSession : INotifyPropertyChanged
         try
         {
             var inputsTask = RefreshInputsCoreAsync();
-            var intradayTask = includeIntraday ? RefreshIntradayCoreAsync() : Task.FromResult(false);
+            var intradayTask = includeIntraday ? RefreshIntradayCoreAsync() : Task.FromResult((true, true));
             await Task.WhenAll(inputsTask, intradayTask);
             var (failures, updated) = inputsTask.Result;
             ApplyInputNotice(failures, updated);
-            if (includeIntraday) ApplyIntradayNotice(intradayTask.Result);
+            if (includeIntraday) ApplyIntradayNotice(intradayTask.Result.Item1, intradayTask.Result.Item2);
             _hasLoadedOnce = true;
         }
         finally
@@ -74,7 +77,7 @@ public sealed class GoldSession : INotifyPropertyChanged
         }
     }
 
-    /// <summary>Refresh the daily gold history and the six valuation inputs (3-hour cadence).</summary>
+    /// <summary>Refresh the daily histories and the valuation inputs (3-hour cadence).</summary>
     public async Task RefreshHistoryAsync()
     {
         if (_isBusy || _historyBusy) return;
@@ -84,8 +87,8 @@ public sealed class GoldSession : INotifyPropertyChanged
         {
             var (failures, updated) = await RefreshInputsCoreAsync();
             ApplyInputNotice(failures, updated);
-            var intradayOk = await RefreshIntradayCoreAsync();
-            ApplyIntradayNotice(intradayOk);
+            var intraday = await RefreshIntradayCoreAsync();
+            ApplyIntradayNotice(intraday.Item1, intraday.Item2);
             if (updated > 0) _hasLoadedOnce = true;
         }
         finally
@@ -96,8 +99,8 @@ public sealed class GoldSession : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Light refresh for the 60-second loop: only the intraday quote + minute series
-    /// (a single small request). Daily histories and macro series stay on the 3-hour cadence.
+    /// Light refresh for the 60-second loop: only the intraday quotes + minute series
+    /// (two small requests). Daily histories and macro series stay on the 3-hour cadence.
     /// </summary>
     public async Task RefreshRealtimeAsync(bool includeIntraday = false)
     {
@@ -108,8 +111,8 @@ public sealed class GoldSession : INotifyPropertyChanged
         {
             if (includeIntraday || _inputs.Intraday.Count == 0)
             {
-                var ok = await RefreshIntradayCoreAsync();
-                ApplyIntradayNotice(ok);
+                var intraday = await RefreshIntradayCoreAsync();
+                ApplyIntradayNotice(intraday.Item1, intraday.Item2);
             }
             _hasLoadedOnce = true;
         }
@@ -130,6 +133,10 @@ public sealed class GoldSession : INotifyPropertyChanged
                 list => { lock (_sync) _inputs.GoldDaily = list; },
                 () => Interlocked.Increment(ref failures),
                 () => Interlocked.Increment(ref updated)),
+            FetchListAsync(() => _client.GetShanghaiGoldDailyAsync(),
+                list => { lock (_sync) _inputs.ShanghaiGoldDaily = list; },
+                () => Interlocked.Increment(ref failures),
+                () => Interlocked.Increment(ref updated)),
             FetchListAsync(() => _client.GetUsRealYieldAsync(),
                 list => { lock (_sync) _inputs.RealYield = list; },
                 () => Interlocked.Increment(ref failures),
@@ -142,16 +149,32 @@ public sealed class GoldSession : INotifyPropertyChanged
                 list => { lock (_sync) _inputs.WtiOil = list; },
                 () => Interlocked.Increment(ref failures),
                 () => Interlocked.Increment(ref updated)),
-            FetchListAsync(() => _client.GetCopperAsync(),
-                list => { lock (_sync) _inputs.Copper = list; },
+            FetchListAsync(() => _client.GetSilverAsync(),
+                list => { lock (_sync) _inputs.Silver = list; },
                 () => Interlocked.Increment(ref failures),
                 () => Interlocked.Increment(ref updated)),
-            FetchListAsync(() => _client.GetChinaGoldReservesAsync(),
-                list => { lock (_sync) _inputs.GoldReserves = list; },
+            FetchListAsync(() => _client.GetGlobalCentralBankDemandAsync(),
+                list => { lock (_sync) _inputs.CentralBankDemand = list; },
+                () => Interlocked.Increment(ref failures),
+                () => Interlocked.Increment(ref updated)),
+            FetchListAsync(() => _client.GetGeopoliticalRiskAsync(),
+                list => { lock (_sync) _inputs.GeopoliticalRisk = list; },
                 () => Interlocked.Increment(ref failures),
                 () => Interlocked.Increment(ref updated)),
             FetchListAsync(() => _client.GetUsEpuAsync(),
                 list => { lock (_sync) _inputs.UsEpu = list; },
+                () => Interlocked.Increment(ref failures),
+                () => Interlocked.Increment(ref updated)),
+            FetchListAsync(() => _client.GetUsCpiAsync(),
+                list => { lock (_sync) _inputs.UsCpi = list; },
+                () => Interlocked.Increment(ref failures),
+                () => Interlocked.Increment(ref updated)),
+            FetchListAsync(() => _client.GetGoldEtfFlowAsync(),
+                list => { lock (_sync) _inputs.EtfFlow = list; },
+                () => Interlocked.Increment(ref failures),
+                () => Interlocked.Increment(ref updated)),
+            FetchListAsync(() => _client.GetCftcGoldNetLongAsync(),
+                list => { lock (_sync) _inputs.CftcNetLong = list; },
                 () => Interlocked.Increment(ref failures),
                 () => Interlocked.Increment(ref updated)),
         };
@@ -173,18 +196,43 @@ public sealed class GoldSession : INotifyPropertyChanged
         return (failures, updated);
     }
 
-    private async Task<bool> RefreshIntradayCoreAsync()
+    private async Task<(bool Spot, bool Shanghai)> RefreshIntradayCoreAsync()
+    {
+        var spot = FetchIntradayAsync(
+            () => _client.GetGoldIntradayAsync(),
+            (points, preClose) =>
+            {
+                lock (_sync)
+                {
+                    _inputs.Intraday = points;
+                    if (preClose > 0) _inputs.IntradayPreClose = preClose;
+                    SaveLocked();
+                }
+            });
+        var shanghai = FetchIntradayAsync(
+            () => _client.GetShanghaiGoldIntradayAsync(),
+            (points, preClose) =>
+            {
+                lock (_sync)
+                {
+                    _inputs.ShanghaiIntraday = points;
+                    if (preClose > 0) _inputs.ShanghaiIntradayPreClose = preClose;
+                    SaveLocked();
+                }
+            });
+        await Task.WhenAll(spot, shanghai);
+        return (spot.Result, shanghai.Result);
+    }
+
+    private static async Task<bool> FetchIntradayAsync(
+        Func<Task<(List<GoldIntradayPoint> Points, double PreClose)>> fetch,
+        Action<List<GoldIntradayPoint>, double> apply)
     {
         try
         {
-            var (points, preClose) = await _client.GetGoldIntradayAsync();
+            var (points, preClose) = await fetch();
             if (points.Count == 0) return false;
-            lock (_sync)
-            {
-                _inputs.Intraday = points;
-                if (preClose > 0) _inputs.IntradayPreClose = preClose;
-                SaveLocked();
-            }
+            apply(points, preClose);
             return true;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -229,9 +277,12 @@ public sealed class GoldSession : INotifyPropertyChanged
     }
 
     private bool HasAnyInput() =>
-        _inputs.GoldDaily.Count > 0 || _inputs.RealYield.Count > 0 || _inputs.DollarIndex.Count > 0
-        || _inputs.WtiOil.Count > 0 || _inputs.Copper.Count > 0 || _inputs.GoldReserves.Count > 0
-        || _inputs.UsEpu.Count > 0;
+        _inputs.GoldDaily.Count > 0 || _inputs.ShanghaiGoldDaily.Count > 0
+        || _inputs.RealYield.Count > 0 || _inputs.DollarIndex.Count > 0
+        || _inputs.WtiOil.Count > 0 || _inputs.Silver.Count > 0
+        || _inputs.CentralBankDemand.Count > 0 || _inputs.GeopoliticalRisk.Count > 0
+        || _inputs.UsEpu.Count > 0 || _inputs.UsCpi.Count > 0
+        || _inputs.EtfFlow.Count > 0 || _inputs.CftcNetLong.Count > 0;
 
     private void ApplyInputNotice(int failures, int updated)
     {
@@ -257,17 +308,20 @@ public sealed class GoldSession : INotifyPropertyChanged
         _error = "黄金数据暂时不可用，请检查网络后点击右上角“刷新行情”重试。";
     }
 
-    private void ApplyIntradayNotice(bool ok)
+    private void ApplyIntradayNotice(bool spotOk, bool shanghaiOk)
     {
-        if (ok)
+        if (spotOk && shanghaiOk)
         {
             _intradayNotice = null;
             return;
         }
-        _intradayNotice = _inputs.Intraday.Count > 0
-            ? "金价分时行情暂未更新成功，已保留最近一次可用的分时数据。"
-            : _inputs.GoldDaily.Count > 0
-                ? "金价分时行情暂未更新成功，当前展示最近一日收盘价。"
+        var missing = !spotOk && !shanghaiOk
+            ? "金价分时行情"
+            : !spotOk ? "现货黄金分时行情" : "沪金主连分时行情";
+        _intradayNotice = (_inputs.Intraday.Count > 0 || _inputs.ShanghaiIntraday.Count > 0)
+            ? $"{missing}暂未更新成功，已保留最近一次可用的分时数据。"
+            : (_inputs.GoldDaily.Count > 0 || _inputs.ShanghaiGoldDaily.Count > 0)
+                ? $"{missing}暂未更新成功，当前展示最近一日收盘价。"
                 : null;
     }
 

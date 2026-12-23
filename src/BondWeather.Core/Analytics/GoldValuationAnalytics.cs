@@ -2,6 +2,14 @@ using BondWeather.Core.Models;
 
 namespace BondWeather.Core.Analytics;
 
+public enum GoldFrequency
+{
+    Daily,
+    Weekly,
+    Monthly,
+    Quarterly,
+}
+
 /// <summary>One gold valuation indicator with its current percentile, heat score and full series.</summary>
 public sealed record GoldIndicatorResult(
     string Key,
@@ -11,6 +19,7 @@ public sealed record GoldIndicatorResult(
     double Percentile,
     double HeatScore,
     bool Invert,
+    GoldFrequency Frequency,
     DateTime LatestDate,
     DateTime WindowStart,
     int SampleCount,
@@ -31,13 +40,21 @@ public sealed record GoldValuationResult(
 }
 
 /// <summary>
-/// Transparent gold valuation model (金价温度计 / 黄金估值):
-///  1. 美债实际利率 (10Y TIPS real yield, 30%)  — lower real yield = hotter (invert).
-///  2. 美元指数 DXY (20%)                       — weaker dollar = hotter (invert).
-///  3. 金油比 (spot gold / WTI, 10%)            — higher ratio = gold richer vs oil = hotter.
-///  4. 金铜比 (spot gold / COMEX copper, 10%)   — higher ratio = gold richer vs copper = hotter.
-///  5. 中国央行购金 (monthly net change, 15%)   — heavier official buying = hotter.
-///  6. 美国 EPU (monthly, 15%)                  — higher policy uncertainty = hotter.
+/// Transparent three-layer gold valuation model (金价温度计 / 黄金估值):
+///  第一层 · 黄金宏观定价环境 (50%):
+///   1. 美债10年期实际利率 25%  — lower real yield = hotter (invert).
+///   2. 美元指数 15%             — weaker dollar = hotter (invert).
+///   3. 金油比 10%               — higher ratio = gold stronger vs oil = hotter.
+///  第二层 · 黄金需求与避险环境 (30%):
+///   4. 全球央行净购金 12%       — heavier official buying = hotter (quarterly, WGC).
+///   5. 全球地缘政治风险 GPR 8%  — higher risk = hotter.
+///   6. 美国 EPU 5%              — higher policy uncertainty = hotter.
+///   7. 金银比 5%                — higher ratio = gold stronger vs silver = hotter.
+///  第三层 · 黄金市场估值与交易状态 (20%):
+///   8. 黄金实际价格历史分位 7% — higher real price = hotter.
+///   9. 黄金 ETF 资金流 5%      — stronger net inflow = hotter.
+///  10. CFTC 投机净多头 4%      — more crowded longs = hotter.
+///  11. 价格相对长期趋势偏离度 4% — further above trend = hotter.
 /// Every indicator is ranked inside a rolling 10-year window (or all available data
 /// when shorter). Heat score = percentile for “越高越热” indicators and 100 −
 /// percentile for “越低越热” indicators; the composite temperature is the fixed
@@ -47,22 +64,33 @@ public static class GoldValuationAnalytics
 {
     public const int WindowYears = 10;
     public const int MinDailySamples = 250;
+    public const int MinWeeklySamples = 52;
     public const int MinMonthlySamples = 60;
-    public const double RealYieldWeight = 0.30;
-    public const double DollarIndexWeight = 0.20;
+    public const int MinQuarterlySamples = 20;
+
+    public const double RealYieldWeight = 0.25;
+    public const double DollarIndexWeight = 0.15;
     public const double GoldOilWeight = 0.10;
-    public const double GoldCopperWeight = 0.10;
-    public const double CentralBankWeight = 0.15;
-    public const double EpuWeight = 0.15;
+    public const double CentralBankWeight = 0.12;
+    public const double GeopoliticalRiskWeight = 0.08;
+    public const double EpuWeight = 0.05;
+    public const double GoldSilverWeight = 0.05;
+    public const double RealGoldPriceWeight = 0.07;
+    public const double EtfFlowWeight = 0.05;
+    public const double CftcWeight = 0.04;
+    public const double TrendDeviationWeight = 0.04;
 
     private const int MaxStaleDailyDays = 14;
-    private const int MaxStaleMonthlyDays = 75;
+    private const int MaxStaleWeeklyDays = 16;
+    private const int MaxStaleMonthlyDays = 90;
+    private const int MaxStaleQuarterlyDays = 130;
+    private const int TrendMinSamples = 600;
 
     private sealed record IndicatorSpec(
         string Key,
         double Weight,
         bool Invert,
-        bool Monthly,
+        GoldFrequency Frequency,
         IReadOnlyList<GoldIndicatorPoint> Series);
 
     private sealed record RollingHeat(DateTime Date, double Heat);
@@ -121,9 +149,8 @@ public static class GoldValuationAnalytics
 
     /// <summary>
     /// Daily history of the composite gold temperature: each indicator is ranked in
-    /// its own trailing 10-year window (at least 1 year of daily / 5 years of monthly
-    /// observations) and weighted with the same fixed weights. History starts when all
-    /// six indicators have a score.
+    /// its own trailing 10-year window and weighted with the same fixed weights.
+    /// History starts when all eleven indicators have a score.
     /// </summary>
     public static List<ThermometerHistoryPoint> BuildHistory(GoldInputs inputs)
     {
@@ -133,9 +160,8 @@ public static class GoldValuationAnalytics
         var staleDays = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var spec in specs)
         {
-            var minSamples = spec.Monthly ? MinMonthlySamples : MinDailySamples;
-            rolling[spec.Key] = BuildRollingHeat(spec.Series, spec.Invert, minSamples);
-            staleDays[spec.Key] = spec.Monthly ? MaxStaleMonthlyDays : MaxStaleDailyDays;
+            rolling[spec.Key] = BuildRollingHeat(spec.Series, spec.Invert, MinSamplesFor(spec.Frequency));
+            staleDays[spec.Key] = MaxStaleFor(spec.Frequency);
         }
         if (rolling.Values.Any(x => x.Count == 0)) return [];
 
@@ -182,23 +208,50 @@ public static class GoldValuationAnalytics
     {
         var gold = Normalize(inputs.GoldDaily.Select(p => new GoldIndicatorPoint(p.Date, p.Close)));
         var oil = Normalize(inputs.WtiOil);
-        var copper = Normalize(inputs.Copper);
+        var silver = Normalize(inputs.Silver);
+        var cpi = Normalize(inputs.UsCpi);
         return
         [
-            new IndicatorSpec(GoldIndicatorKeys.RealYield, RealYieldWeight, true, false,
+            new(GoldIndicatorKeys.RealYield, RealYieldWeight, true, GoldFrequency.Daily,
                 Normalize(inputs.RealYield).Where(p => p.Value > -10 && p.Value < 25).ToList()),
-            new IndicatorSpec(GoldIndicatorKeys.DollarIndex, DollarIndexWeight, true, false,
+            new(GoldIndicatorKeys.DollarIndex, DollarIndexWeight, true, GoldFrequency.Daily,
                 Normalize(inputs.DollarIndex).Where(p => p.Value > 0).ToList()),
-            new IndicatorSpec(GoldIndicatorKeys.GoldOilRatio, GoldOilWeight, false, false,
+            new(GoldIndicatorKeys.GoldOilRatio, GoldOilWeight, false, GoldFrequency.Daily,
                 BuildRatio(gold, oil)),
-            new IndicatorSpec(GoldIndicatorKeys.GoldCopperRatio, GoldCopperWeight, false, false,
-                BuildRatio(gold, copper)),
-            new IndicatorSpec(GoldIndicatorKeys.CentralBankBuying, CentralBankWeight, false, true,
-                BuildNetPurchases(inputs.GoldReserves)),
-            new IndicatorSpec(GoldIndicatorKeys.UsEpu, EpuWeight, false, true,
+            new(GoldIndicatorKeys.CentralBankBuying, CentralBankWeight, false, GoldFrequency.Quarterly,
+                Normalize(inputs.CentralBankDemand)),
+            new(GoldIndicatorKeys.GeopoliticalRisk, GeopoliticalRiskWeight, false, GoldFrequency.Monthly,
+                Normalize(inputs.GeopoliticalRisk).Where(p => p.Value > 0).ToList()),
+            new(GoldIndicatorKeys.UsEpu, EpuWeight, false, GoldFrequency.Monthly,
                 Normalize(inputs.UsEpu).Where(p => p.Value > 0).ToList()),
+            new(GoldIndicatorKeys.GoldSilverRatio, GoldSilverWeight, false, GoldFrequency.Daily,
+                BuildRatio(gold, silver)),
+            new(GoldIndicatorKeys.RealGoldPrice, RealGoldPriceWeight, false, GoldFrequency.Monthly,
+                BuildRealGoldPrice(gold, cpi)),
+            new(GoldIndicatorKeys.EtfFlow, EtfFlowWeight, false, GoldFrequency.Monthly,
+                Normalize(inputs.EtfFlow)),
+            new(GoldIndicatorKeys.CftcNetLong, CftcWeight, false, GoldFrequency.Weekly,
+                Normalize(inputs.CftcNetLong)),
+            new(GoldIndicatorKeys.TrendDeviation, TrendDeviationWeight, false, GoldFrequency.Daily,
+                BuildTrendDeviation(gold)),
         ];
     }
+
+    private static int MinSamplesFor(GoldFrequency frequency) => frequency switch
+    {
+        GoldFrequency.Daily => MinDailySamples,
+        GoldFrequency.Weekly => MinWeeklySamples,
+        GoldFrequency.Monthly => MinMonthlySamples,
+        _ => MinQuarterlySamples,
+    };
+
+    private static int MaxStaleFor(GoldFrequency frequency) => frequency switch
+    {
+        GoldFrequency.Daily => MaxStaleDailyDays,
+        GoldFrequency.Weekly => MaxStaleWeeklyDays,
+        GoldFrequency.Monthly => MaxStaleMonthlyDays,
+        _ => MaxStaleQuarterlyDays,
+    };
 
     private static DateTime ResolveAsOfDate(GoldInputs inputs, IReadOnlyList<IndicatorSpec> specs)
     {
@@ -214,12 +267,10 @@ public static class GoldValuationAnalytics
         var ordered = spec.Series.Where(p => p.Date.Date <= asOfDate).ToList();
         if (ordered.Count == 0) return null;
         var latest = ordered[^1];
-        var maxStale = spec.Monthly ? MaxStaleMonthlyDays : MaxStaleDailyDays;
-        if ((asOfDate - latest.Date.Date).TotalDays > maxStale) return null;
+        if ((asOfDate - latest.Date.Date).TotalDays > MaxStaleFor(spec.Frequency)) return null;
         var windowStart = latest.Date.Date.AddYears(-WindowYears);
         var window = ordered.Where(p => p.Date.Date >= windowStart).Select(p => p.Value).ToList();
-        var minSamples = spec.Monthly ? MinMonthlySamples : MinDailySamples;
-        if (window.Count < minSamples) return null;
+        if (window.Count < MinSamplesFor(spec.Frequency)) return null;
 
         var percentile = PercentileRank(window, latest.Value);
         var heat = Math.Clamp(spec.Invert ? 100.0 - percentile : percentile, 0, 100);
@@ -232,6 +283,7 @@ public static class GoldValuationAnalytics
             percentile,
             heat,
             spec.Invert,
+            spec.Frequency,
             latest.Date.Date,
             windowStart,
             sorted.Count,
@@ -275,17 +327,54 @@ public static class GoldValuationAnalytics
         return result;
     }
 
-    private static List<GoldIndicatorPoint> BuildNetPurchases(IEnumerable<GoldIndicatorPoint>? reserves)
+    /// <summary>
+    /// Real gold price = month-end gold close ÷ US CPI × 100 (CPI 2010=100),
+    /// dated at the last gold observation of each month.
+    /// </summary>
+    private static List<GoldIndicatorPoint> BuildRealGoldPrice(
+        IReadOnlyList<GoldIndicatorPoint> gold, IReadOnlyList<GoldIndicatorPoint> cpi)
     {
-        var levels = Normalize(reserves);
         var result = new List<GoldIndicatorPoint>();
-        for (var i = 1; i < levels.Count; i++)
+        if (gold.Count == 0 || cpi.Count == 0) return result;
+        var cpiByMonth = cpi
+            .GroupBy(p => (p.Date.Year, p.Date.Month))
+            .ToDictionary(g => g.Key, g => g.OrderBy(x => x.Date).Last().Value);
+        var monthEnds = gold
+            .GroupBy(p => (p.Date.Year, p.Date.Month))
+            .Select(g => g.OrderBy(x => x.Date).Last())
+            .OrderBy(p => p.Date);
+        foreach (var point in monthEnds)
         {
-            var prev = levels[i - 1];
-            var cur = levels[i];
-            var monthGap = (cur.Date.Year - prev.Date.Year) * 12 + (cur.Date.Month - prev.Date.Month);
-            if (monthGap != 1) continue;
-            result.Add(new GoldIndicatorPoint(cur.Date.Date, Math.Round(cur.Value - prev.Value, 2)));
+            if (!cpiByMonth.TryGetValue((point.Date.Year, point.Date.Month), out var index) || index <= 0) continue;
+            result.Add(new GoldIndicatorPoint(point.Date.Date, point.Value / index * 100.0));
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Deviation (%) of gold price from its trailing 3-year moving average.
+    /// Requires at least ~2.5 years (600 daily points) in the trailing window.
+    /// </summary>
+    private static List<GoldIndicatorPoint> BuildTrendDeviation(IReadOnlyList<GoldIndicatorPoint> gold)
+    {
+        var result = new List<GoldIndicatorPoint>();
+        if (gold.Count < TrendMinSamples) return result;
+        var start = 0;
+        var sum = 0.0;
+        for (var i = 0; i < gold.Count; i++)
+        {
+            sum += gold[i].Value;
+            var cutoff = gold[i].Date.Date.AddYears(-3);
+            while (start < i && gold[start].Date.Date < cutoff)
+            {
+                sum -= gold[start].Value;
+                start++;
+            }
+            var count = i - start + 1;
+            if (count < TrendMinSamples) continue;
+            var average = sum / count;
+            if (average <= 0) continue;
+            result.Add(new GoldIndicatorPoint(gold[i].Date.Date, (gold[i].Value / average - 1.0) * 100.0));
         }
         return result;
     }

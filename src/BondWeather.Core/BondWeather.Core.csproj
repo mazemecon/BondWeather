@@ -12,4 +12,8 @@
     <EmbeddedResource Include="Data\bond_meta_seed.json.gz" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="ExcelDataReader" Version="3.7.0" />
+  </ItemGroup>
+
 </Project>

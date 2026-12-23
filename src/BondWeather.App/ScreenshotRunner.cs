@@ -61,7 +61,7 @@ public static class ScreenshotRunner
     private static string Num(double value, string format = "F2") =>
         double.IsNaN(value) || double.IsInfinity(value) ? "NaN" : value.ToString(format, System.Globalization.CultureInfo.InvariantCulture);
 
-    /// <summary>QA for the 黄金 page: price ranges, six valuation indicators, thermometer history/details and cold threshold.</summary>
+    /// <summary>QA for the 黄金 page: price markets/ranges, eleven valuation indicators, thermometer history/details and cold threshold.</summary>
     private static async Task CaptureGoldAsync(MainWindow window, MainViewModel vm, string directory, App? app)
     {
         app?.TraceQa("QA gold start");
@@ -71,7 +71,7 @@ public static class ScreenshotRunner
         await Task.Delay(700);
         window.UpdateLayout();
         app?.TraceQa($"QA gold section active={vm.IsGoldSection}; title='{vm.WorkspaceTitle}'; tagline='{vm.WorkspaceTagline}'; busy={gold.IsBusy}; badge='{gold.BadgeText}'; snapshot='{gold.SnapshotLine}'; fetched='{gold.FetchedLine}'; error='{gold.Error}'; notice='{gold.Notice}'");
-        app?.TraceQa($"QA gold price range='{gold.PriceRangeText}'; text='{gold.PriceText}'; change='{gold.PriceChangeText}'; updated='{gold.PriceUpdatedText}'; baseline={Num(gold.PriceBaseline)}; points={gold.PriceChartPoints.Count}; hasChart={gold.HasPriceChart}; message='{gold.PriceChartMessage}'; source='{gold.PriceSourceText}'; rangeOptions='{string.Join(",", gold.PriceRangeOptions.Select(o => o.Label + (o.IsSelected ? "*" : "")))}'");
+        LogGoldPrice(gold, app, "initial");
         LogGoldValuation(gold, app);
         LogGoldTemperature(gold, app, "initial");
 
@@ -79,6 +79,29 @@ public static class ScreenshotRunner
         scroll?.ScrollToTop();
         await Task.Delay(200);
         window.UpdateLayout();
+        Capture(window, Path.Combine(directory, "14-gold-top.png"));
+
+        // ---- Price market: 现货黄金 XAU ↔ 沪金主连 AU ----
+        gold.SelectPriceMarketCommand.Execute("shfe");
+        await Task.Delay(600);
+        window.UpdateLayout();
+        LogGoldPrice(gold, app, "shfe");
+        Capture(window, Path.Combine(directory, "14-gold-shanghai.png"));
+        foreach (var key in new[] { "1m", "1y" })
+        {
+            gold.SelectPriceRangeCommand.Execute(key);
+            await Task.Delay(280);
+            window.UpdateLayout();
+            app?.TraceQa($"QA gold shfe price range={key}; text='{gold.PriceRangeText}'; points={gold.PriceChartPoints.Count}; hasChart={gold.HasPriceChart}; price='{gold.PriceText}'; unit='{gold.PriceUnitText}'; source='{gold.PriceSourceText}'; baseline={Num(gold.PriceBaseline)}; message='{gold.PriceChartMessage}'");
+            if (key == "1y")
+                Capture(window, Path.Combine(directory, "14-gold-shanghai-1y.png"));
+        }
+        gold.SelectPriceRangeCommand.Execute("intraday");
+        await Task.Delay(300);
+        gold.SelectPriceMarketCommand.Execute("xau");
+        await Task.Delay(450);
+        window.UpdateLayout();
+        LogGoldPrice(gold, app, "xau-restored");
         Capture(window, Path.Combine(directory, "14-gold-top.png"));
 
         var valuationBlock = FindByName<Border>(window, "GoldValuationBlock");
@@ -189,7 +212,7 @@ public static class ScreenshotRunner
         await WaitUntilAsync(() => refreshTask.IsCompleted && !gold.IsBusy, 180000);
         await Task.Delay(500);
         window.UpdateLayout();
-        app?.TraceQa($"QA gold refresh done={refreshTask.IsCompleted}; badge='{gold.BadgeText}'; price='{gold.PriceText}'; range='{gold.PriceRangeText}'; valuationRows={gold.ValuationIndicators.Count(x => x.HasValue)}/6; temp='{gold.TemperatureScoreText}'; historyPoints={gold.TemperatureHistoryPoints.Count}; error='{gold.Error}'; notice='{gold.Notice}'");
+        app?.TraceQa($"QA gold refresh done={refreshTask.IsCompleted}; badge='{gold.BadgeText}'; price='{gold.PriceText}'; range='{gold.PriceRangeText}'; valuationRows={gold.ValuationIndicators.Count(x => x.HasValue)}/{gold.ValuationIndicators.Count}; temp='{gold.TemperatureScoreText}'; historyPoints={gold.TemperatureHistoryPoints.Count}; error='{gold.Error}'; notice='{gold.Notice}'");
 
         await vm.SelectSectionAsync(MainViewModel.BondSectionKey);
         await Task.Delay(250);
@@ -197,9 +220,17 @@ public static class ScreenshotRunner
         app?.TraceQa("QA gold done");
     }
 
+    private static void LogGoldPrice(GoldViewModel gold, App? app, string stage)
+    {
+        var ends = gold.PriceChartPoints.Count > 0
+            ? $"; first={gold.PriceChartPoints[0].Date:yyyy-MM-dd HH:mm}:{Num(gold.PriceChartPoints[0].Value)}; last={gold.PriceChartPoints[^1].Date:yyyy-MM-dd HH:mm}:{Num(gold.PriceChartPoints[^1].Value)}"
+            : "";
+        app?.TraceQa($"QA gold price {stage}: market='{gold.PriceMarketOptions.FirstOrDefault(o => o.IsSelected)?.Label}'; marketOptions='{string.Join(",", gold.PriceMarketOptions.Select(o => o.Label + (o.IsSelected ? "*" : "")))}'; unit='{gold.PriceUnitText}'; text='{gold.PriceText}'; change='{gold.PriceChangeText}'; updated='{gold.PriceUpdatedText}'; range='{gold.PriceRangeText}'; baseline={Num(gold.PriceBaseline)}; points={gold.PriceChartPoints.Count}; hasChart={gold.HasPriceChart}; message='{gold.PriceChartMessage}'; source='{gold.PriceSourceText}'; snapshot='{gold.SnapshotLine}'; badge='{gold.BadgeText}'; rangeOptions='{string.Join(",", gold.PriceRangeOptions.Select(o => o.Label + (o.IsSelected ? "*" : "")))}'{ends}");
+    }
+
     private static void LogGoldValuation(GoldViewModel gold, App? app)
     {
-        app?.TraceQa($"QA gold valuation has={gold.HasValuation}; verdict='{gold.ValuationVerdictText}'; date='{gold.ValuationDateText}'; rows={gold.ValuationIndicators.Count}; available={gold.ValuationIndicators.Count(x => x.HasValue)}/6; note='{gold.ValuationNote}'; source='{gold.ValuationSourceText}'");
+        app?.TraceQa($"QA gold valuation has={gold.HasValuation}; verdict='{gold.ValuationVerdictText}'; date='{gold.ValuationDateText}'; rows={gold.ValuationIndicators.Count}; available={gold.ValuationIndicators.Count(x => x.HasValue)}/{gold.ValuationIndicators.Count}; note='{gold.ValuationNote}'; source='{gold.ValuationSourceText}'");
         foreach (var row in gold.ValuationIndicators)
         {
             app?.TraceQa($"QA gold valuation row={row.Key}; name='{row.Name}'; role='{row.Role}'; value='{row.ValueText}'; percentile='{row.PercentileText}'; heat='{row.HeatText}'; hasValue={row.HasValue}; note='{row.Note}'; hint='{row.Hint}'");
@@ -247,7 +278,7 @@ public static class ScreenshotRunner
         await WaitUntilAsync(() => loadTask.IsCompleted && !gold.IsBusy, 120000);
         await Task.Delay(500);
         window.UpdateLayout();
-        app?.TraceQa($"QA narrow gold active={vm.IsGoldSection}; actual={window.ActualWidth:F0}x{window.ActualHeight:F0}; price='{gold.PriceText}'; priceRange='{gold.PriceRangeText}'; pricePoints={gold.PriceChartPoints.Count}; valuationRows={gold.ValuationIndicators.Count(x => x.HasValue)}/6; temp='{gold.TemperatureScoreText}'; historyPoints={gold.TemperatureHistoryPoints.Count}; coldThreshold='{gold.ColdThresholdText}'");
+        app?.TraceQa($"QA narrow gold active={vm.IsGoldSection}; actual={window.ActualWidth:F0}x{window.ActualHeight:F0}; price='{gold.PriceText}'; priceRange='{gold.PriceRangeText}'; pricePoints={gold.PriceChartPoints.Count}; valuationRows={gold.ValuationIndicators.Count(x => x.HasValue)}/{gold.ValuationIndicators.Count}; temp='{gold.TemperatureScoreText}'; historyPoints={gold.TemperatureHistoryPoints.Count}; coldThreshold='{gold.ColdThresholdText}'");
         var scroll = FindBestScrollViewer(window);
         scroll?.ScrollToTop();
         await Task.Delay(150);

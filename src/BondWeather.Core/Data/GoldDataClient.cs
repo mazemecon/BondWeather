@@ -1,29 +1,54 @@
 using System.Globalization;
 using System.IO.Compression;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Xml;
 using System.Xml.Linq;
 using BondWeather.Core.Models;
+using ExcelDataReader;
 
 namespace BondWeather.Core.Data;
 
 /// <summary>
 /// Public data sources behind the 黄金 page:
-///  - 金价 (spot gold XAU/USD, 分时 + 日线) and the comparison assets (美元指数, WTI 原油,
-///    COMEX 铜): 东方财富 quote endpoints (122.XAU / 100.UDI / 102.CL00Y / 101.HG00Y).
-///  - 美债实际利率: US Treasury "Daily Treasury Real Yield Curve Rates" (10 YR), one CSV
-///    per calendar year from 2003 (the first year the real curve was published).
+///  - 金价 (spot gold XAU/USD 分时 + 日线) and 沪金主连 (SHFE gold futures AU0, 分时 + 日线),
+///    plus WTI 原油 / 现货白银: 新浪财经公开期货行情接口（东方财富行情接口作日线 / 分时回退）.
+///  - 美元指数: 美联储 H.10 名义广义美元指数（与 FRED DTWEXBGS 同源；东方财富 DXY 作回退）.
+///  - 美债实际利率: US Treasury "Daily Treasury Real Yield Curve Rates" (10 YR).
+///  - 全球央行净购金: World Gold Council supply &amp; demand statistics (quarterly central bank demand, tonnes).
 ///  - 美国 EPU: PolicyUncertainty.com US monthly News-Based Policy Uncertainty Index.
-///  - 中国央行黄金储备: IMF IFS monthly series (M.CN.RAFAGOLDV_OZT, via DBnomics, converted
-///    from millions of fine troy ounces to 万盎司) merged with the latest official SAFE
-///    “官方储备资产” Excel workbooks for the two most recent years.
+///  - 全球地缘政治风险 GPR: Caldara &amp; Iacoviello monthly GPR workbook.
+///  - 美国 CPI: IMF data API (IMF.STA CPI, USA total index, monthly).
+///  - 黄金 ETF 资金流: SPDR Gold Shares historical archive (daily tonnes, aggregated to monthly net flows).
+///  - CFTC 投机净多头: CFTC Commitments of Traders (COMEX gold 088691, legacy futures only),
+///    weekly net non-commercial positioning as published by Tradingster.
 /// </summary>
 public sealed class GoldDataClient
 {
     public const string GoldSecId = "122.XAU";
+    public const string ShanghaiGoldSecId = "113.aum";
     private const string DollarIndexSecId = "100.UDI";
     private const string WtiSecId = "102.CL00Y";
-    private const string CopperSecId = "101.HG00Y";
+    private const string SilverSecId = "122.XAG";
+
+    // 新浪财经公开行情（主源）：全球期货日线 / 分时、国内期货日线 / 分时
+    private const string SinaGlobalDailyUrl =
+        "https://stock2.finance.sina.com.cn/futures/api/jsonp.php/var%20t=/GlobalFuturesService.getGlobalFuturesDailyKLine?symbol={0}";
+    private const string SinaGlobalMinLineUrl =
+        "https://stock2.finance.sina.com.cn/futures/api/jsonp.php/var%20t=/GlobalFuturesService.getGlobalFuturesMinLine?symbol={0}";
+    private const string SinaInnerDailyUrl =
+        "https://stock2.finance.sina.com.cn/futures/api/jsonp.php/var%20t=/InnerFuturesNewService.getDailyKLine?symbol={0}";
+    private const string SinaInnerMinLineUrl =
+        "https://stock2.finance.sina.com.cn/futures/api/jsonp.php/var%20t=/InnerFuturesNewService.getMinLine?symbol={0}";
+    private const string SinaReferer = "https://finance.sina.com.cn/";
+    private const string SinaGoldSymbol = "XAU";
+    private const string SinaSilverSymbol = "XAG";
+    private const string SinaWtiSymbol = "CL";
+    private const string SinaShanghaiGoldSymbol = "AU0";
+
+    // 美联储 H.10 数据包（名义广义美元指数，与 FRED DTWEXBGS 同源）
+    private const string FedH10ZipUrl = "https://www.federalreserve.gov/releases/h10/data/FRB_h10_xml.zip";
 
     private const string KlineUrl =
         "https://push2his.eastmoney.com/api/qt/stock/kline/get?secid={0}&klt=101&fqt=0&beg=19900101&end=20500101&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56";
@@ -35,11 +60,16 @@ public sealed class GoldDataClient
         "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{0}/all?type=daily_treasury_real_yield_curve&field_tdr_date_value={0}&page&_format=csv";
 
     private const string UsEpuUrl = "https://www.policyuncertainty.com/media/US_Policy_Uncertainty_Data.csv";
-    private const string ImfGoldReservesUrl = "https://api.db.nomics.world/v22/series/IMF/IFS/M.CN.RAFAGOLDV_OZT?observations=1";
-    private const string SafeReserveListUrl = "https://www.safe.gov.cn/safe/whcb/index.html";
+    private const string WgcSupplyDemandPageUrl = "https://www.gold.org/goldhub/data/gold-supply-and-demand-statistics";
+    private const string WgcSupplyDemandFallbackUrl = "https://fsapi.gold.org/api/v11/charts/supply-and-demand/44";
+    private const string GprWorkbookUrl = "https://www.matteoiacoviello.com/gpr_files/data_gpr_export.xls";
+    private const string ImfUsCpiUrl =
+        "https://api.imf.org/external/sdmx/2.1/data/IMF.STA,CPI/USA.CPI._T.IX.M?startPeriod=1990-01";
+    private const string SpdrGldArchiveUrl =
+        "https://api.spdrgoldshares.com/api/v1/historical-archive?product=gld&exchange=NYSE&lang=en";
+    private const string TradingsterCftcUrl = "https://www.tradingster.com/cot/legacy-futures/088691";
 
     private const int TreasuryFirstYear = 2003;
-    private const int SafeRecentYears = 2;
 
     private readonly HttpClient _http;
 
@@ -47,23 +77,314 @@ public sealed class GoldDataClient
 
     // ------------------------------------------------------------------ 金价 ---
     public async Task<List<GoldPricePoint>> GetGoldDailyAsync(CancellationToken ct = default)
-        => await GetKlineAsync(GoldSecId, ct);
+        => await GetSinaDailyAsync(SinaGoldSymbol, GoldSecId, ct);
 
     public async Task<(List<GoldIntradayPoint> Points, double PreClose)> GetGoldIntradayAsync(CancellationToken ct = default)
+        => await GetSinaGlobalMinLineOrFallbackAsync(SinaGoldSymbol, GoldSecId, ct);
+
+    public async Task<List<GoldPricePoint>> GetShanghaiGoldDailyAsync(CancellationToken ct = default)
+        => await GetSinaInnerDailyAsync(SinaShanghaiGoldSymbol, ShanghaiGoldSecId, ct);
+
+    public async Task<(List<GoldIntradayPoint> Points, double PreClose)> GetShanghaiGoldIntradayAsync(CancellationToken ct = default)
+        => await GetSinaInnerMinLineOrFallbackAsync(SinaShanghaiGoldSymbol, ShanghaiGoldSecId, ct);
+
+    public async Task<List<GoldIndicatorPoint>> GetDollarIndexAsync(CancellationToken ct = default)
     {
-        var url = string.Format(CultureInfo.InvariantCulture, TrendsUrl, GoldSecId);
+        try
+        {
+            var bytes = await GetBytesAsync(FedH10ZipUrl, "https://www.federalreserve.gov/", ct);
+            var points = ParseFedH10BroadDollar(bytes);
+            if (points.Count > 0) return points;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            // 失败时回退到东方财富美元指数日线。
+        }
+        return ToIndicators(await GetKlineAsync(DollarIndexSecId, ct));
+    }
+
+    public async Task<List<GoldIndicatorPoint>> GetWtiOilAsync(CancellationToken ct = default)
+        => ToIndicators(await GetSinaDailyAsync(SinaWtiSymbol, WtiSecId, ct));
+
+    public async Task<List<GoldIndicatorPoint>> GetSilverAsync(CancellationToken ct = default)
+        => ToIndicators(await GetSinaDailyAsync(SinaSilverSymbol, SilverSecId, ct));
+
+    private async Task<List<GoldPricePoint>> GetSinaDailyAsync(string symbol, string fallbackSecId, CancellationToken ct)
+    {
+        try
+        {
+            var url = string.Format(CultureInfo.InvariantCulture, SinaGlobalDailyUrl, symbol);
+            var script = await GetStringAsync(url, SinaReferer, ct);
+            var points = ParseSinaDaily(script);
+            if (points.Count > 0) return points;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            // 回退到东方财富日线。
+        }
+        return await GetKlineAsync(fallbackSecId, ct);
+    }
+
+    private async Task<List<GoldPricePoint>> GetSinaInnerDailyAsync(string symbol, string fallbackSecId, CancellationToken ct)
+    {
+        try
+        {
+            var url = string.Format(CultureInfo.InvariantCulture, SinaInnerDailyUrl, symbol);
+            var script = await GetStringAsync(url, SinaReferer, ct);
+            var points = ParseSinaDaily(script);
+            if (points.Count > 0) return points;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            // 回退到东方财富日线。
+        }
+        return await GetKlineAsync(fallbackSecId, ct);
+    }
+
+    private async Task<(List<GoldIntradayPoint> Points, double PreClose)> GetSinaGlobalMinLineOrFallbackAsync(
+        string symbol, string fallbackSecId, CancellationToken ct)
+    {
+        try
+        {
+            var url = string.Format(CultureInfo.InvariantCulture, SinaGlobalMinLineUrl, symbol);
+            var script = await GetStringAsync(url, SinaReferer, ct);
+            var parsed = ParseSinaGlobalMinLine(script);
+            if (parsed.Points.Count > 0) return parsed;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            // 回退到东方财富分时。
+        }
+        return await GetTrendsAsync(fallbackSecId, ct);
+    }
+
+    private async Task<(List<GoldIntradayPoint> Points, double PreClose)> GetSinaInnerMinLineOrFallbackAsync(
+        string symbol, string fallbackSecId, CancellationToken ct)
+    {
+        try
+        {
+            var url = string.Format(CultureInfo.InvariantCulture, SinaInnerMinLineUrl, symbol);
+            var script = await GetStringAsync(url, SinaReferer, ct);
+            var parsed = ParseSinaInnerMinLine(script, BeijingClock.Now);
+            if (parsed.Points.Count > 0) return parsed;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            // 回退到东方财富分时。
+        }
+        return await GetTrendsAsync(fallbackSecId, ct);
+    }
+
+    /// <summary>
+    /// Parse a Sina futures daily JSONP payload. Global futures use
+    /// date/open/high/low/close, domestic futures use d/o/h/l/c.
+    /// </summary>
+    public static List<GoldPricePoint> ParseSinaDaily(string script)
+    {
+        var result = new List<GoldPricePoint>();
+        if (string.IsNullOrWhiteSpace(script)) return result;
+        var start = script.IndexOf('[');
+        var end = script.LastIndexOf(']');
+        if (start < 0 || end <= start) return result;
+        try
+        {
+            using var document = JsonDocument.Parse(script.Substring(start, end - start + 1));
+            if (document.RootElement.ValueKind != JsonValueKind.Array) return result;
+            foreach (var item in document.RootElement.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object) continue;
+                var dateText = ReadString(item, "date") ?? ReadString(item, "d");
+                var closeText = ReadString(item, "close") ?? ReadString(item, "c");
+                if (dateText is null || closeText is null) continue;
+                if (!DateTime.TryParseExact(dateText, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                        DateTimeStyles.None, out var date)) continue;
+                if (!double.TryParse(closeText, NumberStyles.Float, CultureInfo.InvariantCulture, out var close)) continue;
+                if (double.IsNaN(close) || double.IsInfinity(close) || close <= 0) continue;
+                result.Add(new GoldPricePoint(date, close));
+            }
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+        return result
+            .GroupBy(x => x.Date.Date)
+            .Select(g => g.OrderBy(x => x.Date).Last())
+            .OrderBy(x => x.Date)
+            .ToList();
+    }
+
+    private static string? ReadString(JsonElement item, string name) =>
+        item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+
+    /// <summary>
+    /// Parse Sina global futures minute data (getGlobalFuturesMinLine): the first row is
+    /// [tradingDate, preClose, market, "", "HH:mm", price, ..., "yyyy-MM-dd HH:mm:ss"],
+    /// following rows are ["HH:mm", price, ..., "yyyy-MM-dd HH:mm:ss"].
+    /// </summary>
+    public static (List<GoldIntradayPoint> Points, double PreClose) ParseSinaGlobalMinLine(string script)
+    {
+        var points = new List<GoldIntradayPoint>();
+        var preClose = 0.0;
+        if (string.IsNullOrWhiteSpace(script)) return (points, preClose);
+        var start = script.IndexOf('{');
+        var end = script.LastIndexOf('}');
+        if (start < 0 || end <= start) return (points, preClose);
+        try
+        {
+            using var document = JsonDocument.Parse(script.Substring(start, end - start + 1));
+            if (document.RootElement.ValueKind != JsonValueKind.Object) return (points, preClose);
+            if (!document.RootElement.TryGetProperty("minLine_1d", out var rows) || rows.ValueKind != JsonValueKind.Array)
+                return (points, preClose);
+            var first = true;
+            foreach (var row in rows.EnumerateArray())
+            {
+                if (row.ValueKind != JsonValueKind.Array) continue;
+                var cells = row.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.String ? x.GetString() ?? "" : "").ToList();
+                if (cells.Count < 6) continue;
+                var dateTimeText = cells[^1];
+                if (!DateTime.TryParseExact(dateTimeText, "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture,
+                        DateTimeStyles.None, out var time)) continue;
+                var priceText = cells.Count >= 10 ? cells[5] : cells[1];
+                if (!double.TryParse(priceText, NumberStyles.Float, CultureInfo.InvariantCulture, out var price)) continue;
+                if (double.IsNaN(price) || double.IsInfinity(price) || price <= 0) continue;
+                if (first)
+                {
+                    first = false;
+                    if (double.TryParse(cells[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedPreClose) &&
+                        parsedPreClose > 0)
+                        preClose = parsedPreClose;
+                }
+                points.Add(new GoldIntradayPoint(time, price));
+            }
+        }
+        catch (JsonException)
+        {
+            return ([], preClose);
+        }
+        points = points
+            .GroupBy(x => x.Time)
+            .Select(g => g.OrderBy(x => x.Time).Last())
+            .OrderBy(x => x.Time)
+            .ToList();
+        return (points, preClose);
+    }
+
+    /// <summary>
+    /// Parse Sina domestic futures minute data (getMinLine): the first row is
+    /// ["HH:mm", price, avg, volume, openInterest, preClose, tradingDate], following rows
+    /// are ["HH:mm", price, avg, volume, openInterest]. Night-session times (>= 18:00)
+    /// belong to the previous calendar evening.
+    /// </summary>
+    public static (List<GoldIntradayPoint> Points, double PreClose) ParseSinaInnerMinLine(string script, DateTime now)
+    {
+        var points = new List<GoldIntradayPoint>();
+        var preClose = 0.0;
+        if (string.IsNullOrWhiteSpace(script)) return (points, preClose);
+        var start = script.IndexOf('[');
+        var end = script.LastIndexOf(']');
+        if (start < 0 || end <= start) return (points, preClose);
+        var tradingDate = now.Date;
+        try
+        {
+            using var document = JsonDocument.Parse(script.Substring(start, end - start + 1));
+            if (document.RootElement.ValueKind != JsonValueKind.Array) return (points, preClose);
+            var first = true;
+            foreach (var row in document.RootElement.EnumerateArray())
+            {
+                if (row.ValueKind != JsonValueKind.Array) continue;
+                var cells = row.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.String ? x.GetString() ?? "" : "").ToList();
+                if (cells.Count < 2) continue;
+                if (first)
+                {
+                    first = false;
+                    if (cells.Count >= 7 &&
+                        DateTime.TryParseExact(cells[6], "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                            DateTimeStyles.None, out var parsedDate))
+                        tradingDate = parsedDate.Date;
+                    if (cells.Count >= 7 &&
+                        double.TryParse(cells[5], NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedPre) &&
+                        parsedPre > 0)
+                        preClose = parsedPre;
+                }
+                if (!DateTime.TryParseExact(cells[0], "HH:mm", CultureInfo.InvariantCulture,
+                        DateTimeStyles.None, out var timeOfDay)) continue;
+                if (!double.TryParse(cells[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var price)) continue;
+                if (double.IsNaN(price) || double.IsInfinity(price) || price <= 0) continue;
+                var date = timeOfDay.Hour >= 18 ? tradingDate.AddDays(-1) : tradingDate;
+                points.Add(new GoldIntradayPoint(date.Add(timeOfDay.TimeOfDay), price));
+            }
+        }
+        catch (JsonException)
+        {
+            return ([], preClose);
+        }
+        points = points
+            .GroupBy(x => x.Time)
+            .Select(g => g.OrderBy(x => x.Time).Last())
+            .OrderBy(x => x.Time)
+            .ToList();
+        return (points, preClose);
+    }
+
+    /// <summary>
+    /// Parse the Federal Reserve H.10 XML package and keep the daily Nominal Broad Dollar
+    /// Index series (FX="BRD", SERIES_NAME="JRXWTFB_N.B", 1997-01=100).
+    /// </summary>
+    public static List<GoldIndicatorPoint> ParseFedH10BroadDollar(byte[] zipBytes)
+    {
+        var result = new List<GoldIndicatorPoint>();
+        if (zipBytes.Length == 0) return result;
+        using var memory = new MemoryStream(zipBytes, writable: false);
+        using var archive = new ZipArchive(memory, ZipArchiveMode.Read);
+        var entry = archive.Entries.FirstOrDefault(e =>
+                        string.Equals(e.Name, "H10_data.xml", StringComparison.OrdinalIgnoreCase))
+                    ?? archive.Entries.FirstOrDefault(e =>
+                        e.Name.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) &&
+                        !e.Name.Contains("xsd", StringComparison.OrdinalIgnoreCase));
+        if (entry is null) return result;
+        using var stream = entry.Open();
+        using var reader = XmlReader.Create(stream, new XmlReaderSettings
+        {
+            DtdProcessing = DtdProcessing.Prohibit,
+            IgnoreComments = true,
+            IgnoreWhitespace = true,
+        });
+        var inBroad = false;
+        while (reader.Read())
+        {
+            if (reader.NodeType != XmlNodeType.Element) continue;
+            if (reader.LocalName == "Series")
+            {
+                inBroad = string.Equals(reader.GetAttribute("FX"), "BRD", StringComparison.OrdinalIgnoreCase) &&
+                          string.Equals(reader.GetAttribute("SERIES_NAME"), "JRXWTFB_N.B", StringComparison.OrdinalIgnoreCase);
+                continue;
+            }
+            if (!inBroad || reader.LocalName != "Obs") continue;
+            var period = reader.GetAttribute("TIME_PERIOD");
+            var rawValue = reader.GetAttribute("OBS_VALUE");
+            if (string.IsNullOrWhiteSpace(period) || string.IsNullOrWhiteSpace(rawValue)) continue;
+            if (!DateTime.TryParseExact(period, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out var date)) continue;
+            if (!double.TryParse(rawValue, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)) continue;
+            if (double.IsNaN(value) || double.IsInfinity(value) || value <= 0 || value > 1000) continue;
+            result.Add(new GoldIndicatorPoint(date.Date, value));
+        }
+        return result
+            .GroupBy(x => x.Date.Date)
+            .Select(g => g.OrderBy(x => x.Date).Last())
+            .OrderBy(x => x.Date)
+            .ToList();
+    }
+
+    private async Task<(List<GoldIntradayPoint> Points, double PreClose)> GetTrendsAsync(string secid, CancellationToken ct)
+    {
+        var url = string.Format(CultureInfo.InvariantCulture, TrendsUrl, secid);
         var json = await GetStringAsync(url, "https://quote.eastmoney.com/", ct);
         return ParseEastmoneyTrends(json);
     }
-
-    public async Task<List<GoldIndicatorPoint>> GetDollarIndexAsync(CancellationToken ct = default)
-        => ToIndicators(await GetKlineAsync(DollarIndexSecId, ct));
-
-    public async Task<List<GoldIndicatorPoint>> GetWtiOilAsync(CancellationToken ct = default)
-        => ToIndicators(await GetKlineAsync(WtiSecId, ct));
-
-    public async Task<List<GoldIndicatorPoint>> GetCopperAsync(CancellationToken ct = default)
-        => ToIndicators(await GetKlineAsync(CopperSecId, ct));
 
     private async Task<List<GoldPricePoint>> GetKlineAsync(string secid, CancellationToken ct)
     {
@@ -259,222 +580,424 @@ public sealed class GoldDataClient
             .ToList();
     }
 
-    // --------------------------------------------------------- 中国央行黄金储备 ---
-    public async Task<List<GoldIndicatorPoint>> GetChinaGoldReservesAsync(CancellationToken ct = default)
+    // ------------------------------------------------- 全球央行净购金（WGC） ---
+    public async Task<List<GoldIndicatorPoint>> GetGlobalCentralBankDemandAsync(CancellationToken ct = default)
     {
-        var byMonth = new SortedDictionary<DateTime, double>();
-        string? imfError = null;
+        string? endpoint = null;
         try
         {
-            var json = await GetStringAsync(ImfGoldReservesUrl, null, ct);
-            foreach (var point in ParseImfGoldReserves(json)) byMonth[point.Date] = point.Value;
+            var html = await GetStringAsync(WgcSupplyDemandPageUrl, "https://www.gold.org/", ct);
+            endpoint = ExtractWgcSupplyDemandEndpoint(html);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            imfError = ex.Message;
+            // Fall back to the stable supply-and-demand chart endpoint below.
         }
-        try
-        {
-            var recent = await GetSafeRecentReservesAsync(ct);
-            foreach (var point in recent) byMonth[point.Date] = point.Value;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            if (byMonth.Count == 0) throw new InvalidOperationException("中国央行黄金储备数据源不可用。" + ex.Message);
-        }
-        if (byMonth.Count == 0)
-            throw new InvalidOperationException("IMF 黄金储备序列没有返回可用数据。" + (imfError ?? ""));
-        return byMonth.Select(kv => new GoldIndicatorPoint(kv.Key, kv.Value)).ToList();
+        endpoint ??= WgcSupplyDemandFallbackUrl;
+        var json = await GetStringAsync(endpoint, WgcSupplyDemandPageUrl, ct);
+        var points = ParseWgcCentralBankDemand(json);
+        if (points.Count == 0)
+            throw new InvalidOperationException("世界黄金协会（WGC）季度央行净购金数据没有返回可用数据。");
+        return points;
     }
 
-    /// <summary>Parse IMF IFS M.CN.RAFAGOLDV_OZT (millions of fine troy ounces) into 万盎司 levels.</summary>
-    public static List<GoldIndicatorPoint> ParseImfGoldReserves(string json)
+    /// <summary>Extract the current supply-and-demand chart API URL from the WGC data page.</summary>
+    public static string? ExtractWgcSupplyDemandEndpoint(string html)
     {
-        var result = new List<GoldIndicatorPoint>();
-        using var document = JsonDocument.Parse(json);
-        if (document.RootElement.ValueKind != JsonValueKind.Object) return result;
-        if (!document.RootElement.TryGetProperty("series", out var series) ||
-            series.ValueKind != JsonValueKind.Object) return result;
-        if (!series.TryGetProperty("docs", out var docs) || docs.ValueKind != JsonValueKind.Array) return result;
-        var doc = docs.EnumerateArray().FirstOrDefault();
-        if (doc.ValueKind != JsonValueKind.Object) return result;
-        if (!doc.TryGetProperty("period", out var periods) || periods.ValueKind != JsonValueKind.Array) return result;
-        if (!doc.TryGetProperty("value", out var values) || values.ValueKind != JsonValueKind.Array) return result;
-        var periodsList = periods.EnumerateArray().ToList();
-        var valuesList = values.EnumerateArray().ToList();
-        var count = Math.Min(periodsList.Count, valuesList.Count);
-        for (var i = 0; i < count; i++)
-        {
-            if (periodsList[i].ValueKind != JsonValueKind.String) continue;
-            var period = periodsList[i].GetString() ?? "";
-            if (period.Length < 7) continue;
-            if (!int.TryParse(period.AsSpan(0, 4), NumberStyles.Integer, CultureInfo.InvariantCulture, out var year)) continue;
-            if (!int.TryParse(period.AsSpan(5, 2), NumberStyles.Integer, CultureInfo.InvariantCulture, out var month)) continue;
-            if (year < 1900 || month < 1 || month > 12) continue;
-            double value;
-            if (valuesList[i].ValueKind == JsonValueKind.Number)
-            {
-                value = valuesList[i].GetDouble();
-            }
-            else if (valuesList[i].ValueKind == JsonValueKind.String)
-            {
-                if (!double.TryParse(valuesList[i].GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out value))
-                    continue;
-            }
-            else continue;
-            if (double.IsNaN(value) || double.IsInfinity(value) || value <= 0) continue;
-            // 1 million fine troy ounces = 100 万盎司.
-            result.Add(new GoldIndicatorPoint(new DateTime(year, month, 1), Math.Round(value * 100.0, 2)));
-        }
-        return result
-            .GroupBy(x => x.Date.Date)
-            .Select(g => g.OrderBy(x => x.Date).Last())
-            .OrderBy(x => x.Date)
-            .ToList();
-    }
-
-    private async Task<List<GoldIndicatorPoint>> GetSafeRecentReservesAsync(CancellationToken ct)
-    {
-        var result = new List<GoldIndicatorPoint>();
-        var listHtml = await GetStringAsync(SafeReserveListUrl, "https://www.safe.gov.cn/", ct);
-        var baseUri = new Uri("https://www.safe.gov.cn/");
-        var pages = new List<(int Year, string Url)>();
-        foreach (Match match in Regex.Matches(listHtml,
-                     "<a[^>]+href=[\"']([^\"']+)[\"'][^>]*>(.*?)</a>", RegexOptions.Singleline | RegexOptions.IgnoreCase))
-        {
-            var text = Regex.Replace(match.Groups[2].Value, "<[^>]+>", " ");
-            text = Regex.Replace(text, "\\s+", " ").Trim();
-            var yearMatch = Regex.Match(text, @"官方储备资产\s*[（(]\s*(\d{4})\s*年\s*[)）]");
-            if (!yearMatch.Success) continue;
-            if (!int.TryParse(yearMatch.Groups[1].Value, out var year)) continue;
-            if (!Uri.TryCreate(baseUri, match.Groups[1].Value, out var uri)) continue;
-            pages.Add((year, uri.ToString()));
-        }
-        foreach (var (year, pageUrl) in pages.OrderByDescending(p => p.Year).Take(SafeRecentYears))
-        {
-            try
-            {
-                var pageHtml = await GetStringAsync(pageUrl, "https://www.safe.gov.cn/", ct);
-                var xlsxMatch = Regex.Match(pageHtml, "href=[\"']([^\"']+\\.xlsx)[\"']", RegexOptions.IgnoreCase);
-                if (!xlsxMatch.Success) continue;
-                if (!Uri.TryCreate(new Uri(pageUrl), xlsxMatch.Groups[1].Value, out var xlsxUri)) continue;
-                var bytes = await GetBytesAsync(xlsxUri.ToString(), pageUrl, ct);
-                var monthly = ParseSafeGoldWorkbook(bytes);
-                for (var i = 0; i < monthly.Count; i++)
-                    result.Add(new GoldIndicatorPoint(new DateTime(year, i + 1, 1), monthly[i]));
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // Keep going with the remaining year page; the IMF series still covers history.
-            }
-        }
-        return result
-            .GroupBy(x => x.Date.Date)
-            .Select(g => g.OrderBy(x => x.Date).Last())
-            .OrderBy(x => x.Date)
-            .ToList();
+        if (string.IsNullOrWhiteSpace(html)) return null;
+        var match = Regex.Match(html, "data-chart-data-endpoint=\"(https://fsapi\\.gold\\.org/[^\"]+)\"",
+            RegexOptions.IgnoreCase);
+        if (!match.Success) return null;
+        var url = match.Groups[1].Value.Trim();
+        return url.Contains("/supply-and-demand/", StringComparison.OrdinalIgnoreCase) ? url : null;
     }
 
     /// <summary>
-    /// Extract the monthly gold-reserve series (万盎司, Jan..latest) from a SAFE
-    /// “官方储备资产” .xlsx workbook. Each month's value appears twice in the Gold row
-    /// (USD and SDR columns), so every second cell is taken in sheet order.
+    /// Parse the WGC supply &amp; demand chart JSON: Demand_Quarterly → "Central banks"
+    /// series (tonnes, quarterly net purchases), categories like "Q3 '26".
     /// </summary>
-    public static List<double> ParseSafeGoldWorkbook(byte[] bytes)
+    public static List<GoldIndicatorPoint> ParseWgcCentralBankDemand(string json)
     {
+        var result = new List<GoldIndicatorPoint>();
+        if (string.IsNullOrWhiteSpace(json)) return result;
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object) return result;
+        if (!root.TryGetProperty("chartData", out var chart) || chart.ValueKind != JsonValueKind.Object) return result;
+        if (!chart.TryGetProperty("Demand_Quarterly", out var demand) || demand.ValueKind != JsonValueKind.Object) return result;
+        if (!demand.TryGetProperty("categories", out var categories) || categories.ValueKind != JsonValueKind.Array) return result;
+        if (!demand.TryGetProperty("series", out var seriesArray) || seriesArray.ValueKind != JsonValueKind.Array) return result;
+
+        JsonElement series = default;
+        foreach (var item in seriesArray.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object) continue;
+            var name = item.TryGetProperty("name", out var nameElement) && nameElement.ValueKind == JsonValueKind.String
+                ? nameElement.GetString() ?? ""
+                : "";
+            if (!name.Contains("central bank", StringComparison.OrdinalIgnoreCase)) continue;
+            series = item;
+            break;
+        }
+        if (series.ValueKind != JsonValueKind.Object) return result;
+        if (!series.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array) return result;
+
+        var categoryList = categories.EnumerateArray().ToList();
+        var dataList = data.EnumerateArray().ToList();
+        var count = Math.Min(categoryList.Count, dataList.Count);
+        for (var i = 0; i < count; i++)
+        {
+            if (categoryList[i].ValueKind != JsonValueKind.String) continue;
+            var label = (categoryList[i].GetString() ?? "").Trim();
+            var match = Regex.Match(label, @"^Q([1-4])\s*'(\d{2})$");
+            if (!match.Success) continue;
+            if (!int.TryParse(match.Groups[1].Value, out var quarter)) continue;
+            if (!int.TryParse(match.Groups[2].Value, out var twoDigitYear)) continue;
+            var year = 2000 + twoDigitYear;
+            double value;
+            if (dataList[i].ValueKind == JsonValueKind.Number)
+            {
+                value = dataList[i].GetDouble();
+            }
+            else if (dataList[i].ValueKind == JsonValueKind.String &&
+                     double.TryParse(dataList[i].GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
+            {
+                value = parsed;
+            }
+            else continue;
+            if (double.IsNaN(value) || double.IsInfinity(value)) continue;
+            var month = quarter * 3;
+            result.Add(new GoldIndicatorPoint(new DateTime(year, month, DateTime.DaysInMonth(year, month)), value));
+        }
+        return result
+            .GroupBy(x => x.Date.Date)
+            .Select(g => g.OrderBy(x => x.Date).Last())
+            .OrderBy(x => x.Date)
+            .ToList();
+    }
+
+    // ------------------------------------------------------------ 地缘风险 GPR ---
+    public async Task<List<GoldIndicatorPoint>> GetGeopoliticalRiskAsync(CancellationToken ct = default)
+    {
+        var bytes = await GetBytesAsync(GprWorkbookUrl, "https://www.matteoiacoviello.com/", ct);
+        var points = ParseGprWorkbook(bytes);
+        if (points.Count == 0)
+            throw new InvalidOperationException("Caldara & Iacoviello 地缘政治风险（GPR）数据没有返回可用数据。");
+        return points;
+    }
+
+    /// <summary>
+    /// Parse the GPR export workbook (Sheet1: month, GPR, GPRT, GPRA, GPRH ...),
+    /// keeping the monthly total GPR index (positive values only).
+    /// </summary>
+    public static List<GoldIndicatorPoint> ParseGprWorkbook(byte[] bytes)
+    {
+        var result = new List<GoldIndicatorPoint>();
+        if (bytes.Length == 0) return result;
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        using var stream = new MemoryStream(bytes, writable: false);
+        using var reader = ExcelReaderFactory.CreateReader(stream, new ExcelReaderConfiguration
+        {
+            FallbackEncoding = Encoding.GetEncoding(1252),
+        });
+        if (!reader.Read()) return result; // header row: month, GPR, ...
+        while (reader.Read())
+        {
+            if (reader.FieldCount < 2) continue;
+            DateTime date;
+            var rawDate = reader.GetValue(0);
+            if (rawDate is DateTime dateTime) date = dateTime.Date;
+            else if (rawDate is double serial && serial > 0) date = DateTime.FromOADate(serial).Date;
+            else continue;
+
+            var rawValue = reader.GetValue(1);
+            double value;
+            if (rawValue is double d) value = d;
+            else if (rawValue is float f) value = f;
+            else if (rawValue is string s && double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
+                value = parsed;
+            else continue;
+            if (double.IsNaN(value) || double.IsInfinity(value) || value <= 0) continue;
+            if (date.Year < 1900 || date.Year > 2200) continue;
+            result.Add(new GoldIndicatorPoint(new DateTime(date.Year, date.Month, 1), value));
+        }
+        return result
+            .GroupBy(x => x.Date.Date)
+            .Select(g => g.OrderBy(x => x.Date).Last())
+            .OrderBy(x => x.Date)
+            .ToList();
+    }
+
+    // ------------------------------------------------------------ 美国 CPI ---
+    public async Task<List<GoldIndicatorPoint>> GetUsCpiAsync(CancellationToken ct = default)
+    {
+        var xml = await GetStringAsync(ImfUsCpiUrl, "https://data.imf.org/", ct);
+        var points = ParseUsCpiXml(xml);
+        if (points.Count == 0)
+            throw new InvalidOperationException("IMF 美国 CPI 数据源没有返回可用数据。");
+        return points;
+    }
+
+    /// <summary>Parse IMF SDMX XML observations (TIME_PERIOD "yyyy-Mmm", OBS_VALUE) into monthly CPI points.</summary>
+    public static List<GoldIndicatorPoint> ParseUsCpiXml(string xml)
+    {
+        var result = new List<GoldIndicatorPoint>();
+        if (string.IsNullOrWhiteSpace(xml)) return result;
+        XDocument document;
+        try
+        {
+            document = XDocument.Parse(xml);
+        }
+        catch (System.Xml.XmlException)
+        {
+            return result;
+        }
+        foreach (var obs in document.Descendants().Where(e => e.Name.LocalName == "Obs"))
+        {
+            var period = obs.Attribute("TIME_PERIOD")?.Value;
+            var rawValue = obs.Attribute("OBS_VALUE")?.Value;
+            if (string.IsNullOrWhiteSpace(period) || string.IsNullOrWhiteSpace(rawValue)) continue;
+            var match = Regex.Match(period.Trim(), @"^(\d{4})-M(\d{2})$");
+            if (!match.Success) continue;
+            if (!int.TryParse(match.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var year)) continue;
+            if (!int.TryParse(match.Groups[2].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var month)) continue;
+            if (year < 1900 || year > 2200 || month < 1 || month > 12) continue;
+            if (!double.TryParse(rawValue, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)) continue;
+            if (double.IsNaN(value) || double.IsInfinity(value) || value <= 0) continue;
+            result.Add(new GoldIndicatorPoint(new DateTime(year, month, 1), value));
+        }
+        return result
+            .GroupBy(x => x.Date.Date)
+            .Select(g => g.OrderBy(x => x.Date).Last())
+            .OrderBy(x => x.Date)
+            .ToList();
+    }
+
+    // --------------------------------------------------- 黄金 ETF 资金流（GLD） ---
+    public async Task<List<GoldIndicatorPoint>> GetGoldEtfFlowAsync(CancellationToken ct = default)
+    {
+        var bytes = await GetBytesAsync(SpdrGldArchiveUrl, "https://www.spdrgoldshares.com/", ct);
+        var flows = ParseSpdrGldMonthlyFlows(bytes, BeijingClock.Now);
+        if (flows.Count == 0)
+            throw new InvalidOperationException("SPDR Gold Shares 历史归档没有返回可用数据。");
+        return flows;
+    }
+
+    /// <summary>
+    /// Parse the SPDR Gold Shares historical archive workbook (Date, ... Tonnes of Gold ...)
+    /// and aggregate daily holdings into monthly net flows (tonnes). The current incomplete
+    /// month is excluded so monthly flows are comparable with completed history.
+    /// </summary>
+    public static List<GoldIndicatorPoint> ParseSpdrGldMonthlyFlows(byte[] bytes, DateTime asOf)
+    {
+        var holdings = ParseSpdrGldHoldings(bytes);
+        if (holdings.Count < 2) return [];
+        var months = holdings
+            .GroupBy(x => (x.Date.Year, x.Date.Month))
+            .Select(g => g.OrderBy(x => x.Date).Last())
+            .OrderBy(x => x.Date)
+            .ToList();
+        var flows = new List<GoldIndicatorPoint>();
+        for (var i = 1; i < months.Count; i++)
+        {
+            var current = months[i];
+            if (current.Date.Year == asOf.Year && current.Date.Month == asOf.Month) continue;
+            var previous = months[i - 1];
+            var flow = Math.Round(current.Tonnes - previous.Tonnes, 2);
+            flows.Add(new GoldIndicatorPoint(current.Date.Date, flow));
+        }
+        return flows;
+    }
+
+    /// <summary>Parse daily (Date, Tonnes of Gold) rows from the SPDR GLD historical archive workbook.</summary>
+    public static List<(DateTime Date, double Tonnes)> ParseSpdrGldHoldings(byte[] bytes)
+    {
+        var result = new List<(DateTime Date, double Tonnes)>();
+        if (bytes.Length == 0) return result;
         using var memory = new MemoryStream(bytes, writable: false);
         using var archive = new ZipArchive(memory, ZipArchiveMode.Read);
-        var sharedStrings = new List<string>();
-        var sharedEntry = archive.GetEntry("xl/sharedStrings.xml");
-        if (sharedEntry is not null)
-        {
-            using var stream = sharedEntry.Open();
-            var sharedDoc = XDocument.Load(stream);
-            XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-            foreach (var si in sharedDoc.Descendants(ns + "si"))
-                sharedStrings.Add(string.Concat(si.Descendants(ns + "t").Select(t => t.Value)));
-        }
+        var sharedStrings = ReadSharedStrings(archive);
         var sheets = archive.Entries
             .Where(e => Regex.IsMatch(e.FullName, @"^xl/worksheets/sheet\d+\.xml$"))
-            .OrderBy(e => e.FullName, StringComparer.Ordinal)
+            .OrderBy(e => e.FullName.Length)
+            .ThenBy(e => e.FullName, StringComparer.Ordinal)
             .ToList();
         foreach (var sheet in sheets)
         {
             using var stream = sheet.Open();
             var doc = XDocument.Load(stream);
             XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-            var rows = new Dictionary<int, List<(int Col, string Text)>>();
-            foreach (var cell in doc.Descendants(ns + "c"))
+            var rows = ReadSheetRows(doc, ns, sharedStrings);
+            var dateCol = -1;
+            var tonnesCol = -1;
+            var headerRow = -1;
+            foreach (var row in rows.OrderBy(r => r.Key))
             {
-                var reference = (string?)cell.Attribute("r");
-                if (string.IsNullOrEmpty(reference)) continue;
-                var rowIndex = 0;
-                var colIndex = 0;
-                var inLetters = true;
-                foreach (var ch in reference)
+                foreach (var cell in row.Value)
                 {
-                    if (char.IsLetter(ch) && inLetters)
-                        colIndex = colIndex * 26 + (char.ToUpperInvariant(ch) - 'A' + 1);
-                    else
+                    if (string.Equals(cell.Value.Trim(), "Date", StringComparison.OrdinalIgnoreCase))
                     {
-                        inLetters = false;
-                        if (char.IsDigit(ch)) rowIndex = rowIndex * 10 + (ch - '0');
+                        dateCol = cell.Key;
+                        headerRow = row.Key;
+                    }
+                    else if (cell.Value.Contains("Tonnes", StringComparison.OrdinalIgnoreCase))
+                    {
+                        tonnesCol = cell.Key;
                     }
                 }
-                var type = (string?)cell.Attribute("t");
-                string text;
-                if (string.Equals(type, "s", StringComparison.OrdinalIgnoreCase))
+                if (dateCol >= 0 && tonnesCol >= 0)
                 {
-                    var v = cell.Element(ns + "v")?.Value;
-                    if (!int.TryParse(v, out var index) || index < 0 || index >= sharedStrings.Count) continue;
-                    text = sharedStrings[index];
+                    headerRow = row.Key;
+                    break;
                 }
-                else if (string.Equals(type, "inlineStr", StringComparison.OrdinalIgnoreCase))
+            }
+            if (dateCol < 0 || tonnesCol < 0) continue;
+            foreach (var row in rows.Where(r => r.Key > headerRow).OrderBy(r => r.Key))
+            {
+                if (!row.Value.TryGetValue(dateCol, out var dateText) ||
+                    !row.Value.TryGetValue(tonnesCol, out var tonnesText)) continue;
+                var cleanDate = dateText.Trim();
+                if (!DateTime.TryParseExact(cleanDate, "d-MMM-yyyy", CultureInfo.GetCultureInfo("en-US"),
+                        DateTimeStyles.None, out var date))
                 {
-                    text = string.Concat(cell.Descendants(ns + "t").Select(t => t.Value));
+                    if (!DateTime.TryParse(cleanDate, CultureInfo.GetCultureInfo("en-US"),
+                            DateTimeStyles.None, out date)) continue;
                 }
+                if (!double.TryParse(tonnesText.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var tonnes)) continue;
+                if (double.IsNaN(tonnes) || double.IsInfinity(tonnes) || tonnes <= 0) continue;
+                result.Add((date.Date, tonnes));
+            }
+            if (result.Count > 0) break;
+        }
+        return result
+            .GroupBy(x => x.Date)
+            .Select(g => g.OrderBy(x => x.Date).Last())
+            .OrderBy(x => x.Date)
+            .ToList();
+    }
+
+    private static List<string> ReadSharedStrings(ZipArchive archive)
+    {
+        var sharedStrings = new List<string>();
+        var sharedEntry = archive.GetEntry("xl/sharedStrings.xml");
+        if (sharedEntry is null) return sharedStrings;
+        using var stream = sharedEntry.Open();
+        var sharedDoc = XDocument.Load(stream);
+        XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        foreach (var si in sharedDoc.Descendants(ns + "si"))
+            sharedStrings.Add(string.Concat(si.Descendants(ns + "t").Select(t => t.Value)));
+        return sharedStrings;
+    }
+
+    private static Dictionary<int, Dictionary<int, string>> ReadSheetRows(
+        XDocument doc, XNamespace ns, List<string> sharedStrings)
+    {
+        var rows = new Dictionary<int, Dictionary<int, string>>();
+        foreach (var cell in doc.Descendants(ns + "c"))
+        {
+            var reference = (string?)cell.Attribute("r");
+            if (string.IsNullOrEmpty(reference)) continue;
+            var rowIndex = 0;
+            var colIndex = 0;
+            var inLetters = true;
+            foreach (var ch in reference)
+            {
+                if (char.IsLetter(ch) && inLetters)
+                    colIndex = colIndex * 26 + (char.ToUpperInvariant(ch) - 'A' + 1);
                 else
                 {
-                    text = cell.Element(ns + "v")?.Value ?? "";
+                    inLetters = false;
+                    if (char.IsDigit(ch)) rowIndex = rowIndex * 10 + (ch - '0');
                 }
-                if (string.IsNullOrEmpty(text)) continue;
-                if (!rows.TryGetValue(rowIndex, out var cells))
-                {
-                    cells = [];
-                    rows[rowIndex] = cells;
-                }
-                cells.Add((colIndex, text));
             }
-            List<(int Col, string Text)>? best = null;
-            foreach (var cells in rows.Values)
+            var type = (string?)cell.Attribute("t");
+            string text;
+            if (string.Equals(type, "s", StringComparison.OrdinalIgnoreCase))
             {
-                var goldCells = cells.Where(c => c.Text.Contains("万盎司", StringComparison.Ordinal)).ToList();
-                if (goldCells.Count >= 2 && (best is null || goldCells.Count > best.Count))
-                    best = goldCells;
+                var v = cell.Element(ns + "v")?.Value;
+                if (!int.TryParse(v, out var index) || index < 0 || index >= sharedStrings.Count) continue;
+                text = sharedStrings[index];
             }
-            if (best is null) continue;
-            var raw = new List<double>();
-            foreach (var cell in best.OrderBy(c => c.Col))
+            else if (string.Equals(type, "inlineStr", StringComparison.OrdinalIgnoreCase))
             {
-                var match = Regex.Match(cell.Text, @"(\d[\d,]*)\s*万盎司");
-                if (!match.Success) continue;
-                if (!double.TryParse(match.Groups[1].Value.Replace(",", ""), NumberStyles.Float,
-                        CultureInfo.InvariantCulture, out var value)) continue;
-                raw.Add(value);
+                text = string.Concat(cell.Descendants(ns + "t").Select(t => t.Value));
             }
-            if (raw.Count < 2) continue;
-            var monthly = new List<double>();
-            for (var i = 0; i + 1 < raw.Count; i += 2) monthly.Add(raw[i]);
-            if (monthly.Count > 0) return monthly;
+            else
+            {
+                text = cell.Element(ns + "v")?.Value ?? "";
+            }
+            if (string.IsNullOrEmpty(text)) continue;
+            if (!rows.TryGetValue(rowIndex, out var columns))
+            {
+                columns = [];
+                rows[rowIndex] = columns;
+            }
+            columns[colIndex] = text;
         }
-        return [];
+        return rows;
+    }
+
+    // ------------------------------------------------- CFTC 黄金投机净多头 ---
+    public async Task<List<GoldIndicatorPoint>> GetCftcGoldNetLongAsync(CancellationToken ct = default)
+    {
+        var html = await GetStringAsync(TradingsterCftcUrl, "https://www.tradingster.com/", ct);
+        var points = ParseTradingsterCftc(html);
+        if (points.Count == 0)
+            throw new InvalidOperationException("CFTC 黄金持仓（COMEX 088691）数据没有返回可用数据。");
+        return points;
+    }
+
+    /// <summary>
+    /// Parse Tradingster's COMEX gold legacy futures COT page: the embedded dataNet
+    /// array carries weekly non-commercial net positions (contracts).
+    /// </summary>
+    public static List<GoldIndicatorPoint> ParseTradingsterCftc(string html)
+    {
+        var result = new List<GoldIndicatorPoint>();
+        if (string.IsNullOrWhiteSpace(html)) return result;
+        var block = Regex.Match(html, @"var\s+dataNet\s*=\s*\[(.*?)\];", RegexOptions.Singleline);
+        if (!block.Success) return result;
+        var pattern = new Regex(
+            @"date:\s*new Date\('(?<date>\d{4}-\d{2}-\d{2})'\),\s*Commercial:\s*-?\d+(?:\.\d+)?,\s*NonCommercial:\s*(?<net>-?\d+(?:\.\d+)?)",
+            RegexOptions.CultureInvariant);
+        foreach (Match match in pattern.Matches(block.Groups[1].Value))
+        {
+            if (!DateTime.TryParseExact(match.Groups["date"].Value, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out var date)) continue;
+            if (!double.TryParse(match.Groups["net"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var net)) continue;
+            if (double.IsNaN(net) || double.IsInfinity(net)) continue;
+            result.Add(new GoldIndicatorPoint(date.Date, net));
+        }
+        return result
+            .GroupBy(x => x.Date.Date)
+            .Select(g => g.OrderBy(x => x.Date).Last())
+            .OrderBy(x => x.Date)
+            .ToList();
     }
 
     // ------------------------------------------------------------------ HTTP ---
     private async Task<string> GetStringAsync(string url, string? referer, CancellationToken ct)
     {
         using var response = await SendAsync(url, referer, ct);
-        return await response.Content.ReadAsStringAsync(ct);
+        var bytes = await response.Content.ReadAsByteArrayAsync(ct);
+        var charset = response.Content.Headers.ContentType?.CharSet?.Trim().Trim('"');
+        if (!string.IsNullOrEmpty(charset))
+        {
+            try
+            {
+                Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+                return Encoding.GetEncoding(charset).GetString(bytes);
+            }
+            catch (ArgumentException)
+            {
+                // Unknown charset name — fall through to UTF-8.
+            }
+            catch (NotSupportedException)
+            {
+                // Charset not available in this runtime — fall through to UTF-8.
+            }
+        }
+        return Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF');
     }
 
     private async Task<byte[]> GetBytesAsync(string url, string? referer, CancellationToken ct)

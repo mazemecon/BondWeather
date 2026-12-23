@@ -1,4 +1,89 @@
-# 验收记录 · BondWeather v1.18.0
+# 验收记录 · BondWeather v1.19.0
+
+验收时间：2026-12-23（北京时间 14:22–14:23，盘中）  
+验收构建：`dist\BondWeather.exe`，63,401,277 字节  
+SHA-256：`6B743C2F00665708B38DBE1F3E6825B255E3D9E008EE615E08BA78C918F3CBB1`  
+环境：Windows x64，.NET 9 SDK 9.0.302；WPF Release 自包含单文件发布。
+
+## v1.19.0 本轮需求验收（金价走势切沪金 · 金铜比改金银比 · 三层十一项黄金估值模型）
+
+| 本次指令 | 实现与验证 |
+| --- | --- |
+| 1. 金价走势加上一个切换按钮，可以切换国内的沪金价格 2. 金铜比改成金银比 3. 我重新设计了一个模型，请按新模型修改黄金估值和金价温度计，但尽量不改变排版，数据来源可自定只要准确 | ① **金价市场切换**：金价走势区块头部右侧新增“金价市场” chips——`现货黄金 XAU`（默认）/ `沪金主连 AU`（`SelectPriceMarketCommand`，`PriceMarketOptions`，`GroupName="GoldPriceMarket"`）。切换后价格单位（美元/盎司 ↔ 元/克）、来源说明、徽章、页头快照与走势图同步切换，区间 chips（分时 / 近1月 … 全部）沿用。主源新浪财经：现货黄金 `GlobalFuturesService.getGlobalFuturesDailyKLine/getGlobalFuturesMinLine?symbol=XAU`（分时 07:00 起），沪金主连 `InnerFuturesNewService.getDailyKLine/getMinLine?symbol=AU0`（分时 21:00 夜盘起）；东方财富 `122.XAU` / `113.aum` 保留为回退。实测（14:22–14:23）：现货黄金 `3,593.62 美元/盎司`、`-5.70 / -0.16%`、分时 440 点（07:00–14:19，昨收 3,599.32）、`badge='实时 · 现货黄金'`、`source='新浪财经 · 现货黄金 XAU/USD（美元/盎司）'`；区间 近1月 23 点（2026-11-23 至 2026-12-23，3,635.23 → 3,591.57）、近1年 259 点（2025-12-23 起，4,484.54 起）、近10年 2,591 点（2016-12-23 起，1,135.08 起）、全部 5,185 点（2006-12-25 起，620.75 起）；切到沪金主连 `777.86 元/克`、`-0.46 / -0.06%`、分时 505 点（21:00–14:07，昨收 778.32）、`badge='实时 · 沪金主连'`、`source='新浪财经 · 沪金主连 AU0（元/克）'`、`snapshot='沪金主连  777.86 元/克  -0.06%'`，区间 近1月 22 个交易日（2026-11-23 至 2026-12-22）、近1年 243 个交易日（2025-12-22 至 2026-12-22）；切回现货黄金恢复 440 点与昨收 3,599.32。② **金铜比 → 金银比**：指标键 `gold_copper_ratio` 与 COMEX 铜输入整体移除，新增 `gold_silver_ratio` = 现货黄金 ÷ 现货白银（新浪 `XAG` 日线，回退东方财富 `122.XAG`），权重 5%、越高越热。实测金银比 `87.35`、近10年分位 80%、热度 80°、贡献 4.0°（样本 2,591）。③ **三层十一项模型**：权重与方向按用户模型落地（见下表），总权重 100%；实测 11/11 项可用，综合 **42.4°「中性」**（`黄金估值综合温度 42.4° · 中性（11/11 项指标可用）`、`金价中性 · 估值均衡`），历史温度 2,334 点（2017-12-19 43.1° → 2026-12-23 42.4°，末点 = 当前温度）。界面保持原三区块排版，估值卡仍为 3 列网格（11 张），弹窗结构不变。 |
+| 排版约束 | 页面仍为 金价走势 / 黄金估值 / 金价温度计 三区块；估值 11 张指标卡沿用 3 列 `UniformGrid`（4 行，末行 2 张）；详情弹窗、历史温度走势、寒冷刻度滑块结构不变；仅金价走势头部右列宽度固定为 290px 并在底部新增一行“金价市场” chips。窄屏 1240×820 下 `valuationRows=11/11; temp='42.4°'; historyPoints=2334; coldThreshold='40°'`，无重叠截断（`13-narrow-gold*.png`）。 |
+
+**三层十一项权重、方向与数据源（v1.19.0）**
+
+| 层 | 指标（键） | 权重 | 方向 | 数据源与频率 |
+| --- | --- | --- | --- | --- |
+| 第一层 黄金宏观定价环境（50%） | 美债 10 年期实际利率（`real_yield`） | 25% | 越低越热（100 − 分位） | 美国财政部 Daily Treasury Real Yield Curve（`10 YR`，2003 年起按年 CSV）；日频 |
+| | 美元指数（`dollar_index`） | 15% | 越低越热（100 − 分位） | 美联储 H.10 名义广义美元指数（`FX="BRD"`、`JRXWTFB_N.B`，与 FRED DTWEXBGS 同源，1997-01=100）；日频 |
+| | 金油比（`gold_oil_ratio`） | 10% | 越高越热（分位） | 现货黄金 ÷ WTI 原油（新浪 `XAU` / `CL`）；日频 |
+| 第二层 黄金需求与避险环境（30%） | 全球央行净购金（`central_bank_buying`） | 12% | 越高越热（分位） | 世界黄金协会 WGC 季度需求（Central banks，吨，2010Q1 起）；季频 |
+| | 全球地缘政治风险 GPR（`geopolitical_risk`） | 8% | 越高越热（分位） | Caldara & Iacoviello GPR 月度导出表（1985-01 起）；月频 |
+| | 美国 EPU（`us_epu`） | 5% | 越高越热（分位） | PolicyUncertainty.com 美国 EPU 月度 CSV（1900-01 起）；月频 |
+| | 金银比（`gold_silver_ratio`） | 5% | 越高越热（分位） | 现货黄金 ÷ 现货白银（新浪 `XAU` / `XAG`）；日频 |
+| 第三层 黄金市场估值与交易状态（20%） | 黄金实际价格分位（`real_gold_price`） | 7% | 越高越热（分位） | 月末现货黄金 ÷ IMF 美国 CPI（2010=100）× 100；月频 |
+| | 黄金 ETF 资金流（`etf_flow`） | 5% | 越高越热（分位） | SPDR Gold Shares（GLD）月度持仓变化（吨，剔除当月未完结月）；月频 |
+| | CFTC 投机净多头（`cftc_net_long`） | 4% | 越高越热（分位） | CFTC COT COMEX 黄金（代码 088691）NonCommercial 净头寸，Tradingster 整理；周频 |
+| | 长期趋势偏离度（`trend_deviation`） | 4% | 越高越热（分位） | 现货黄金日线相对 3 年移动均线偏离（%）；日频 |
+
+**实测读数（2026-12-23 14:23，现货黄金 3,593.62 美元/盎司）**
+
+| 指标 | 最新值 | 最新观测 | 近10年分位 | 热度 | 有效权重 | 贡献 | 窗口样本 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 美债10年期实际利率 | 2.86% | 2026-12-22 | 99% | 1° | 25% | 0.2° | 2,499 交易日 |
+| 美元指数 | 125.88 | 2026-12-18 | 95% | 5° | 15% | 0.8° | 2,495 交易日 |
+| 金油比 | 42.83 | 2026-12-23 | 76% | 76° | 10% | 7.6° | 2,586 交易日 |
+| 全球央行净购金 | +321.2 吨 | 2026-09 | 89% | 89° | 12% | 10.7° | 41 季 |
+| 全球地缘政治风险 | 119.0 | 2026-11 | 59% | 59° | 8% | 4.7° | 121 月 |
+| 美国 EPU | 236.4 | 2026-11 | 73% | 73° | 5% | 3.7° | 121 月 |
+| 金银比 | 87.35 | 2026-12-23 | 80% | 80° | 5% | 4.0° | 2,591 交易日 |
+| 黄金实际价格分位 | 2353.29 | 2026-11 | 89% | 89° | 7% | 6.2° | 120 月 |
+| 黄金 ETF 资金流 | -9.2 吨 | 2026-11 | 38% | 38° | 5% | 1.9° | 121 月 |
+| CFTC 投机净多头 | +168,557 手 | 2026-12-16 | 37% | 37° | 4% | 1.5° | 521 周 |
+| 长期趋势偏离度 | +5.9% | 2026-12-23 | 30% | 30° | 4% | 1.2° | 2,591 交易日 |
+
+- 综合温度 = Σ(有效权重 × 热度) = **42.4°「中性」**（分项贡献合计 42.3°，四舍五入差 0.1°）。
+- 历史温度走势：`historyPoints=2334`，`historyRange='2017-12 至 2026-12  ·  2,334 个交易日'`，首点 2017-12-19 43.1°，末点 2026-12-23 42.4°（`matchesCurrent=True`）；`historyStats='区间最高 74.0°（2019-08-30）  ·  最低 27.2°（2022-06-14）  ·  均值 51.6°'`；观察区间 近5年 `1293` 点（`区间最高 62.2°（2021-12-30）  ·  最低 27.2°（2022-06-14）  ·  均值 48.3°`）/ 近10年 `2334` / 全部 `2334`（全部可得历史即 10 年窗口起点）。
+- 详情弹窗：美债实际利率 `role='宏观定价 · 越低越热（反向计分 100 − 分位）'`、`window='近 10 年窗口（2016-12-22 起）：最低 -1.19%  ·  中位 0.79%  ·  最高 2.95%  ·  样本 2,499 个交易日'`、观察区间 近1年 251 / 近3年 748 / 近5年 1,249 / 近10年 2,499 / 全部 5,997（2003-01 起），`metricCharts=1`；美国 EPU 窗口 121 个月（最低 76.8 · 中位 179.3 · 最高 724.9）、全部 1,523 个月（1900-01 起）；全球央行净购金窗口 41 季（最低 -10.6 吨 · 中位 +158.57 吨 · 最高 +456.91 吨）、全部 67 季（2010-03 起）。
+- 寒冷刻度滑块：`coldThreshold 40° → 30°`：`viaSlider=True; slider=30; gaugeThreshold=30; tempCharts=1; chartThresholds='30'`，恢复 `40°`。
+
+### 实现要点（v1.19.0）
+
+- **Core 数据层（`GoldDataClient.cs` 重写）**：主源改为新浪财经公开期货行情（日线 `getGlobalFuturesDailyKLine` / `getDailyKLine`，分时 `getGlobalFuturesMinLine` / `getMinLine`，JSONP 解析 `ParseSinaDaily / ParseSinaGlobalMinLine / ParseSinaInnerMinLine`，夜盘 21:00 归属前一自然日），东方财富 `kline` / `trends2` 保留为回退；美元指数主源改为美联储 H.10 ZIP + XML 流式解析（`ParseFedH10BroadDollar`，仅取 `FX=BRD` 且 `SERIES_NAME=JRXWTFB_N.B`）；新增 WGC 季度央行购金（`ParseWgcCentralBankDemand`，Supply & Demand 页面 endpoint + fsapi v11 JSON）、GPR 月度 Excel（`ParseGprWorkbook`，ExcelDataReader 3.7.0）、IMF 美国 CPI SDMX XML（`ParseUsCpiXml`）、SPDR GLD 历史持仓 xlsx（`ParseSpdrGldMonthlyFlows`，月度净流并剔除未完结月）、Tradingster 周度 CFTC 净多（`ParseTradingsterCftc`，内嵌 `dataNet` 正则）；`GetStringAsync` 改按响应字节与 `charset` 解码（新浪 `gbk`）。`BondWeather.Core.csproj` 新增 `ExcelDataReader 3.7.0`。
+- **Core 模型与算法**：`GoldModels.cs` 增加 `ShanghaiGoldDaily / ShanghaiIntraday / ShanghaiIntradayPreClose`、`Silver / GeopoliticalRisk / UsCpi / EtfFlow / CftcNetLong`，移除 `GoldCopper` 等旧字段，`GoldIndicatorKeys` 重排为 11 键；`GoldValuationAnalytics.cs` 重写为三层十一项（权重常量合计 1.0；`enum GoldFrequency { Daily, Weekly, Monthly, Quarterly }`；最少样本 250 / 52 / 60 / 20；陈旧容忍 14 / 16 / 90 / 130 天；10 年滚动窗口 mid-rank 分位；缺失项按有效权重重归一化；`BuildRealGoldPrice` 月末金价 ÷ 当月 CPI × 100；`BuildTrendDeviation` 相对 3 年滚动均线偏离；`BuildHistory` 用 Fenwick 树逐金价日线回溯，11 项齐备后开始）。
+- **App 会话与 ViewModel**：`GoldSession`（`TotalInputSources=14`，`RefreshInputsCoreAsync` 并发 12 路，`RefreshRealtimeCoreAsync` 返回 `(Spot, Shanghai)` 分时刷新）；`GoldViewModel` 新增 `MarketXau / MarketShfe`、`PriceMarketOptions / SelectPriceMarketCommand`、`PriceUnitText`、11 项 `Catalog`（三层 kind、方向、来源提示）、`FrequencyOf`、`FormatValue`（CFTC 手数格式化为 `+168,557 手`）、历史温度/估值说明文案与 `BuildInputKey` 11 路。
+- **界面**：`GoldView.xaml` 金价走势头部右列固定 290px 并新增“金价市场” chips（`ChipRadioStyle`，`GroupName="GoldPriceMarket"`），价格单位绑定 `PriceUnitText`，说明/徽章/估值说明文案更新；三个区块、估值 3 列网格、弹窗与温度计结构不变。
+- **QA 脚本**：`ScreenshotRunner` 新增 `LogGoldPrice`，`CaptureGoldAsync` 增加沪金切换（`SelectPriceMarketCommand.Execute("shfe")` → `14-gold-shanghai.png`、近1月/近1年 → `14-gold-shanghai-1y.png`、切回现货）与 11 项估值/温度计日志；`CaptureNarrowGoldAsync` 同步记录 11 项读数。
+- **版本**：`1.19.0` / FileVersion `1.19.0.0`（`BondWeather.App.csproj`、`build.ps1`、`MainWindow.xaml` 侧栏版本行同步）。
+- **测试**：`tests/BondWeather.Core.Tests/GoldTests.cs` 重写并扩充为 10 项黄金测试（新浪日线/分时（含沪金夜盘）、美联储 H.10、WGC、IMF CPI、GPR 空输入、SPDR 持仓→月度净流、Tradingster CFTC、11 项权重/方向/合成温度/历史末点、缺失重归一化）；`dotnet test` **85 通过 / 0 失败 / 0 跳过**。
+
+### 最终构建验收（v1.19.0）
+
+| 检查 | 结果 |
+| --- | --- |
+| `dotnet test`（核心库） | **85 通过 / 0 失败 / 0 跳过**（原 75 项 + 黄金测试 10 项） |
+| 构建 | `build.ps1` 发布成功：`dist\BondWeather.exe` **63,401,277 字节**，SHA-256 `6B743C2F00665708B38DBE1F3E6825B255E3D9E008EE615E08BA78C918F3CBB1`。**说明**：最终构建为修改源码后的增量构建，未做“删除 bin/obj 后连续两次干净构建”的哈希一致性复核（此前中间构建大小为 63,401,229 / 63,401,276 字节，哈希不同，已被最终构建覆盖）；如需校验可删除 `src`、`tests` 下 `bin/obj` 后重跑 `build.ps1`。 |
+| `--screenshots` 自动验收（最终 exe，`artifacts\qa_v1190c`，14:22–14:23） | 退出码 **0**；`runner.log` 253 行，非空 `error` 记录 0 条；输出 79 个文件（77 张 PNG + `runner.log` + `qa-drawdown.csv`）；`docs/screenshots` 共 88 张（本次刷新/新增 77 张，新增 `14-gold-shanghai.png`、`14-gold-shanghai-1y.png`） |
+| 金价走势（现货黄金） | `market='现货黄金 XAU'; marketOptions='现货黄金 XAU*,沪金主连 AU'; unit='美元/盎司'; text='3,593.62'; change='-5.70  -0.16%'; range='分时 · 07:00–14:19 · 440 个点'; baseline=3599.32; source='新浪财经 · 现货黄金 XAU/USD（美元/盎司）'; badge='实时 · 现货黄金'`；近1月 23 / 近1年 259 / 近10年 2,591 / 全部 5,185 点，切回分时恢复 |
+| 金价走势（沪金主连） | `market='沪金主连 AU'; unit='元/克'; text='777.86'; change='-0.46  -0.06%'; range='分时 · 21:00–14:07 · 505 个点'; baseline=778.32; source='新浪财经 · 沪金主连 AU0（元/克）'; badge='实时 · 沪金主连'; snapshot='沪金主连  777.86 元/克  -0.06%'`；近1月 22 交易日、近1年 243 交易日；切回现货恢复 440 点 |
+| 黄金估值 | `verdict='黄金估值综合温度 42.4° · 中性（11/11 项指标可用）'; date='估值数据截至 2026-12-23'; rows=11; available=11/11`；各指标值与分位/热度见上表；弹窗 3 类（实际利率、EPU、央行购金）正常，`metricCharts=1` |
+| 金价温度计 | `score='42.4°'; zone='中性'; verdict='金价中性 · 估值均衡'; components=11; historyPoints=2334; historyRange='2017-12 至 2026-12  ·  2,334 个交易日'; coldThreshold='40°'`；历史末点 = 当前温度；观察区间 近5年 1,293 / 近10年 2,334 / 全部 2,334 |
+| 刷新 | `done=True; badge='实时 · 现货黄金'; price='3,590.75'; range='分时 · 07:00–14:06 · 427 个点'; valuationRows=11/11; temp='42.4°'; historyPoints=2334; error=''; notice=''` |
+| 窄屏 1240×820 | 黄金页、估值详情弹窗、温度计与历史温度图完整显示（`13-narrow-gold*.png`）；`valuationRows=11/11; temp='42.4°'; historyPoints=2334; coldThreshold='40°'` |
+| 回归 | 债券页：债市温度计 82.8°（过热 · 高估），股债性价比 6.11%（近10年分位 85%，股票性价比高）；红利页：估值数据截至 2026-12-22，综合温度 78.3°（偏热 · 高估），中证红利低波估值弹窗 72.3°（六项指标完整），刷新 `withData=6/6; live=6/6`，提示“有 4 只红利指数未更新成功，已保留最近一次可用数据”（中证接口限流，不影响估值与温度） |
+
+### 已知说明（v1.19.0）
+
+- 新浪财经为公开期货行情转发接口（现货黄金 XAU、沪金主连 AU0、WTI、现货白银），非交易所直连；分时仅覆盖当前交易时段（现货 07:00 起、沪金夜盘 21:00 起，北京时间），非交易时段展示最近一次数据。东方财富 `122.XAU` / `113.aum` 仅作回退，本轮验收沙箱下东方财富多次返回 `HTTP=000`，故以新浪为主源。
+- 美元指数取美联储 H.10 名义广义美元指数（`JRXWTFB_N.B`，与 FRED DTWEXBGS 同源），日频；最新值可能有 2–5 个交易日发布滞后（本次 2026-12-18）。
+- 全球央行净购金为 WGC 季度需求口径（吨，当季全部央行净买入），较月度储备数据有发布滞后；GPR、EPU、IMF CPI、GLD 持仓均为月频；CFTC 为周频（每周五发布上周二数据，本次 2026-12-16）；各频率有独立最少样本与陈旧容忍（日 250 / 14 天、周 52 / 16 天、月 60 / 90 天、季 20 / 130 天）。
+- 综合温度与分项热度为按公开历史分位的相对估值指标，权重按用户设计的模型固定，不构成黄金价格预测或投资建议。
+
+---
+
+# 历史验收记录 · v1.18.0
 
 验收时间：2026-12-23（北京时间 10:55–10:58，盘中）  
 验收构建：`dist\BondWeather.exe`，63,308,843 字节  
