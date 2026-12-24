@@ -1,9 +1,90 @@
-# 验收记录 · BondWeather v1.22.0
+# 验收记录 · BondWeather v1.23.0
+
+验收时间：2026-12-24（北京时间 10:29–10:30，盘中，估值数据截至 2026-12-23）
+验收构建：`dist\BondWeather.exe`，63,403,617 字节
+SHA-256：`699F382CE7284B7A81A73379BC128B9F46323C59AB0A1833BB1D9EE05BAC5AC8`
+环境：Windows x64，.NET 9 SDK 9.0.302；WPF Release 自包含单文件发布。
+
+## v1.23.0 本轮需求验收（红利估值与红利温度计改为黄金同款 UI）
+
+| 本次指令 | 实现与验证 |
+| --- | --- |
+| 1. 红利的估值板块参考黄金估值同款 UI 设计 | `DividendView.xaml` 估值区块由“六只指数 × 七列”宽表重写为黄金同款：3 列 `UniformGrid` `ClickableCardButtonStyle` 指标卡（Border `#FBFCFA`/`#E8EFEA`、Padding `13,10,13,9`、Margin `0,0,12,12`；卡内 Role 标签 `#F1F5F0` 9 号 `#5F7A62`、Name 13.5 SemiBold、大号值 21 Bold、分位标签 `#F3F7F4` 10 号 SemiBold `Accent`、热度 10.5、`HeatBar` 高 6px、Hint 10 号、Note 与“历史曲线 ›”）；上方 verdict 条（绿点 `#5F7D45` + `ValuationVerdictText` 12.5 SemiBold + 右侧 `ValuationDateText`），底部 `ValuationSourceText` / `ValuationFetchText`；空态“红利估值暂不可用”+ 原因；说明文本 `ValuationNote` 同步为七项权重与排列顺序。点击指标卡打开黄金同款指标详情弹窗（见第 4 行）。 |
+| 2. 估值板块一次只显示一个指数的信息 | `DividendViewModel` 移除 `DividendValuationRowUi / ValuationRows`，新增 `DividendValuationIndicatorUi`（`Key / Name / Role / ValueText / PercentileText / HeatText / HeatScore / Note / Hint / Accent / HasValue`）、`DividendValuationDetailUi`；`ValuationIndicators` 一次只承载所选指数（默认中证红利低波 H30269）的 7 张指标卡，按权重从高到低：估值位置 20% → 股息率 20% → 股债利差 20% → 年线偏离率 15% → PE 10% → PB 10% → ROE 5%；无 ROE 的 SPCLLHCP、HSSCSOY 显示 6 张可用卡并注明“6/7 项指标可用，无 ROE 按其余六项归一化”，ROE 卡显示“— / 样本不足”（`HasValue=False`）。实测默认 `indicators=7`、`verdict='中证红利低波（H30269）综合温度 73.2° · 偏热 · 高估（7/7 项指标可用）'`，切到 `spcllhcp` 显示 6 张卡 + ROE 占位（`12-dividend-valuation-spcllhcp.png`）。 |
+| 3. 可以在估值板块右上角切换不同指数 | 估值区块头部右列新增“切换估值指数” chips：`ValuationIndexOptions`（6 只：中证红利低波 H30269 / 东证红利低波 931446 / 红利低波100 930955 / 标普红利低波50 SPCLLHCP / 中证A500红利低波 932422 / 恒生港股通央企红利 HSSCSOY，`WrapPanel` 右对齐），`ChipRadioStyle`、`GroupName="DividendValuationIndex"`、`IsChecked="{Binding IsSelected, Mode=OneWay}"`、`SelectValuationIndexCommand`（参数 `Key`）；切换后 `ValuationIndicators`、`ValuationVerdictText`、`ValuationDateText`、`ValuationNote` 同步刷新，并关闭已打开的旧指标弹窗（清空 `ValuationDetail`）。实测 `valuationChips=6`；`SelectValuationIndexCommand("spcllhcp")` → 93.9°「过热 · 极度高估」、6/7 项；`SelectValuationIndexCommand("hsscsoy")` → 79.1°「偏热 · 高估」、6/7 项；切回 `h30269` 恢复 73.2°、7/7 项。 |
+| 4. 红利估值指标详情弹窗（黄金同款） | 新增 `ValuationDetail` 弹窗（`IsValuationDetailOpen`，`Panel.ZIndex=25` 遮罩 `#99112632`，Border MaxWidth 1000，Padding `22,15,20,13`）：头部指数名称 20 Bold + Role 标签 + `IndexLine`（指数 · 市场 · 最新观测日），右侧圆角 pill（最新值 16 Bold `Accent` + `PercentileText` + `HeatText`）与「关闭」`OutlineButtonStyle`（`CloseValuationDetailCommand` 同时清空 `IsValuationDetailOpen`、`_valuationDetailKey`、`ValuationDetail`）；第二行 `WindowText`（固定近 10 年窗口最低 / 中位 / 最高 / 样本，不随观察区间变化）+ 右“观察区间” chips（`ValuationDetailRangeOptions`：近1年 / 近3年 / 近5年 / 近10年 / 全部，默认全部，`GroupName="DividendValuationDetailRange"`，`SelectValuationDetailRangeCommand`）；`ChartKind.Metric` 曲线（高 300px、无纵轴数字）+ 空态 `ChartMessage`；`RangeText` / `StatsText`（区间最高 / 最低 / 均值）+ 右提示；`Footnote`（含“热度 xx° × 有效权重 xx% = 对指数温度的贡献 xx°”）。实测 H30269 估值位置：Role「估值水平 · 正向计分（值越高温度越高：热度 = 分位）」、79%、「近10年分位 79%」、「热度 79°」、窗口 4.59 / 7.00 / 14.29 / 2,428 交易日；观察区间 全部 3,164（2013-12-19 起，均值 7.48）/ 近1年 243（2025-12-23 至 2026-12-23，最高 9.60（2026-11-20）/ 最低 7.59 / 均值 8.52）/ 近3年 726（2023-12-25 起，最低 5.49 / 均值 7.67）/ 近5年 1,212（2021-12-23 起，最低 4.59 / 均值 6.74）/ 近10年 2,428（2016-12-23 起，最高 14.29（2018-01-23）/ 最低 4.59（2022-11-03）/ 均值 7.59）；ROE 弹窗：Role「盈利质量 · 反向计分（值越高温度越低：热度 = 100 − 分位）」、8.99%、「近10年分位 2%」、「热度 98°」、窗口 8.99% / 10.42% / 14.40% / 41 报告期、区间 41 报告期（2016-09 至 2026-09）、贡献 4.9°；`spcllhcp` 下打开 `roe` 被拒绝（`spcllhcp-roe open=False; detail=null`）。 |
+| 5. 红利温度计板块也参考黄金同款 UI | 温度计区块重写为黄金同款：verdict 横幅（`TemperatureZoneBrush` 背景圆角 15、左侧大号 verdict 25 Bold 白 + comment、右侧温度分数 32 Bold + `TemperatureScoreLabel`）；左 360px 仪表盘 Border（`ThermometerGauge Height=258`、0° 冰点 / 100° 过热标注、寒冷刻度线滑块 0–100 `IsSnapToTickEnabled` 绑定 `ColdThreshold` + 说明）；右分项组件列表 `ItemsControl TemperatureComponents`（`#FAFCFA`/`#E8EFEB`，Name 12.5 + Role 右对齐、值 19 Bold + 分位、热度、贡献、`HeatBar`、Hint）与空态；下方 `DividendTemperatureHistoryBlock`（标题「历史温度走势」+ 色条 + 副标题、右“观察区间” chips、`TimeSeriesChart Kind="Temperature" Height="228"`、`TemperatureHistoryRangeText` / `TemperatureHistoryStats`，`TemperatureHistoryRangeOptions`：近5年 / 近10年 / 全部，默认近10年）与 `TemperatureSourceLine`。实测「综合」`score='80.2°'; zone='过热 · 极度高估'; verdict='红利过热 · 极度高估'; scoreLabel='当前红利温度'; badge='指标加权 · 实时估值'; components=6`（六只指数各 16.7%：73.2 / 83.8 / 74.6 / 93.9 / 76.5 / 79.1°，贡献 12.2 / 14.0 / 12.4 / 15.6 / 12.8 / 13.2°）；历史 2,800 点（2016-12 至 2026-12，最高 95.3°（2017-04-13）· 最低 7.3°（2022-10-31）· 均值 49.9°），近5年 1,569 点（最高 86.8°（2025-11-12）· 均值 53.8°），全部 3,535 点（2013-12 至 2026-12，最高 99.1°（2015-06-08）· 均值 52.7°）；寒冷刻度滑块 30° → `coldThreshold changed='30°'; value=30; viaSlider=True; slider=30; chartThresholds='30'` → 恢复 40°。 |
+| 6. 红利温度计右上角切换不同指数 | 温度计区块头部右列新增“切换温度计指数” chips：`TemperatureIndexOptions`（7 个：**综合** `composite` + 六只单指数，`GroupName="DividendTemperatureIndex"`，`SelectTemperatureIndexCommand`）；选「综合」时 `TemperatureComponents` 为六只指数的等权分项（名称 / 档位、当前温度、热度、权重 16.7%、贡献、说明），`TemperatureHistoryPoints` 来自 `DividendValuationAnalytics.BuildCompositeHistory`（日期并集，逐日用各指数 `Date ≤ 当日` 的最新温度按 `AvailableWeight` 加权平均）；选单指数时为该指数的七项（无 ROE 为六项）指标组件与逐日回溯历史，verdict / 仪表盘 / 分数标签（`当前指数温度`）同步切换，空态 `TemperatureEmptyText`。实测 `temperatureChips=7`；切 H30269 → 73.2°「偏热 · 高估」、`verdict='中证红利低波 偏热 · 高估'`、7 分项（贡献 15.8 / 11.7 / 15.8 / 8.4 / 10.0 / 6.6 / 4.9°）、历史 2,443 点（最高 96.4°（2017-06-27）· 最低 8.8° · 均值 47.8°）；SPCLLHCP → 93.9°、6 分项、历史 1,595 点（2021-11 起，最高 99.0° / 最低 3.2° / 均值 70.3°）；HSSCSOY → 79.1°、6 分项、历史 870 点（2023-06 起，最高 99.9°（2025-11-12）/ 最低 5.9° / 均值 76.2°）；切回「综合」恢复 80.2° 与 2,800 点。 |
+| 7. 未改权重 / 算法 | `DividendValuationAnalytics` 七项基准权重 20 / 20 / 20 / 15 / 10 / 10 / 5（合计 100%）、方向与热度换算、借用权重 ≥ 40 才出温度、无 ROE 指数去掉 ROE 按 95 归一化（六项有效权重 20→21%、15→16%、10→11%）等口径全部不变；改动仅限：`DividendIndicatorStats` 增加 `WindowMin / WindowMax`；`ComponentCatalog` 顺序改为权重降序（估值位置 / 股息率 / 股债利差 / 年线偏离率 / PE / PB / ROE）；新增 `BuildCompositeHistory` 综合历史。 |
+| 8. 排版约束 | 页面仍为 红利指数走势（六卡仅分时）/ 红利估值 / 红利温度计 / 口径说明 四段；1480×980 下估值 3 列 7 卡（无 ROE 为 3 列 6 卡）、温度计 360px 仪表盘 + 右侧分项、历史走势 228px 与寒冷刻度均完整；1240×820 窄屏下 `valuationIndex=h30269; indicators=7; valuationChips=6; temperatureIndex=composite; temperature='80.2°'; temperatureChips=7`，chips 自动换行不溢出，估值详情弹窗与单指数温度计正常（`13-narrow-dividend*.png`）。 |
+| 9. GitHub | 本轮用户未要求推送；仅本地提交，未推送 GitHub。 |
+
+**红利七项权重、方向与排序（v1.23.0：权重未改，仅改为权重降序展示）**
+
+| 界面顺序 | 指标（键） | 方向 | 基准权重 | 无 ROE 指数有效权重 | 热度换算 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 估值位置（`valuation_position`） | 越高越热（分位） | 20% | 21% | PE 近 10 年分位 |
+| 2 | 股息率（`dividend_yield`） | **越高越冷**（100 − 分位） | 20% | 21% | 100 − 股息率分位 |
+| 3 | 股债利差（`spread`） | **越高越冷**（100 − 分位） | 20% | 21% | 100 − 利差分位 |
+| 4 | 年线偏离率（`ma_deviation`） | 越高越热 | 15% | 16% | `50 + 偏离率 ÷ 20 × 50`，截断 0–100 |
+| 5 | PE（`pe`） | 越高越热 | 10% | 11% | 相对近 10 年中位数偏离，±30% 映射 0–100 |
+| 6 | PB（`pb`） | 越高越热 | 10% | 11% | PB 分位 |
+| 7 | ROE（`roe`） | **越高越冷**（100 − 分位） | 5% | —（无 ROE 指数去掉） | 100 − ROE 分位 |
+| 合计 | — | — | **100%** | 100% | — |
+
+**实测读数（2026-12-24 10:29，估值数据截至 2026-12-23）**
+
+| 指数（估值 / 温度计共享） | 综合温度 | 档位 | 可用项 | 关键分项（值 · 分位 · 热度） |
+| --- | --- | --- | --- | --- |
+| 中证红利低波 H30269 | 73.2° | 偏热 · 高估 | 7/7 | 估值位置 79%（79%）· PE 9.21（79%）· 估值位置热度 79°、PE 热度 100°、PB 0.88（66% · 66°）、股息率 4.37%（41% · 59°）、股债利差 9.34%（21% · 79°）、年线偏离率 +2.43%（48% · 56°）、ROE 8.99%（2% · 98°） |
+| 东证红利低波 931446 | 83.8° | 过热 · 极度高估 | 7/7 | 温度计分项 84° · 贡献 14.0° |
+| 红利低波100 930955 | 74.6° | 偏热 · 高估 | 7/7 | 温度计分项 75° · 贡献 12.4° |
+| 标普红利低波50 SPCLLHCP | 93.9° | 过热 · 极度高估 | 6/7（无 ROE，按其余六项归一化） | 估值位置 98%（很高 · PE 9.87）98°（20%，有效 21%）、股息率 4.09%（近5.1年分位 1%）99°、股债利差 8.61%（近5.1年分位 2%）98°、年线偏离率 +7.26%（近2年分位 97%）68°（15%，有效 16%）、PE 9.87（近5.1年分位 98%）100°（10%，有效 11%）、PB 0.95（近5.1年分位 99%）99°、ROE「— / 样本不足」 |
+| 中证A500红利低波 932422 | 76.5° | 偏热 · 高估 | 7/7 | 温度计分项 77° · 贡献 12.8° |
+| 恒生港股通央企红利 HSSCSOY | 79.1° | 偏热 · 高估 | 6/7（无 ROE） | 估值位置 90%（很高 · PE 7.01）90°、股息率 5.32%（近3.5年分位 11%）89°、股债利差 12.74%（近3.5年分位 15%）85°、年线偏离率 −0.10%（近2年分位 14%）50°、PE 7.01（近3.5年分位 90%）80°、PB 0.65（近3.5年分位 69%）69°、ROE 缺失 |
+| **综合（六只等权）** | **80.2°** | **过热 · 极度高估** | 6/6 | 分项（权重均 16.7%）：73.2° / 12.2°、83.8° / 14.0°、74.6° / 12.4°、93.9° / 15.6°、76.5° / 12.8°、79.1° / 13.2° |
+
+- 综合历史（`BuildCompositeHistory`，观察区间默认近10年）：2,800 点，2016-12 至 2026-12，最高 95.3°（2017-04-13）· 最低 7.3°（2022-10-31）· 均值 49.9°；近5年 1,569 点（最高 86.8°（2025-11-12）· 最低 7.3° · 均值 53.8°）；全部 3,535 点（2013-12 至 2026-12，最高 99.1°（2015-06-08）· 最低 7.3° · 均值 52.7°）。
+- 单指数历史：H30269 2,443 点（最高 96.4°（2017-06-27）· 最低 8.8° · 均值 47.8°）；SPCLLHCP 1,595 点（2021-11 起，最高 99.0° · 最低 3.2° · 均值 70.3°）；HSSCSOY 870 点（2023-06 起，最高 99.9°（2025-11-12）· 最低 5.9° · 均值 76.2°）。
+- 页面数据状态：6/6 只估值有数据、6/6 只实时、5/6 只分时（SPCLLHCP 无分时）、`valuationChips=6`、`temperatureChips=7`、`error=''`、`notice=''`；页内刷新后 `done=True; withData=6/6; live=6/6; charts=5; badge='实时快照'; valuation='估值数据截至 2026-12-23'; valuationVerdict='…73.2°…'; valuationIndex=h30269; indicators=7; temperatureIndex=composite; temperature='80.2°'; temperatureVerdict='红利过热 · 极度高估'; notice=''; error=''`。
+- 黄金页回归：`valuationRows=11/11; temp='50.8°'; historyPoints=2335; error=''; notice=''`，寒冷刻度 30° → 40° 正常。
+
+### 实现要点（v1.23.0）
+
+- **Core（`DividendValuationAnalytics.cs`）**：`DividendIndicatorStats` 新增 `WindowMin / WindowMax`（`ComputeStats` 中取窗口序列极值，`Empty` 为 null）；`ComponentCatalog` 顺序改为权重降序 `valuation_position(20), dividend_yield(20), spread(20), ma_deviation(15), pe(10), pb(10), roe(5)`；新增 `BuildCompositeHistory(metrics)`——筛选 `Temperature != null && AvailableWeight > 0 && TemperatureHistory.Count > 0` 的指数，日期并集排序，逐日推进各指数 `Date ≤ 当日` 的最新温度，按 `AvailableWeight` 加权平均并 `Clamp(0, 100)`。
+- **ViewModel（`DividendViewModel.cs`）**：移除旧 `DividendValuationRowUi / ValuationRows / TemperatureIndexes / TemperatureDetail / DividendTemperatureIndexUi / OpenTemperatureDetailCommand / SelectTemperatureDetailRangeCommand`；新增 `DividendValuationIndicatorUi`、`DividendValuationDetailUi`、`DividendTemperatureComponentUi`；属性 `ValuationIndicators / HasValuation / ValuationVerdictText / ValuationNote / ValuationDateText / ValuationFetchText / ValuationSourceText / ValuationIndexId / IsValuationDetailOpen / ValuationDetail / TemperatureScore / HasThermometer / TemperatureZoneLabel / TemperatureZoneBrush / TemperatureScoreText / TemperatureScoreLabel / TemperatureVerdictText / TemperatureComment / TemperatureEmptyText / TemperatureBadgeText / TemperatureSourceLine / TemperatureComponents / HasTemperatureComponents / TemperatureIndexKey / TemperatureHistoryPoints / TemperatureHistoryRangeText / TemperatureHistoryStats / HasThermometerHistory / ColdThreshold / ColdThresholdText`；集合 `ValuationIndexOptions`（6）、`TemperatureIndexOptions`（composite + 6）、`TemperatureRangeOptions`（近5年 / 近10年 / 全部）、`ValuationDetailRangeOptions`（近1年 / 近3年 / 近5年 / 近10年 / 全部）；命令 `SelectValuationIndexCommand`、`SelectTemperatureIndexCommand`、`SelectTemperatureRangeCommand`、`OpenValuationDetailCommand`、`SelectValuationDetailRangeCommand`、`CloseValuationDetailCommand`（同时清空 `_valuationDetailKey` 与 `ValuationDetail`）；`RebuildValuationDetail` 生成详情内容（`RangeText = "{区间} · {起} 至 {止} · {n} {单位}"`）；无 ROE 指数请求 `roe` 直接忽略；`ZoneInfo` 默认分支改为「数据不足」。
+- **界面（`DividendView.xaml`）**：整文件重写红利估值与温度计两区块（黄金同款 3 列指标卡、verdict 条、指标详情弹窗、verdict 横幅、360px 仪表盘 + 寒冷刻度滑块、分项组件列表、历史温度走势与观察区间、来源行、口径说明）；红利指数走势六卡与日线详情弹窗保持不变。
+- **QA 脚本（`ScreenshotRunner.cs`）**：`CaptureDividendAsync` 重写为估值 chips 切换（h30269 → spcllhcp → hsscsoy → h30269）、指标卡顺序核对、估值详情弹窗与 5 个观察区间、ROE 弹窗与不可打开检查、温度计综合 / 单指数（h30269、spcllhcp、hsscsoy、composite）切换、历史观察区间（5y / all / 10y）、寒冷刻度 30° → 40°；`CaptureNarrowDividendAsync` 同步改为新 UI 检查；删除旧温度弹窗 / 估值宽表日志辅助方法。
+- **版本**：`1.23.0` / FileVersion `1.23.0.0`（`build.ps1`、`BondWeather.App.csproj`、`MainWindow.xaml` 侧栏版本行同步）。
+- **测试**：`tests/BondWeather.Core.Tests/CoreTests.cs` 新增 2 项——`Dividend_indicator_catalog_is_weight_descending_and_stats_carry_window_min_max`、`Dividend_composite_history_chains_each_index_and_matches_the_summary_score`；`dotnet test -c Release` **88 通过 / 0 失败 / 0 跳过 / 0 警告**。
+
+### 最终构建验收（v1.23.0）
+
+| 项目 | 结果 |
+| --- | --- |
+| 单元测试 | `dotnet test -c Release`：88 通过 / 0 失败 / 0 跳过 / 0 警告 |
+| 发布 | 删除 `bin/obj` 与旧 `dist\BondWeather.exe` 后两次干净发布（`dotnet publish` 与 `build.ps1` 相同参数），结果一致 |
+| 产物 | `dist\BondWeather.exe` 63,403,617 字节，SHA-256 `699F382CE7284B7A81A73379BC128B9F46323C59AB0A1833BB1D9EE05BAC5AC8` |
+| 自动验收 | `--screenshots artifacts\qa_v1230` 退出码 0，无 `last-error.log`；`runner.log` 274 行无非空 error；82 张 PNG + `runner.log` + `qa-drawdown.csv` 共 84 个文件 |
+| 红利读数 | 估值默认 H30269 73.2°（7/7）、SPCLLHCP 93.9°（6/7）、HSSCSOY 79.1°（6/7）；温度计综合 80.2°「过热 · 极度高估」，历史 2,800 点（最高 95.3° / 最低 7.3° / 均值 49.9°） |
+| 截图更新 | `docs/screenshots` 共 93 张：本次刷新 82 张，新增 `12-dividend-valuation-{spcllhcp,hsscsoy}.png`、`12-dividend-valuation-detail-roe.png`、`12-dividend-temperature-{composite,h30269,spcllhcp,hsscsoy}.png`、`12-dividend-temperature-history-{5y,all}.png`、`13-narrow-dividend-temperature-h30269.png` 等；移除已失效的 7 张旧红利截图（`12-dividend-temperature-detail{,-5y,-all}.png`、`12-dividend-temperature-indexes.png`、`12-dividend-valuation-detail-spcllhcp.png`、`13-narrow-dividend-temperature-detail.png`、`13-narrow-dividend-temperature-indexes.png`） |
+
+### 已知说明（v1.23.0）
+
+- 本轮仅改界面与展示顺序，红利估值权重、方向、温度算法与数据源均未变；综合温度仍为六只指数等权平均，综合历史为按各指数可用权重复合（与当前综合温度口径一致）。
+- 标普红利低波50 与恒生港股通央企红利无公开 ROE：估值一次显示 6 张可用卡 + ROE 占位卡，温度计为 6 个分项，权重按其余六项归一化（有效权重 21% / 21% / 21% / 16% / 11% / 11%）。
+- 估值指标详情弹窗第二行始终为近 10 年窗口统计（最低 / 中位 / 最高 / 样本），右上角观察区间只截取曲线展示范围，不改变分位、中位与温度。
+- 寒冷刻度线默认 40°，保存于 `settings.json` 的 `DividendThermometerColdThreshold`；验收后已恢复 40°。
+
+---
+
+# 历史验收记录 · v1.22.0
 
 验收时间：2026-12-23（北京时间 17:54–17:55，盘中）
 验收构建：`dist\BondWeather.exe`，63,403,477 字节
 SHA-256：`971A2402432AEC64ABFE2F9C8012AA5FBA6F2378E9B95C395024F6DF05BFE87B`
 环境：Windows x64，.NET 9 SDK 9.0.302；WPF Release 自包含单文件发布。
+
 
 ## v1.22.0 本轮需求验收（实际利率降至 10%、金价 / 开采成本升至 30%，并推送 GitHub）
 

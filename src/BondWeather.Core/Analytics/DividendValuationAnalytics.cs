@@ -28,6 +28,8 @@ public sealed record DividendIndicatorStats
     /// <summary>Share of window observations at or below <see cref="Value"/>, 0-100.</summary>
     public double? Percentile { get; init; }
     public double? Median { get; init; }
+    public double? WindowMin { get; init; }
+    public double? WindowMax { get; init; }
     /// <summary>Number of observations in the percentile window.</summary>
     public int SampleCount { get; init; }
     public DateTime? StartDate { get; init; }
@@ -396,17 +398,61 @@ public static class DividendValuationAnalytics
             included.Count, metrics.Count, weight, rows, components);
     }
 
-    /// <summary>Indicator keys, display names and base weights (millesimal points, sum = 100).</summary>
+    /// <summary>
+    /// Indicator keys, display names and base weights (millesimal points, sum = 100),
+    /// ordered by descending weight (ties keep the model order) so the card grid and
+    /// thermometer read left-to-right / top-to-bottom from the heaviest weight.
+    /// </summary>
     public static readonly IReadOnlyList<(string Key, string Name, double Weight)> ComponentCatalog =
     [
         ("valuation_position", "估值位置", WeightValuationPosition),
         ("dividend_yield", "股息率", WeightDividendYield),
         ("spread", "股债利差", WeightSpread),
         ("ma_deviation", "年线偏离率", WeightMaDeviation),
-        ("roe", "ROE", WeightRoe),
         ("pe", "PE", WeightPe),
         ("pb", "PB", WeightPb),
+        ("roe", "ROE", WeightRoe),
     ];
+
+    /// <summary>
+    /// Daily history of the composite 红利温度计: every timeline date on which at least
+    /// one included index has a temperature point; each date averages the latest
+    /// temperature of every included index at or before that date, weighted by the
+    /// index's available indicator weight (the same weighting as <see cref="Summarize"/>).
+    /// The last point equals the current composite temperature.
+    /// </summary>
+    public static List<DividendMetricPoint> BuildCompositeHistory(IReadOnlyList<DividendValuationMetrics> metrics)
+    {
+        var sources = (metrics ?? [])
+            .Where(m => m.Temperature is not null && m.AvailableWeight > 0 && m.TemperatureHistory.Count > 0)
+            .ToList();
+        if (sources.Count == 0) return [];
+        var dates = new SortedSet<DateTime>();
+        foreach (var m in sources)
+            foreach (var point in m.TemperatureHistory) dates.Add(point.Date.Date);
+
+        var cursor = new int[sources.Count];
+        var latest = new double?[sources.Count];
+        var history = new List<DividendMetricPoint>(dates.Count);
+        foreach (var date in dates)
+        {
+            double weight = 0, weighted = 0;
+            for (var i = 0; i < sources.Count; i++)
+            {
+                var points = sources[i].TemperatureHistory;
+                while (cursor[i] < points.Count && points[cursor[i]].Date.Date <= date)
+                {
+                    latest[i] = points[cursor[i]].Value;
+                    cursor[i]++;
+                }
+                if (latest[i] is not { } value) continue;
+                weight += sources[i].AvailableWeight;
+                weighted += value * sources[i].AvailableWeight;
+            }
+            if (weight > 0) history.Add(new DividendMetricPoint(date, Math.Clamp(weighted / weight, 0, 100)));
+        }
+        return history;
+    }
 
     /// <summary>Human-readable percentile window, e.g. "10年", "近5.1年" or "近3个月".</summary>
     public static string WindowLabel(DateTime? start, DateTime? end)
@@ -663,6 +709,8 @@ public static class DividendValuationAnalytics
             Date = last.Date,
             Percentile = windowValues.Count >= 2 ? PercentileOf(windowValues, last.Value) : null,
             Median = Median(windowValues),
+            WindowMin = windowValues.Count > 0 ? windowValues.Min() : null,
+            WindowMax = windowValues.Count > 0 ? windowValues.Max() : null,
             SampleCount = windowValues.Count,
             StartDate = start ?? last.Date,
             Series = series,

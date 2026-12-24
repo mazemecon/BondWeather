@@ -315,7 +315,7 @@ public static class ScreenshotRunner
         await Task.Delay(200);
     }
 
-    /// <summary>QA for the 红利 page: intraday-only cards, detail popup ranges, valuation table and thermometer.</summary>
+    /// <summary>QA for the 红利 page: intraday cards, one-index valuation cards switched top-right, indicator popup and gold-style thermometer.</summary>
     private static async Task CaptureDividendAsync(MainWindow window, MainViewModel vm, string directory, App? app)
     {
         app?.TraceQa("QA dividend start");
@@ -331,26 +331,42 @@ public static class ScreenshotRunner
         {
             app?.TraceQa($"QA dividend card id={c.IndexId}; code={c.Code}; name={c.Name}; hasData={c.HasData}; hasChart={c.HasChart}; points={c.ChartPoints.Count}; latest={c.LatestValueText}; daily='{c.DailyText}'; latestAt='{c.LatestDateText}'; range='{c.RangeText}'; rangeReturn='{c.RangeReturnText}'; baseline={c.BaselineValue.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)}; live={c.IsLive}; cache={c.IsFromCache}; message='{c.ChartMessage}'");
         }
-        app?.TraceQa($"QA dividend summary badge='{dividend.BadgeText}'; snapshot='{dividend.SnapshotLine}'; fetched='{dividend.FetchedLine}'; withData={dividend.Cards.Count(c => c.HasData)}/6; live={dividend.Cards.Count(c => c.IsLive)}/6; intradayCharts={dividend.Cards.Count(c => c.HasChart)}/6; rangeChipsOnCards={FindAllRadioButtons(window).Count(r => r.IsVisible && r.GroupName == "DividendRange")}; error='{dividend.Error}'; notice='{dividend.Notice}'");
+        app?.TraceQa($"QA dividend summary badge='{dividend.BadgeText}'; snapshot='{dividend.SnapshotLine}'; fetched='{dividend.FetchedLine}'; withData={dividend.Cards.Count(c => c.HasData)}/6; live={dividend.Cards.Count(c => c.IsLive)}/6; intradayCharts={dividend.Cards.Count(c => c.HasChart)}/6; rangeChipsOnCards={FindAllRadioButtons(window).Count(r => r.IsVisible && r.GroupName == "DividendRange")}; valuationChips={FindAllRadioButtons(window).Count(r => r.IsVisible && r.GroupName == "DividendValuationIndex")}; temperatureChips={FindAllRadioButtons(window).Count(r => r.IsVisible && r.GroupName == "DividendTemperatureIndex")}; error='{dividend.Error}'; notice='{dividend.Notice}'");
         Capture(window, Path.Combine(directory, "12-dividend.png"));
 
-        // ---- Valuation block ----
+        // ---- Valuation block: one index at a time, switched from the top-right chips ----
         var valuationBlock = FindByName<Border>(window, "ValuationBlock");
         if (valuationBlock is not null)
         {
             await ScrollElementIntoViewAsync(window, valuationBlock, 10);
             Capture(window, Path.Combine(directory, "12-dividend-valuation.png"));
         }
-        app?.TraceQa($"QA dividend valuation visible={valuationBlock is not null}; has={dividend.HasValuation}; date='{dividend.ValuationDateText}'; fetch='{dividend.ValuationFetchText}'; rows={dividend.ValuationRows.Count}");
-        foreach (var row in dividend.ValuationRows)
-        {
-            app?.TraceQa($"QA dividend valuation row={row.IndexId}; cells='{string.Join(" | ", row.Cells.Select(c => c.Text + (c.SubText.Length > 0 ? " (" + c.SubText + ")" : "") + (c.HasValue ? "" : "[缺]")))}'");
-        }
+        app?.TraceQa($"QA dividend valuation visible={valuationBlock is not null}; index={dividend.ValuationIndexId}; options='{string.Join(",", dividend.ValuationIndexOptions.Select(o => o.Label + (o.IsSelected ? "*" : "")))}'");
+        LogValuation(dividend, app, "initial");
+        var valuationCardButtons = FindAllButtons(window).Where(b => b.IsVisible && b.DataContext is DividendValuationIndicatorUi).ToList();
+        app?.TraceQa($"QA dividend valuation visibleCards={valuationCardButtons.Count}; cardKeys='{string.Join(",", valuationCardButtons.Select(b => ((DividendValuationIndicatorUi)b.DataContext).Key))}'");
 
-        // ---- Valuation detail popup: click a row to see every indicator's percentile and history curve ----
-        var firstValuationButton = FindAllButtons(window).FirstOrDefault(b => b.IsVisible && b.DataContext is DividendValuationRowUi);
-        if (firstValuationButton is not null) await InvokeButtonAsync(firstValuationButton);
-        else dividend.OpenValuationDetailCommand.Execute("h30269");
+        // Switch to SPCLLHCP (no ROE: six of seven indicators, ROE card shown as unavailable) and back via the command.
+        foreach (var id in new[] { "spcllhcp", "hsscsoy" })
+        {
+            dividend.SelectValuationIndexCommand.Execute(id);
+            await Task.Delay(350);
+            window.UpdateLayout();
+            LogValuation(dividend, app, id);
+            if (valuationBlock is not null)
+            {
+                await ScrollElementIntoViewAsync(window, valuationBlock, 10);
+                Capture(window, Path.Combine(directory, $"12-dividend-valuation-{id}.png"));
+            }
+        }
+        dividend.SelectValuationIndexCommand.Execute("h30269");
+        await Task.Delay(300);
+        window.UpdateLayout();
+
+        // ---- Valuation indicator popup: click a card, fixed-window stats + range-switched history curve ----
+        var firstValuationCard = FindAllButtons(window).FirstOrDefault(b => b.IsVisible && b.DataContext is DividendValuationIndicatorUi card && card.HasValue);
+        if (firstValuationCard is not null) await InvokeButtonAsync(firstValuationCard);
+        else dividend.OpenValuationDetailCommand.Execute("dividend_yield");
         await Task.Delay(500);
         window.UpdateLayout();
         LogValuationDetail(dividend, app, "open");
@@ -359,76 +375,96 @@ public static class ScreenshotRunner
         foreach (var key in new[] { "1y", "3y", "5y", "10y", "all" })
         {
             dividend.SelectValuationDetailRangeCommand.Execute(key);
-            await Task.Delay(260);
+            await Task.Delay(280);
             window.UpdateLayout();
             LogValuationDetailRange(dividend, app, key);
             if (key is "1y" or "3y" or "5y" or "10y")
                 Capture(window, Path.Combine(directory, $"12-dividend-valuation-detail-{key}.png"));
         }
-        dividend.OpenValuationDetailCommand.Execute("spcllhcp");
+        // Open a second indicator (ROE) on the same index while the popup is open.
+        dividend.OpenValuationDetailCommand.Execute("roe");
         await Task.Delay(350);
+        dividend.SelectValuationDetailRangeCommand.Execute("10y");
+        await Task.Delay(300);
         window.UpdateLayout();
-        LogValuationDetail(dividend, app, "spcllhcp");
-        Capture(window, Path.Combine(directory, "12-dividend-valuation-detail-spcllhcp.png"));
+        LogValuationDetail(dividend, app, "roe");
+        Capture(window, Path.Combine(directory, "12-dividend-valuation-detail-roe.png"));
         dividend.CloseValuationDetailCommand.Execute(null);
         await Task.Delay(250);
         app?.TraceQa($"QA dividend valuation detail closed={!dividend.IsValuationDetailOpen}");
 
-        // ---- Thermometer block ----
+        // SPCLLHCP has no ROE: attempting to open the ROE card must be rejected (detail stays closed).
+        dividend.SelectValuationIndexCommand.Execute("spcllhcp");
+        await Task.Delay(300);
+        dividend.OpenValuationDetailCommand.Execute("roe");
+        await Task.Delay(200);
+        window.UpdateLayout();
+        LogValuationDetail(dividend, app, "spcllhcp-roe");
+        dividend.CloseValuationDetailCommand.Execute(null);
+        dividend.SelectValuationIndexCommand.Execute("h30269");
+        await Task.Delay(300);
+        window.UpdateLayout();
+
+        // ---- Thermometer block (gold-style): composite by default, switch to single indices top-right ----
         var temperatureBlock = FindByName<Border>(window, "TemperatureBlock");
         if (temperatureBlock is not null)
         {
             await ScrollElementIntoViewAsync(window, temperatureBlock, 10);
             Capture(window, Path.Combine(directory, "12-dividend-temperature.png"));
         }
-        app?.TraceQa($"QA dividend temperature visible={temperatureBlock is not null}; score='{dividend.TemperatureScoreText}'; zone='{dividend.TemperatureZoneLabel}'; verdict='{dividend.TemperatureVerdictText}'; components={dividend.TemperatureComponents.Count}; indexes={dividend.TemperatureIndexes.Count}");
-        app?.TraceQa("QA dividend temperature components: " + string.Join(" | ", dividend.TemperatureComponents.Select(c => $"{c.Name}={c.WeightText}/{c.ScoreText}/{c.ContributionText}")));
-        app?.TraceQa("QA dividend temperature indexes: " + string.Join(" | ", dividend.TemperatureIndexes.Select(i => $"{i.Name}={i.TempText}/{i.ZoneLabel}/{i.Note}/points={i.Points.Count}" + (i.Points.Count > 0 ? $"/first={i.Points[0].Date:yyyy-MM-dd}/last={i.Points[^1].Date:yyyy-MM-dd}:{i.Points[^1].Value.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)}°" : ""))));
-        var temperatureIndexesPanel = FindByName<StackPanel>(window, "TemperatureIndexesPanel");
-        if (temperatureIndexesPanel is not null)
-        {
-            await ScrollElementIntoViewAsync(window, temperatureIndexesPanel, 10);
-            Capture(window, Path.Combine(directory, "12-dividend-temperature-indexes.png"));
-        }
-        app?.TraceQa($"QA dividend temperature coldThreshold='{dividend.ColdThresholdText}' value={dividend.ColdThreshold}");
+        app?.TraceQa($"QA dividend temperature visible={temperatureBlock is not null}; options='{string.Join(",", dividend.TemperatureIndexOptions.Select(o => o.Label + (o.IsSelected ? "*" : "")))}'; temperatureChips={FindAllRadioButtons(window).Count(r => r.IsVisible && r.GroupName == "DividendTemperatureIndex")}");
+        LogDividendTemperature(dividend, app, "composite");
 
-        // ---- Temperature detail popup: click an index temperature card to see its history ----
-        var temperatureButtons = FindAllButtons(window);
-        var firstTempButton = temperatureButtons.FirstOrDefault(b => b.IsVisible && b.DataContext is DividendTemperatureIndexUi);
-        if (firstTempButton is not null) await InvokeButtonAsync(firstTempButton);
-        else dividend.OpenTemperatureDetailCommand.Execute("h30269");
-        await Task.Delay(450);
-        window.UpdateLayout();
-        LogTemperatureDetail(dividend, app, "open");
-        Capture(window, Path.Combine(directory, "12-dividend-temperature-detail.png"));
+        var historyBlock = FindByName<Border>(window, "DividendTemperatureHistoryBlock");
+        if (historyBlock is not null)
+        {
+            await ScrollElementIntoViewAsync(window, historyBlock, 10);
+            Capture(window, Path.Combine(directory, "12-dividend-temperature-history.png"));
+        }
+
+        foreach (var key in new[] { "h30269", "spcllhcp", "hsscsoy", "composite" })
+        {
+            dividend.SelectTemperatureIndexCommand.Execute(key);
+            await Task.Delay(350);
+            window.UpdateLayout();
+            LogDividendTemperature(dividend, app, key);
+            if (temperatureBlock is not null)
+            {
+                await ScrollElementIntoViewAsync(window, temperatureBlock, 10);
+                Capture(window, Path.Combine(directory, $"12-dividend-temperature-{key}.png"));
+            }
+        }
+
+        // Range chips on the temperature history block.
         foreach (var key in new[] { "5y", "all", "10y" })
         {
-            dividend.SelectTemperatureDetailRangeCommand.Execute(key);
-            await Task.Delay(300);
+            dividend.SelectTemperatureRangeCommand.Execute(key);
+            await Task.Delay(280);
             window.UpdateLayout();
-            LogTemperatureDetail(dividend, app, key);
-            if (key is "5y" or "all") Capture(window, Path.Combine(directory, $"12-dividend-temperature-detail-{key}.png"));
+            app?.TraceQa($"QA dividend temperature range={key}; selected='{dividend.TemperatureRangeOptions.FirstOrDefault(o => o.IsSelected)?.Label}'; points={dividend.TemperatureHistoryPoints.Count}; rangeText='{dividend.TemperatureHistoryRangeText}'; stats='{dividend.TemperatureHistoryStats}'");
+            if (key is "5y" or "all")
+            {
+                if (historyBlock is not null) await ScrollElementIntoViewAsync(window, historyBlock, 10);
+                Capture(window, Path.Combine(directory, $"12-dividend-temperature-history-{key}.png"));
+            }
         }
-        dividend.CloseTemperatureDetailCommand.Execute(null);
-        await Task.Delay(250);
-        app?.TraceQa($"QA dividend temperature detail closed={!dividend.IsTemperatureDetailOpen}");
 
-        // Threshold interaction: custom cold threshold is reflected on gauge + curves.
+        // Threshold interaction: the custom cold threshold is reflected on the gauge + temperature history curve.
         var dividendColdSlider = temperatureBlock is null ? null : FindDescendants<Slider>(temperatureBlock).FirstOrDefault();
         if (dividendColdSlider is not null) dividendColdSlider.Value = 30; else dividend.ColdThreshold = 30;
-        await Task.Delay(250);
+        await Task.Delay(280);
         window.UpdateLayout();
         var dividendTempThresholds = FindDescendants<TimeSeriesChart>(window)
-            .Where(c => c.Kind == ChartKind.DividendTemperature)
+            .Where(c => c.IsVisible && c.Kind == ChartKind.Temperature)
             .Select(c => c.ColdThreshold).Distinct().ToList();
         app?.TraceQa($"QA dividend temperature coldThreshold changed='{dividend.ColdThresholdText}' value={dividend.ColdThreshold}; viaSlider={dividendColdSlider is not null}; slider={dividendColdSlider?.Value}; chartThresholds='{string.Join(",", dividendTempThresholds)}'");
-        if (temperatureIndexesPanel is not null)
+        if (historyBlock is not null)
         {
-            await ScrollElementIntoViewAsync(window, temperatureIndexesPanel, 10);
+            await ScrollElementIntoViewAsync(window, historyBlock, 10);
             Capture(window, Path.Combine(directory, "12-dividend-temperature-cold30.png"));
         }
         if (dividendColdSlider is not null) dividendColdSlider.Value = 40; else dividend.ColdThreshold = 40;
-        await Task.Delay(200);
+        await Task.Delay(220);
         app?.TraceQa($"QA dividend temperature coldThreshold restored='{dividend.ColdThresholdText}' value={dividend.ColdThreshold}; slider={dividendColdSlider?.Value}");
 
         var scroll = FindBestScrollViewer(window);
@@ -442,7 +478,7 @@ public static class ScreenshotRunner
             await Task.Delay(150);
         }
 
-        // ---- Detail popup: click the first intraday card, then walk through the ranges ----
+        // ---- Intraday detail popup: click the first card, then walk through the ranges ----
         var firstCardButton = FindAllButtons(window).FirstOrDefault(b => b.IsVisible && b.DataContext is DividendIndexCardUi);
         if (firstCardButton is not null) await InvokeButtonAsync(firstCardButton);
         else dividend.OpenCardCommand.Execute("h30269");
@@ -479,7 +515,7 @@ public static class ScreenshotRunner
         await WaitUntilAsync(() => refreshTask.IsCompleted && !dividend.IsBusy, 180000);
         await Task.Delay(400);
         window.UpdateLayout();
-        app?.TraceQa($"QA dividend refresh done={refreshTask.IsCompleted}; withData={dividend.Cards.Count(c => c.HasData)}/6; live={dividend.Cards.Count(c => c.IsLive)}/6; charts={dividend.Cards.Count(c => c.HasChart)}; badge='{dividend.BadgeText}'; valuation='{dividend.ValuationDateText}'; temperature='{dividend.TemperatureScoreText}'; notice='{dividend.Notice}'; error='{dividend.Error}'");
+        app?.TraceQa($"QA dividend refresh done={refreshTask.IsCompleted}; withData={dividend.Cards.Count(c => c.HasData)}/6; live={dividend.Cards.Count(c => c.IsLive)}/6; charts={dividend.Cards.Count(c => c.HasChart)}; badge='{dividend.BadgeText}'; valuation='{dividend.ValuationDateText}'; valuationVerdict='{dividend.ValuationVerdictText}'; valuationIndex={dividend.ValuationIndexId}; indicators={dividend.ValuationIndicators.Count}; temperatureIndex={dividend.TemperatureIndexKey}; temperature='{dividend.TemperatureScoreText}'; temperatureVerdict='{dividend.TemperatureVerdictText}'; notice='{dividend.Notice}'; error='{dividend.Error}'");
 
         await vm.SelectSectionAsync(MainViewModel.BondSectionKey);
         await Task.Delay(250);
@@ -497,18 +533,23 @@ public static class ScreenshotRunner
         app?.TraceQa($"QA dividend detail {stage} open={dividend.IsDetailOpen}; id={d.IndexId}; range='{dividend.DetailRangeLabel}'; hasChart={d.HasChart}; points={d.ChartPoints.Count}; latest={d.LatestValueText}; daily='{d.DailyText}'; latestAt='{d.LatestDateText}'; rangeText='{d.RangeText}'; rangeReturn='{d.RangeReturnText}'; showAnnualized={d.ShowAnnualized}; statColumns={d.StatColumns}; annualized='{d.AnnualizedReturnText}'; annualizedSub='{d.AnnualizedSubText}'; high={d.PeriodHighText}; low={d.PeriodLowText}; up={d.UpDaysText}; down={d.DownDaysText}; samples='{d.TradingDaysText}'; span='{d.SpanNote}'; message='{d.ChartMessage}'");
     }
 
+    private static void LogValuation(DividendViewModel dividend, App? app, string stage)
+    {
+        app?.TraceQa($"QA dividend valuation {stage} index={dividend.ValuationIndexId}; has={dividend.HasValuation}; verdict='{dividend.ValuationVerdictText}'; date='{dividend.ValuationDateText}'; fetch='{dividend.ValuationFetchText}'; indicators={dividend.ValuationIndicators.Count}; chips='{string.Join(",", dividend.ValuationIndexOptions.Select(o => o.Label + (o.IsSelected ? "*" : "")))}'");
+        app?.TraceQa($"QA dividend valuation indicators {stage}: " + string.Join(" | ", dividend.ValuationIndicators.Select(i => $"{i.Key}/{i.Name}='{i.ValueText}'/[{i.PercentileText}]/{i.HeatText}/heat={Num(i.HeatScore, "F0")}/hasValue={i.HasValue}/role='{i.Role}'/note='{i.Note}'")));
+    }
+
     private static void LogValuationDetail(DividendViewModel dividend, App? app, string stage)
-    {        var d = dividend.ValuationDetail;
+    {
+        var d = dividend.ValuationDetail;
         if (d is null)
         {
-            app?.TraceQa($"QA dividend valuation detail {stage} open={dividend.IsValuationDetailOpen}; card=null");
+            app?.TraceQa($"QA dividend valuation detail {stage} open={dividend.IsValuationDetailOpen}; detail=null");
             return;
         }
-        app?.TraceQa($"QA dividend valuation detail {stage} open={dividend.IsValuationDetailOpen}; id={d.IndexId}; verdict='{d.VerdictText}'; date='{d.ValuationDateText}'; indicators={d.Indicators.Count}; footnote='{d.Footnote}'");
-        foreach (var item in d.Indicators)
-        {
-            app?.TraceQa($"QA dividend valuation detail {stage} indicator={item.Key}; value='{item.ValueText}'; percentile='{item.PercentileText}'; median='{item.MedianText}'; points={item.Points.Count}; hasChart={item.HasChart}; sample='{item.SampleText}'");
-        }
+        var first = d.Points.Count > 0 ? $"{d.Points[0].Date:yyyy-MM-dd}:{d.Points[0].Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}" : "-";
+        var last = d.Points.Count > 0 ? $"{d.Points[^1].Date:yyyy-MM-dd}:{d.Points[^1].Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}" : "-";
+        app?.TraceQa($"QA dividend valuation detail {stage} open={dividend.IsValuationDetailOpen}; index={d.IndexId}; key={d.Key}; name='{d.Name}'; role='{d.Role}'; indexLine='{d.IndexLine}'; value='{d.ValueText}'; percentile='{d.PercentileText}'; heat='{d.HeatText}'; window='{d.WindowText}'; range='{d.RangeText}'; stats='{d.StatsText}'; points={d.Points.Count}; hasChart={d.HasChart}; first={first}; last={last}; footnote='{d.Footnote}'");
     }
 
     private static void LogValuationDetailRange(DividendViewModel dividend, App? app, string key)
@@ -516,24 +557,16 @@ public static class ScreenshotRunner
         var d = dividend.ValuationDetail;
         if (d is null) return;
         var selected = dividend.ValuationDetailRangeOptions.FirstOrDefault(o => o.IsSelected)?.Label ?? "";
-        app?.TraceQa($"QA dividend valuation detail range={key}; selected='{selected}'; id={d.IndexId}; date='{d.ValuationDateText}'; indicators=" +
-                     string.Join(" | ", d.Indicators.Select(i => $"{i.Key}={i.Points.Count}" +
-                         (i.Points.Count > 0 ? $"({i.Points[0].Date:yyyy-MM-dd}~{i.Points[^1].Date:yyyy-MM-dd})" : ""))) +
-                     $"; footnote='{d.Footnote}'");
+        var first = d.Points.Count > 0 ? $"{d.Points[0].Date:yyyy-MM-dd}" : "-";
+        var last = d.Points.Count > 0 ? $"{d.Points[^1].Date:yyyy-MM-dd}" : "-";
+        app?.TraceQa($"QA dividend valuation detail range={key}; selected='{selected}'; key={d.Key}; index={d.IndexId}; points={d.Points.Count}; span={first}~{last}; rangeText='{d.RangeText}'; stats='{d.StatsText}'");
     }
 
-    private static void LogTemperatureDetail(DividendViewModel dividend, App? app, string stage)
+    private static void LogDividendTemperature(DividendViewModel dividend, App? app, string stage)
     {
-        var d = dividend.TemperatureDetail;
-        if (d is null)
-        {
-            app?.TraceQa($"QA dividend temperature detail {stage} open={dividend.IsTemperatureDetailOpen}; card=null");
-            return;
-        }
-        var range = dividend.TemperatureDetailRangeOptions.FirstOrDefault(o => o.IsSelected)?.Label ?? "";
-        app?.TraceQa($"QA dividend temperature detail {stage} open={dividend.IsTemperatureDetailOpen}; id={d.IndexId}; temp='{d.TempText}'; zone='{d.ZoneLabel}'; verdict='{d.VerdictText}'; range='{range}'; points={d.Points.Count}; hasChart={d.HasChart}" +
-                     (d.Points.Count > 0 ? $"; first={d.Points[0].Date:yyyy-MM-dd}; last={d.Points[^1].Date:yyyy-MM-dd}:{d.Points[^1].Value.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)}°" : "") +
-                     $"; rangeText='{d.RangeText}'; stats='{d.StatsText}'");
+        app?.TraceQa($"QA dividend temperature {stage} index={dividend.TemperatureIndexKey}; score='{dividend.TemperatureScoreText}' ({Num(dividend.TemperatureScore, "F1")}); zone='{dividend.TemperatureZoneLabel}'; verdict='{dividend.TemperatureVerdictText}'; scoreLabel='{dividend.TemperatureScoreLabel}'; badge='{dividend.TemperatureBadgeText}'; hasThermometer={dividend.HasThermometer}; components={dividend.TemperatureComponents.Count}; history={dividend.TemperatureHistoryPoints.Count}; historyRange='{dividend.TemperatureHistoryRangeText}'; historyStats='{dividend.TemperatureHistoryStats}'; hasHistory={dividend.HasThermometerHistory}; chips='{string.Join(",", dividend.TemperatureIndexOptions.Select(o => o.Label + (o.IsSelected ? "*" : "")))}'");
+        if (dividend.TemperatureComponents.Count > 0)
+            app?.TraceQa($"QA dividend temperature components {stage}: " + string.Join(" | ", dividend.TemperatureComponents.Select(c => $"{c.Name}='{c.ValueText}'/[{c.PercentileText}]/{c.HeatText}/{c.ContributionText}/role='{c.Role}'")));
     }
 
     /// <summary>QA for the 红利 page at the minimum supported window width (1240x820).</summary>
@@ -544,7 +577,7 @@ public static class ScreenshotRunner
         await WaitUntilAsync(() => loadTask.IsCompleted && !dividend.IsBusy, 120000);
         await Task.Delay(500);
         window.UpdateLayout();
-        app?.TraceQa($"QA narrow dividend active={vm.IsDividendSection}; actual={window.ActualWidth:F0}x{window.ActualHeight:F0}; withData={dividend.Cards.Count(c => c.HasData)}/6; charts={dividend.Cards.Count(c => c.HasChart)}/6; live={dividend.Cards.Count(c => c.IsLive)}/6; valuationRows={dividend.ValuationRows.Count}; temperature='{dividend.TemperatureScoreText}'");
+        app?.TraceQa($"QA narrow dividend active={vm.IsDividendSection}; actual={window.ActualWidth:F0}x{window.ActualHeight:F0}; withData={dividend.Cards.Count(c => c.HasData)}/6; charts={dividend.Cards.Count(c => c.HasChart)}/6; live={dividend.Cards.Count(c => c.IsLive)}/6; valuationIndex={dividend.ValuationIndexId}; indicators={dividend.ValuationIndicators.Count}; valuationChips={FindAllRadioButtons(window).Count(r => r.IsVisible && r.GroupName == "DividendValuationIndex")}; temperatureIndex={dividend.TemperatureIndexKey}; temperature='{dividend.TemperatureScoreText}'; temperatureChips={FindAllRadioButtons(window).Count(r => r.IsVisible && r.GroupName == "DividendTemperatureIndex")}");
         Capture(window, Path.Combine(directory, "13-narrow-dividend.png"));
         var valuationBlock = FindByName<Border>(window, "ValuationBlock");
         if (valuationBlock is not null)
@@ -552,34 +585,42 @@ public static class ScreenshotRunner
             await ScrollElementIntoViewAsync(window, valuationBlock, 10);
             Capture(window, Path.Combine(directory, "13-narrow-dividend-valuation.png"));
         }
-        // Narrow valuation detail popup: six indicator rows (value + percentile + curve) must fit at 1240x820.
-        dividend.OpenValuationDetailCommand.Execute("h30269");
+        LogValuation(dividend, app, "narrow");
+        // Narrow valuation indicator popup: header pill + fixed-window stats + 300px curve + footnote must fit at 1240x820.
+        dividend.OpenValuationDetailCommand.Execute("valuation_position");
         await Task.Delay(450);
         window.UpdateLayout();
         LogValuationDetail(dividend, app, "narrow");
         Capture(window, Path.Combine(directory, "13-narrow-dividend-valuation-detail.png"));
         dividend.CloseValuationDetailCommand.Execute(null);
         await Task.Delay(250);
+
         var temperatureBlock = FindByName<Border>(window, "TemperatureBlock");
         if (temperatureBlock is not null)
         {
             await ScrollElementIntoViewAsync(window, temperatureBlock, 10);
             Capture(window, Path.Combine(directory, "13-narrow-dividend-temperature.png"));
         }
-        var narrowTemperatureIndexes = FindByName<StackPanel>(window, "TemperatureIndexesPanel");
-        if (narrowTemperatureIndexes is not null)
-        {
-            await ScrollElementIntoViewAsync(window, narrowTemperatureIndexes, 10);
-            Capture(window, Path.Combine(directory, "13-narrow-dividend-temperature-indexes.png"));
-        }
-        dividend.OpenTemperatureDetailCommand.Execute("h30269");
-        await Task.Delay(450);
+        LogDividendTemperature(dividend, app, "narrow-composite");
+        // Switch the thermometer to a single index at the narrow width as well.
+        dividend.SelectTemperatureIndexCommand.Execute("h30269");
+        await Task.Delay(350);
         window.UpdateLayout();
-        LogTemperatureDetail(dividend, app, "narrow");
-        Capture(window, Path.Combine(directory, "13-narrow-dividend-temperature-detail.png"));
-        dividend.CloseTemperatureDetailCommand.Execute(null);
-        await Task.Delay(250);
-        // Narrow detail popup: the 9 range chips and 5 stat cards (6 for ranges >= 1 year) must fit at 1240px.
+        LogDividendTemperature(dividend, app, "narrow-h30269");
+        if (temperatureBlock is not null)
+        {
+            await ScrollElementIntoViewAsync(window, temperatureBlock, 10);
+            Capture(window, Path.Combine(directory, "13-narrow-dividend-temperature-h30269.png"));
+        }
+        dividend.SelectTemperatureIndexCommand.Execute("composite");
+        await Task.Delay(300);
+        var narrowHistory = FindByName<Border>(window, "DividendTemperatureHistoryBlock");
+        if (narrowHistory is not null)
+        {
+            await ScrollElementIntoViewAsync(window, narrowHistory, 10);
+            Capture(window, Path.Combine(directory, "13-narrow-dividend-temperature-history.png"));
+        }
+        // Narrow intraday detail popup: the range chips and stat cards must fit at 1240px.
         dividend.OpenCardCommand.Execute("h30269");
         await Task.Delay(400);
         window.UpdateLayout();

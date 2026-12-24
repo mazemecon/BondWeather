@@ -1512,6 +1512,108 @@ public class DividendIndexTests
     }
 
     [Fact]
+    public void Dividend_indicator_catalog_is_weight_descending_and_stats_carry_window_min_max()
+    {
+        // Card grid / thermometer component list read heaviest weight first (ties keep model order).
+        var catalog = DividendValuationAnalytics.ComponentCatalog;
+        Assert.Equal(
+            new[] { "valuation_position", "dividend_yield", "spread", "ma_deviation", "pe", "pb", "roe" },
+            catalog.Select(c => c.Key).ToArray());
+        Assert.Equal(new[] { 20.0, 20.0, 20.0, 15.0, 10.0, 10.0, 5.0 }, catalog.Select(c => c.Weight).ToArray());
+        Assert.True(catalog.Zip(catalog.Skip(1), (a, b) => a.Weight >= b.Weight).All(x => x));
+
+        var (raw, prices, yields) = SampleValuationInputs();
+        var m = DividendValuationAnalytics.Evaluate(DividendIndexCatalog.Get("h30269"), raw, prices, yields);
+        // PE window values: 10, 12, 8, 10, 11, 14, 11.2 -> min 8 at 2021-01-02, max 14 at 2026-06-01.
+        Assert.Equal(8.0, m.PeStats.WindowMin!.Value, 8);
+        Assert.Equal(14.0, m.PeStats.WindowMax!.Value, 8);
+        Assert.Equal(0.7, m.PbStats.WindowMin!.Value, 8);
+        Assert.Equal(1.0, m.PbStats.WindowMax!.Value, 8);
+        Assert.Equal(4.2, m.DividendYieldStats.WindowMin!.Value, 8);
+        Assert.Equal(5.5, m.DividendYieldStats.WindowMax!.Value, 8);
+        Assert.Equal(7.0, m.RoeStats.WindowMin!.Value, 8);
+        Assert.Equal(10.0, m.RoeStats.WindowMax!.Value, 8);
+        Assert.Equal(100.0 / 14.0 - 2.0, m.SpreadStats.WindowMin!.Value, 8);
+        Assert.Equal(100.0 / 8.0 - 2.0, m.SpreadStats.WindowMax!.Value, 8);
+
+        // An empty series has no window extremes either.
+        var none = DividendIndicatorStats.Empty;
+        Assert.Null(none.WindowMin);
+        Assert.Null(none.WindowMax);
+    }
+
+    [Fact]
+    public void Dividend_composite_history_chains_each_index_and_matches_the_summary_score()
+    {
+        var (raw, prices, yields) = SampleValuationInputs();
+        var full = DividendValuationAnalytics.Evaluate(DividendIndexCatalog.Get("h30269"), raw, prices, yields);
+
+        // Second index: PE / PB (no dividend yield, no ROE) + prices for MA deviation; its PE / PB
+        // observations sit on different dates (2018-01-03, 2024-01-03, 2026-12-19), so the date
+        // union contains a 2026-12-19 point the full index does not have.
+        var raw2 = new DividendValuationRaw
+        {
+            IndexId = "931446",
+            PeSeries =
+            [
+                new(new DateTime(2018, 1, 3), 9.0),
+                new(new DateTime(2024, 1, 3), 11.0),
+                new(new DateTime(2026, 12, 19), 10.0),
+            ],
+            PbSeries =
+            [
+                new(new DateTime(2024, 1, 3), 0.9),
+                new(new DateTime(2026, 12, 19), 0.85),
+            ],
+            ValuationDate = new DateTime(2026, 12, 19),
+            Source = "test",
+        };
+        var partial = DividendValuationAnalytics.Evaluate(DividendIndexCatalog.Get("931446"), raw2, prices, yields);
+        Assert.Equal(75.0, partial.AvailableWeight, 8); // valuation position 20 + spread 20 + MA deviation 15 + PE 10 + PB 10
+        Assert.NotNull(partial.Temperature);
+
+        // Third index: prices only (< 40 weight) has no temperature and must not enter the chain.
+        var thin = DividendValuationAnalytics.Evaluate(DividendIndexCatalog.Get("spcllhcp"), null, prices, yields);
+        Assert.Null(thin.Temperature);
+
+        var composite = DividendValuationAnalytics.BuildCompositeHistory([full, partial, thin]);
+        var sources = new[] { full, partial };
+        var dates = sources.SelectMany(s => s.TemperatureHistory.Select(p => p.Date.Date)).Distinct().OrderBy(d => d).ToList();
+        var expected = new List<DividendMetricPoint>();
+        foreach (var date in dates)
+        {
+            double weight = 0, weighted = 0;
+            foreach (var s in sources)
+            {
+                var last = s.TemperatureHistory.LastOrDefault(p => p.Date.Date <= date);
+                if (last is null) continue;
+                weight += s.AvailableWeight;
+                weighted += last.Value * s.AvailableWeight;
+            }
+            expected.Add(new DividendMetricPoint(date, weighted / weight));
+        }
+        Assert.Equal(expected.Count, composite.Count);
+        for (var i = 0; i < expected.Count; i++)
+        {
+            Assert.Equal(expected[i].Date, composite[i].Date);
+            Assert.Equal(expected[i].Value, composite[i].Value, 8);
+        }
+        Assert.Contains(composite, p => p.Date == new DateTime(2026, 12, 19));
+        Assert.True(composite.Count > full.TemperatureHistory.Count);
+        Assert.True(composite.Zip(composite.Skip(1), (a, b) => b.Date > a.Date).All(x => x));
+        Assert.All(composite, p => Assert.InRange(p.Value, 0, 100));
+
+        // The final point equals the composite temperature reported by Summarize.
+        var summary = DividendValuationAnalytics.Summarize([full, partial, thin]);
+        Assert.Equal(2, summary.IncludedCount);
+        Assert.Equal(summary.Score!.Value, composite[^1].Value, 8);
+        Assert.Equal((full.Temperature!.Value * 100 + partial.Temperature!.Value * 75) / 175.0, composite[^1].Value, 8);
+
+        Assert.Empty(DividendValuationAnalytics.BuildCompositeHistory([]));
+        Assert.Empty(DividendValuationAnalytics.BuildCompositeHistory([thin]));
+    }
+
+    [Fact]
     public void Dividend_temperature_zones_and_linear_scores_are_bounded()
     {
         Assert.Equal("ice", DividendValuationAnalytics.ZoneKeyFor(0));
