@@ -15,9 +15,9 @@ public sealed class DividendIndexClient
 {
     private const string CnbcChartUrl = "https://ts-api.cnbc.com/harmony/app/charts/{0}.json?symbol={1}&offers=false";
 
-    // Tencent public kline endpoint (used by the 成长 section for Shenzhen indices:
-    // 创业板指 sz399006 / 创业板50 sz399673). Each request returns at most ~2000 daily
-    // bars inside [start, end], so history is fetched in 7-year chunks.
+    // Tencent public kline endpoint (used by the 成长 section for 创业板指 sz399006
+    // and 恒生科技 hkHSTECH). Each request returns at most ~2000 daily bars inside
+    // [start, end], so history is fetched in 7-year chunks.
     private const string TencentKlineUrl = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param={0},day,{1:yyyy-MM-dd},{2:yyyy-MM-dd},{3},qfq";
     private const int TencentChunkYears = 7;
     private const int TencentMaxBars = 2000;
@@ -83,7 +83,8 @@ public sealed class DividendIndexClient
     }
 
     /// <summary>
-    /// Fetch daily closes for a Shenzhen index from Tencent's public kline endpoint.
+    /// Fetch daily closes for an index from Tencent's public kline endpoint
+    /// (Shenzhen indices such as sz399006 and Hang Seng indices such as hkHSTECH).
     /// The endpoint caps a single response at about 2000 bars ending at the requested
     /// end date, so the requested range is walked backwards in 7-year chunks.
     /// </summary>

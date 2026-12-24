@@ -9,13 +9,13 @@ namespace BondWeather.App.Services;
 /// <summary>
 /// Loads and caches the daily close series, the intraday real-time quotes, the
 /// minute series and the valuation inputs behind the 成长 page. The growth section
-/// mirrors the 红利 page: CSI-published indices come from the official CSI
-/// index-perf endpoint, Shenzhen indices (创业板指 / 创业板50) come from Tencent's
-/// public kline endpoint, intraday quotes come from Xueqiu (all six indices) and
-/// valuation inputs are the 易方达指数直通车 CDN series (PE / PB / dividend yield,
-/// all six codes covered). Each index is cached independently so a single failing
-/// source never blanks the rest, and growth caches are stored under growth-*.json
-/// so the 红利 page's caches stay untouched.
+/// mirrors the 红利 page: CSI-published indices (沪深300, 中证A500, 科创50) come from
+/// the official CSI index-perf endpoint, 创业板指 (sz399006) and 恒生科技 (hkHSTECH)
+/// come from Tencent's public kline endpoint, intraday quotes come from Xueqiu (all
+/// five indices) and valuation inputs are the 易方达指数直通车 CDN series (PE / PB /
+/// dividend yield, all five codes covered). Each index is cached independently so a
+/// single failing source never blanks the rest, and growth caches are stored under
+/// growth-*.json so the 红利 page's caches stay untouched.
 /// </summary>
 public sealed class GrowthSession : INotifyPropertyChanged
 {
@@ -68,7 +68,11 @@ public sealed class GrowthSession : INotifyPropertyChanged
         var cachedValuations = _cache.LoadGrowthValuations();
         if (cachedValuations is not null)
         {
-            foreach (var item in cachedValuations.Items) _valuations[item.IndexId] = item;
+            // Keep only the indices in the current catalog so stale entries from a
+            // previous index lineup are ignored (and dropped on the next save).
+            foreach (var item in cachedValuations.Items)
+                if (GrowthIndexCatalog.All.Any(x => x.Id == item.IndexId))
+                    _valuations[item.IndexId] = item;
             _valuationFetchedAt = cachedValuations.FetchedAt;
         }
     }
@@ -157,7 +161,7 @@ public sealed class GrowthSession : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Light refresh for the 60-second loop: only the six real-time quotes plus,
+    /// Light refresh for the 60-second loop: only the five real-time quotes plus,
     /// when the 分时 range is on screen, the minute series. Never touches the
     /// rate-limited daily history endpoints.
     /// </summary>
@@ -179,7 +183,7 @@ public sealed class GrowthSession : INotifyPropertyChanged
         }
     }
 
-    /// <summary>Fetch the intraday minute series for the six Xueqiu-covered indices.</summary>
+    /// <summary>Fetch the intraday minute series for the five Xueqiu-covered indices.</summary>
     public async Task RefreshIntradayAsync()
     {
         if (_isBusy || _quoteBusy || _intradayBusy) return;
@@ -267,7 +271,7 @@ public sealed class GrowthSession : INotifyPropertyChanged
 
     /// <summary>
     /// Refresh the valuation inputs (PE / PB / dividend yield from 易方达指数直通车
-    /// for all six growth indices). When the source fails, the previously cached
+    /// for all five growth indices). When the source fails, the previously cached
     /// series are kept; a series that the fresh bundle lacks also keeps its cache.
     /// </summary>
     private async Task<int> RefreshValuationsCoreAsync()

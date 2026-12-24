@@ -1689,19 +1689,50 @@ public class DividendIndexTests
     }
 
     [Fact]
-    public void Growth_catalog_lists_six_growth_indices_and_routes_data_sources()
+    public void Growth_catalog_lists_five_growth_indices_and_routes_data_sources()
     {
-        Assert.Equal(["399006", "000688", "399673", "931643", "000918", "000852"],
+        Assert.Equal(["000300", "000510", "399006", "000688", "HSTECH"],
             GrowthIndexCatalog.All.Select(x => x.Id).ToArray());
-        Assert.Equal(6, GrowthIndexCatalog.All.Select(x => x.Id).Distinct().Count());
-        Assert.Equal("创业板指", GrowthIndexCatalog.Get("399006").Name);
-        Assert.Equal(DividendIndexProvider.Tencent, GrowthIndexCatalog.Get("399006").Provider);
-        Assert.Equal("sz399006", GrowthIndexCatalog.Get("399006").ProviderSymbol);
+        Assert.Equal(5, GrowthIndexCatalog.All.Select(x => x.Id).Distinct().Count());
+
+        var csi300 = GrowthIndexCatalog.Get("000300");
+        Assert.Equal("沪深300", csi300.Name);
+        Assert.Equal("沪深300指数", csi300.FullName);
+        Assert.Equal(DividendIndexProvider.CsIndex, csi300.Provider);
+        Assert.Equal("000300", csi300.ProviderSymbol);
+        Assert.Equal("SH000300", csi300.QuoteSymbol);
+        Assert.Equal("000300", csi300.EfIndexCode);
+
+        var csiA500 = GrowthIndexCatalog.Get("000510");
+        Assert.Equal("中证A500", csiA500.Name);
+        Assert.Equal(DividendIndexProvider.CsIndex, csiA500.Provider);
+        Assert.Equal("000510", csiA500.ProviderSymbol);
+        Assert.Equal("SH000510", csiA500.QuoteSymbol);
+
+        var chinext = GrowthIndexCatalog.Get("399006");
+        Assert.Equal("创业板指", chinext.Name);
+        Assert.Equal(DividendIndexProvider.Tencent, chinext.Provider);
+        Assert.Equal("sz399006", chinext.ProviderSymbol);
+        Assert.Equal("SZ399006", chinext.QuoteSymbol);
+
         Assert.Equal(DividendIndexProvider.CsIndex, GrowthIndexCatalog.Get("000688").Provider);
-        Assert.Equal("CSI931643", GrowthIndexCatalog.Get("931643").QuoteSymbol);
-        Assert.Equal(6, GrowthIndexCatalog.All.Count(x => x.QuoteProvider == DividendQuoteProvider.Xueqiu));
+        Assert.Equal("SH000688", GrowthIndexCatalog.Get("000688").QuoteSymbol);
+
+        var hstech = GrowthIndexCatalog.Get("HSTECH");
+        Assert.Equal("恒生科技", hstech.Name);
+        Assert.Equal("恒生科技指数", hstech.FullName);
+        Assert.Equal("港股", hstech.Market);
+        Assert.Equal("HKD", hstech.Currency);
+        Assert.Equal(DividendIndexProvider.Tencent, hstech.Provider);
+        Assert.Equal("hkHSTECH", hstech.ProviderSymbol);
+        Assert.Equal("HKHSTECH", hstech.QuoteSymbol);
+        Assert.Equal("HSTECH", hstech.EfIndexCode);
+        Assert.Equal(new TimeSpan(16, 0, 0), hstech.CloseTime);
+
+        Assert.Equal(5, GrowthIndexCatalog.All.Count(x => x.QuoteProvider == DividendQuoteProvider.Xueqiu));
         Assert.All(GrowthIndexCatalog.All, x => Assert.False(string.IsNullOrWhiteSpace(x.EfIndexCode)));
         Assert.Throws<ArgumentException>(() => GrowthIndexCatalog.Get("h30269"));
+        Assert.Throws<ArgumentException>(() => GrowthIndexCatalog.Get("931643"));
     }
 
     [Fact]
@@ -1723,6 +1754,26 @@ public class DividendIndexTests
         Assert.Equal(2236.67, point.Close, 8);
         Assert.Empty(DividendIndexClient.ParseTencentKline(doc.RootElement, "sz399673",
             new DateTime(2026, 12, 1), new DateTime(2026, 12, 31)));
+    }
+
+    [Fact]
+    public void Tencent_kline_json_parses_hk_index_day_rows()
+    {
+        // Hang Seng indices (恒生科技 hkHSTECH) come back under "day" (no qfqday).
+        const string json = """
+            {"code":0,"msg":"","data":{"hkHSTECH":{"day":[
+              ["2026-12-23","3582.40","3592.58","3664.00","3578.58","1385027532"],
+              ["2026-12-24","3579.24","3621.78","3640.10","3560.00","900000000"]],
+              "qt":{}}}}
+            """;
+        using var doc = JsonDocument.Parse(json);
+        var points = DividendIndexClient.ParseTencentKline(doc.RootElement, "hkHSTECH",
+            new DateTime(2026, 12, 1), new DateTime(2026, 12, 31));
+        Assert.Equal(2, points.Count);
+        Assert.Equal(new DateTime(2026, 12, 23), points[0].Date);
+        Assert.Equal(3592.58, points[0].Close, 8);
+        Assert.Equal(new DateTime(2026, 12, 24), points[1].Date);
+        Assert.Equal(3621.78, points[1].Close, 8);
     }
 
     [Fact]

@@ -7,7 +7,7 @@ public enum DividendIndexProvider
     CsIndex,
     /// <summary>CNBC market-data chart endpoint, used for S&amp;P DJI and Hang Seng indices.</summary>
     Cnbc,
-    /// <summary>Tencent public kline endpoint (web.ifzq.gtimg.cn), used for Shenzhen indices such as 创业板指 / 创业板50.</summary>
+    /// <summary>Tencent public kline endpoint (web.ifzq.gtimg.cn), used for Shenzhen and Hang Seng indices such as 创业板指 (sz399006) and 恒生科技 (hkHSTECH).</summary>
     Tencent,
 }
 
