@@ -1,4 +1,90 @@
-# 验收记录 · BondWeather v1.27.0
+# 验收记录 · BondWeather v1.28.0
+
+验收时间：2026-12-24（北京时间 23:13–23:18，盘后）
+验收构建：`dist\BondWeather.exe`，63,437,927 字节
+SHA-256：`809764C6FBBAD548078BDA32F58F6303D86D4C3E2035795E31EAE9EF37FD03C2`
+环境：Windows x64，.NET 9 SDK 9.0.302；WPF Release 自包含单文件发布。
+
+## v1.28.0 本轮需求验收（成长板块十项估值模型并按权重降序排列）
+
+本轮用户原话：「我们继续完善这个项目：1.成长板块中：PB占10%，PE占10%，PS占10%，ROE占10%，股权风险溢价（ERP）占10%，股息率5%，自由现金流5%，历史点位15%，成长比值（中证红利和指数的比值）15%，PEG占10%，并按权重比例排序」
+
+| 本次指令 | 实现与验证 |
+| --- | --- |
+| 1. 十项指标与权重（合计 100%） | `GrowthValuationAnalytics` 重写为独立成长引擎，权重常量：历史点位 15、成长比值 15、PB 10、PE 10、PS 10、ROE 10、股权风险溢价（ERP）10、PEG 10、股息率 5、自由现金流 5（`WeightSum = 100`）。`ComponentCatalog` 按权重严格降序：`historical_level, growth_ratio, pb, pe, ps, roe, erp, peg, dividend_yield, fcf`，测试 `Growth_valuation_model_uses_the_ten_indicator_weights_and_catalog_order` 断言 10 项顺序与权重值、总和 100 且严格递减。 |
+| 2. 按权重比例排序 | 估值指标卡与温度计分项均由 `ComponentCatalog` 顺序驱动：3 列网格从左到右、从上到下依次为 历史点位 15% → 成长比值 15% → PB 10% → PE 10% → PS 10% → ROE 10% → 股权风险溢价 10% → PEG 10% → 股息率 5% → 自由现金流 5%（QA 日志 `cardKeys` 与截图 `13-growth-valuation.png` 已核对）；温度计单指数 10 个分项同序（`13-growth-temperature.png`）。 |
+| 3. 指标口径 | **历史点位** = 指数收盘点位近 10 年滚动分位（正向，越高越热）；**成长比值** = 中证红利（000922）收盘 ÷ 该指数收盘，比值越高说明成长相对红利越贵（反向，热度 = 100 − 分位）；**PB / PE / PS** = 易方达指数直通车 `pBLf / pETtm / pSTtm` 历史分位（正向）；**ROE** = 财务指标 `rOE` 最新报告期值在历史报告期中的分位（反向，盈利越强温度越低）；**股权风险溢价 ERP** = 100 / PE − 逐日对齐的 10 年期国债收益率（反向，ERP 越高股票越便宜、温度越低）；**PEG** = PE(TTM) ÷ 最近报告期净利润同比增速（%，仅增速 > 0 计入，时点对齐；正向）；**股息率** = 易方达 `index_dividend_ratio`（反向）；**自由现金流** = 100 / 市现率 TTM（`pCFTtm` 倒数，现金流收益率口径，反向）。 |
+| 4. 数据接入 | `EfIndexValuationClient`：估值文件一次解析 PE / PB / PS / 市现率（新增 `ParseValuationSeries`，保留 `ParseValuationPercentile` 兼容）；新增 `GetFinancialSeriesAsync` / `ParseFinancialIndicator` 解析 `index_financial_indicator_{code}.json` 的 `rOE` 与 `netProfitYoy`（四只中 000510 / 399006 / 000688 有，HSIII 404 → ROE / PEG 缺失自动剔除并归一化）。`GrowthIndexCatalog.DividendBenchmark` 新增中证红利 000922（`Tencent` / `sh000922`，来源“中证指数有限公司 · 经腾讯行情”）；`GrowthSession` 并行刷新基准日线并缓存 `growth-benchmark-000922.json`（1,697 根，2019-12-25 至 2026-12-24）；估值缓存同时持久化 PS / 市现率 / ROE / 净利润增速；`CacheService` 新增基准缓存读写。 |
+| 5. 数据源探测 | 易方达估值文件自带 `pSTtm`、`pCFTtm`（四只全覆盖）；`index_financial_indicator_{000510,399006,000688}.json` 返回 `rOE` 与 `netProfitYoy` 时间序列，`HSIII` 返回 404；中证指数接口 `csindex-home/perf/index-perf` 对 000922 长区间返回 403（WAF），腾讯公开 K 线 `web.ifzq.gtimg.cn` 的 `sh000922` 实测可取 1,697 根日线，故成长比值基准走腾讯 K 线。 |
+| 6. 温度合成 | 单指数温度 = 可用十项指标 `Σ(热度 × 权重) ÷ 可用权重`，可用权重不足 40 不出温度；缺失项剔除后按其余可用权重归一化。综合温度 = 各指数温度按可用权重加权平均（各指数 `AvailableWeight`：中证A500 / 创业板指 / 科创50 均 100，恒生互联网 80，故各 26.3% / 26.3% / 26.3% / 21.1%）。历史温度逐日滚动重算（新 10 序列 + `RollingWindowStats`），综合历史由 `BuildCompositeHistory` 逐日复合。 |
+| 7. 界面、文案与版本 | `GrowthViewModel` 的 `IndicatorCatalog` 重写为 10 个 `IndicatorMeta`（英文键、中文名、方向、计分方式、口径、权重、单位、Hint）；来源按指标显示（历史点位 → 指数来源；成长比值 → `指数来源 · 中证红利经腾讯行情`；ROE / PEG → 易方达指数直通车（财务指标）；其余 → 易方达指数直通车）；估值区块标题“系统估值 · 十项指标加权”，温度计说明与页脚口径全部改为十项权重；`GrowthView.xaml` 同步；`MainWindow.xaml` 侧栏版本行 **v1.28.0**；`build.ps1` / `BondWeather.App.csproj` 版本 **1.28.0 / 1.28.0.0**。 |
+| 8. 测试 | `dotnet test -c Release` **96 通过 / 0 失败 / 0 跳过**：删除旧六项门面测试，新增 `Growth_valuation_model_uses_the_ten_indicator_weights_and_catalog_order`、`Growth_valuation_metrics_compute_all_ten_indicators_and_temperature`（手算十项与总分 83.0）、`Growth_temperature_renormalises_missing_indicators_and_requires_weight_threshold`（缺 ROE / PEG 可用权重 80、温度 91.25；仅价格 + 基准 30 < 40；无基准剩 15）、`Growth_composite_temperature_weights_each_index_by_available_weight`；`EfIndex_parsers_read_pe_pb_and_dividend_yield_series` 扩展 PS / 市现率 / 财务指标断言；`Growth_catalog_lists_four_growth_indices_and_routes_data_sources` 增加 `DividendBenchmark` 断言。 |
+| 9. 文档 | `README.md`（顶部简介 / 当前版本 / v1.28.0 更新要点、功能表成长行、第 10 节、测试与 QA 记录、构建段落、版本沿革、数据边界）、`docs/BUILD.md`、`docs/QA.md` 已更新；`docs/screenshots`、`docs/qa/runner.log`、`docs/qa/qa-drawdown.csv` 已替换为本轮 QA 输出。 |
+
+**成长十项指标模型（v1.28.0，权重合计 100%，界面按权重降序）**
+
+| 顺序 | 指标（键） | 方向 | 权重 | 热度换算 | 数据来源 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 历史点位（`historical_level`） | 越高越热 | 15% | 指数收盘点位的近 10 年分位 | 指数日线（中证官方 / 腾讯 / 雪球） |
+| 2 | 成长比值（`growth_ratio`） | 越高越冷 | 15% | 100 − 比值（中证红利 000922 ÷ 指数）分位 | 000922 腾讯 K 线 + 指数日线 |
+| 3 | PB（`pb`） | 越高越热 | 10% | PB 分位 | 易方达指数直通车 `pBLf` |
+| 4 | PE（`pe`） | 越高越热 | 10% | PE(TTM) 分位 | 易方达指数直通车 `pETtm` |
+| 5 | PS（`ps`） | 越高越热 | 10% | PS(TTM) 分位 | 易方达指数直通车 `pSTtm` |
+| 6 | ROE（`roe`） | 越高越冷 | 10% | 100 − ROE 报告期分位 | 易方达财务指标 `rOE`（HSIII 无） |
+| 7 | 股权风险溢价（`erp`） | 越高越冷 | 10% | 100 − ERP 分位（ERP = 100/PE − 10Y 国债） | 易方达 PE + 本机 `ten-year-yield.json` |
+| 8 | PEG（`peg`） | 越高越热 | 10% | PEG 分位（PE(TTM) ÷ 净利润同比增速，仅增速 > 0） | 易方达 PE + 财务指标 `netProfitYoy`（HSIII 无） |
+| 9 | 股息率（`dividend_yield`） | 越高越冷 | 5% | 100 − 股息率分位 | 易方达 `index_dividend_ratio` |
+| 10 | 自由现金流（`fcf`） | 越高越冷 | 5% | 100 − 现金流收益率（100 ÷ 市现率 TTM）分位 | 易方达指数直通车 `pCFTtm` |
+| 合计 | — | — | **100%** | — | — |
+
+### 实现要点（v1.28.0）
+
+- **Core**：`Models/DividendValuationModels.cs` 扩展 `DividendSeriesBundle` / `DividendValuationRaw`（`PsSeries`、`CashFlowSeries`、`RoeSeries`、`NetProfitGrowthSeries`）；`Analytics/DividendValuationAnalytics.cs` 将 `NormalizeSeries` / `WindowSnapshot` / `RollingWindowStats` / `ComputeStats` / `YieldAsOf` / `MaxDate` 改为 internal 供成长复用（红利逻辑未动），`DividendValuationMetrics` 新增 `PsStats / RoeStats / ErpStats / FcfStats / HistoricalLevelStats / GrowthRatioStats / PegStats`；`Models/GrowthModels.cs` 新增 `DividendBenchmark`、`GrowthFinancialPoint` / `GrowthFinancialSeries`；`Data/EfIndexValuationClient.cs` 新增 `ParseValuationSeries`、`GetFinancialSeriesAsync`、`ParseFinancialIndicator`；`Analytics/GrowthValuationAnalytics.cs` 完全重写（独立成长引擎：十项序列构建、滚动历史、阈值 40、综合加权、`ZoneKeyFor` / `ZoneLabelFor` / `WindowLabel`）。
+- **App**：`Services/GrowthSession.cs` 新增基准序列加载与刷新、估值 / 财务并行取数与 `Include(fresh, cached)` 回退、`ValuationDate` 取五条日度序列最大日期；`Services/CacheService.cs` 新增 `LoadGrowthBenchmarkSeries` / `SaveGrowthBenchmarkSeries`（`growth-benchmark-000922.json`）；`ViewModels/GrowthViewModel.cs` 十项 `IndicatorCatalog`、按指标来源文案 `SourceNameFor`、格式化规则（股息率 / ERP / 自由现金流 / ROE 两位百分数、历史点位千分位两位小数、成长比值三位小数）；`Views/GrowthView.xaml` 文案；`ScreenshotRunner.cs` 成长 QA 注释同步。
+- **测试**：`tests/BondWeather.Core.Tests/CoreTests.cs` 新增 `SampleGrowthInputs()` 与 4 项成长模型测试，扩展 EfIndex 解析与目录测试。
+- **版本**：`build.ps1`、`src/BondWeather.App/BondWeather.App.csproj` 1.28.0 / 1.28.0.0，`MainWindow.xaml` 侧栏 `v1.28.0  债券 · 红利 · 黄金 · 成长`。
+
+### 测试（v1.28.0）
+
+`dotnet test -c Release`：**96 通过 / 0 失败 / 0 跳过**（v1.27.0 为 93 项）。
+- `Growth_valuation_model_uses_the_ten_indicator_weights_and_catalog_order`：`ComponentCatalog` 10 项且顺序为 `historical_level, growth_ratio, pb, pe, ps, roe, erp, peg, dividend_yield, fcf`，权重 15/15/10/10/10/10/10/10/5/5，合计 100，严格递减。
+- `Growth_valuation_metrics_compute_all_ten_indicators_and_temperature`：十项分量、热度、权重与总分均与手算一致（综合温度 83.0）。
+- `Growth_temperature_renormalises_missing_indicators_and_requires_weight_threshold`：缺 ROE / PEG 时可用权重 80、归一化后温度 91.25；仅价格 + 基准可用权重 30 < 40 无温度；缺基准仅剩 15 无温度。
+- `Growth_composite_temperature_weights_each_index_by_available_weight`：多指数综合温度按各指数可用权重加权。
+- `EfIndex_parsers_read_pe_pb_and_dividend_yield_series`：扩展断言 PS / 市现率 / `ParseFinancialIndicator`（ROE 2 条、净利润增速 3 条含负值、坏 JSON 为空）。
+- `Growth_catalog_lists_four_growth_indices_and_routes_data_sources`：增加 `DividendBenchmark`（000922 / `Tencent` / `sh000922`）断言。
+
+### 最终构建验收（v1.28.0）
+
+| 项 | 结果 |
+| --- | --- |
+| 构建 | `build.ps1`：96 项测试全过；`dist\BondWeather.exe` **63,437,927 字节**、SHA-256 `809764C6FBBAD548078BDA32F58F6303D86D4C3E2035795E31EAE9EF37FD03C2`；与另行发布到 `staging\BondWeather.exe` 的产物（同大小、同 SHA-256）逐字节一致，两次独立发布结果一致。构建前本机已无占用 `dist\BondWeather.exe` 的进程。 |
+| 自动界面验收 | 以与 dist 逐字节一致的 exe 执行 `--screenshots ../artifacts/qa_v1280_c`（工作目录 `staging`，仅使用不含空格 / 中文的相对路径）退出码 0；输出 87 张 PNG + `runner.log`（412 行）+ `qa-drawdown.csv` 共 89 文件；`docs/qa/runner.log`、`docs/qa/qa-drawdown.csv` 与 `docs/screenshots` 中 87 张 PNG 已同步为本轮输出（`docs/screenshots` 仍共 98 张）。 |
+| 截图更新 | 成长 5 张 `13-growth-{cards,valuation,valuation-detail,temperature,temperature-history}.png` 已更新：估值页 10 张卡按 15/15/10/10/10/10/10/10/5/5 降序排列、成长比值来源“中证指数有限公司 · 中证红利经腾讯行情”、ROE / PEG 来源“易方达指数直通车（财务指标）”、温度计单指数 10 个分项与历史曲线正常。 |
+
+### 自动界面验收读数（v1.28.0，2026-12-24 23:13–23:18 盘后）
+
+- **成长分布**：`section active=True; title='成长研究工作台'; tagline='成长指数 · 走势 · 估值 · 温度计'; badge='实时快照'; snapshot='数据源快照  2026-12-24 收盘'; fetched='本机快照  2026-12-24 23:17:39'; cards=4; withData=4/4; live=0/4; intradayCharts=4/4; error=''; notice=''`。
+- **分时卡**：`中证A500=4726.73, 创业板指=2238.04, 科创50=1263.06, 恒生互联网=1800.02`。
+- **估值默认 000510 中证A500**：`verdict='中证A500（000510）综合温度 36.6° · 偏冷 · 低估（10/10 项指标可用）'; date='估值数据截至 2026-12-24'; fetch='估值更新  2026-12-24 23:17:38'; indicators=10; available=10; cardKeys='historical_level,growth_ratio,pb,pe,ps,roe,erp,peg,dividend_yield,fcf'`；十卡（值 / 分位 / 热度 / 方向 / 权重）：历史点位 4,726.73（近10年 59% · 59° · 越高越热 · 15%）、成长比值 1.177（85% · 15° · 越高越冷 · 15%）、PB 1.51（近2.2年 24% · 24° · 越高越热 · 10%）、PE 15.43（40% · 40° · 越高越热 · 10%）、PS 1.34（40% · 40° · 越高越热 · 10%）、ROE 9.05%（近2年 33% · 67° · 越高越冷 · 10%）、股权风险溢价 4.96%（近2.2年 73% · 27° · 越高越冷 · 10%）、PEG 2.47（近2.2年 26% · 26° · 越高越热 · 10%）、股息率 2.58%（近2.2年 64% · 36° · 越高越冷 · 5%）、自由现金流 19.92%（近2.2年 72% · 28° · 越高越冷 · 5%）。卡片来源备注：历史点位“中证指数有限公司 · 最新 2026-12-24 · 样本 2,426 交易日”、成长比值“中证指数有限公司 · 中证红利经腾讯行情 · 最新 2026-12-24 · 样本 2,426 交易日”、ROE“易方达指数直通车（财务指标）· 最新 2026-09-30 · 样本 9 报告期”、PEG“易方达指数直通车（财务指标）· 最新 2026-12-23 · 样本 541 交易日”。
+- **切换 000688 科创50**：`verdict='科创50（000688）综合温度 44.7° · 中性（10/10 项指标可用）'`；历史点位 1,263.06 / 58°、成长比值 4.403 / 51°、PB 7.09 / 82°、PE 40.77 / 10°、PS 9.07 / 76°、ROE 6.71% / 60°、ERP 0.93% / 0°、PEG 0.30 / 0°、股息率 0.18% / 99°、自由现金流 4.13% / 7°；随后切回 `000510`。
+- **指标详情（自动打开第一张可用卡：000510 历史点位）**：`name='历史点位'; value='4,726.73'; percentile='近10年分位 59%'; heat='热度 59°'; window='近10年窗口（2016-12-26 起）：最低 3,255.28 · 中位 4,605.57 · 最高 6,577.13 · 样本 2,426 交易日'; range='近10年 · 2016-12 至 2026-12 · 2,426 交易日'; stats='区间最高 6,577.13（2021-02-10） · 最低 3,255.28（2019-01-03） · 均值 4,749.31'; points=2426`。
+- **温度计「综合」**：`score='27.9°'; zone='偏冷 · 低估'; verdict='成长偏冷 · 低估'; components=4; historyPoints=2545; historyRange='2016-12 至 2026-12 · 2,545 个交易日'; historyStats='区间最高 82.6°（2020-08-03） · 最低 10.9°（2024-02-02） · 均值 43.2°'; coldThreshold='40°'; badge='指标加权 · 实时估值'`；分项：中证A500 36.6°（权重 26.3% / 贡献 9.6°）、创业板指 18.0°（26.3% / 4.7°）、科创50 44.7°（26.3% / 11.8°）、恒生互联网 8.4°（21.1% / 1.8°）。
+- **温度计单指数 HSIII 恒生互联网**：`score='8.4°'; zone='冰点 · 极度低估'; verdict='恒生互联网 冰点 · 极度低估'; components=8; historyPoints=2460; historyRange='2016-12 至 2026-12 · 2,460 个交易日'`（HSIII 无 ROE 与 PEG 财务数据，8/10 项可用，按 80 权重归一化），随后切回 `composite`。
+- **缓存落盘**：新增 `growth-benchmark-000922.json`（170,741 字节，1,697 根日线，2019-12-25 至 2026-12-24）；`growth-valuations.json` 保留四只并包含 PS / 市现率 / ROE / 净利润增速序列；`growth-{000510,399006,000688,HSIII}.json` 日线缓存沿用并增量更新。
+- **已知外部异常**：本轮 QA 中债券页“月度晴雨 · 上月”检查 `monthWeatherPrev period=2026年11月; cells=0; error=True; message='该月曲线数据暂不可用：无法连接数据源，请检查网络或稍后重试。'`，属外部数据源网络波动，与成长板块改动无关；成长页全程 `error=''`、`notice=''`。
+
+### 已知说明（v1.28.0）
+
+- **财务指标仅覆盖 A 股三只**：ROE 与 PEG 依赖易方达 `index_financial_indicator_{code}.json`，000510 / 399006 / 000688 有数据（季度报告期），恒生互联网 HSIII 返回 404，故 HSIII 为 8/10 项可用、按可用权重归一化后计入综合温度（权重 21.1%）；PEG 仅在最近报告期净利润同比增速 > 0 时计入（增速 ≤ 0 时该指数 PEG 缺失并归一化）。
+- **成长比值基准**：中证红利 000922 取自腾讯公开 K 线 `sh000922`（1,697 根，2019-12-25 起），故成长比值分位窗口约 6.9 年；中证指数接口对长区间返回 403 WAF 限流，未采用。
+- **PS / 市现率**：易方达估值文件自带 `pSTtm`、`pCFTtm`，与 PE / PB 同源同期；自由现金流采用 100 ÷ 市现率 TTM 的现金流收益率代理口径，并非报表自由现金流绝对值。
+- **分位窗口**：所有指标分位与中位固定按近 10 年滚动窗口（历史不足按全部可得）计算，观察区间只切换详情曲线展示范围，不改变分位、热度与温度。
+- **口径**：全部为价格指数（恒生互联网以港元计价），不含股息再投资。以上仅作研究参考，不构成投资建议。
+
+---
+
+# 历史验收记录 · v1.27.0
 
 验收时间：2026-12-24（北京时间 17:53–17:56，盘后，估值数据截至 2026-12-23）
 验收构建：`dist\BondWeather.exe`，63,430,456 字节

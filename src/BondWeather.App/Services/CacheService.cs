@@ -97,6 +97,18 @@ public sealed class CacheService
         Save(Path.Combine(AppPaths.CacheDirectory, $"growth-{series.IndexId}.json"), series);
     }
 
+    /// <summary>Daily closes of 中证红利 (000922) used by the growth model's 成长比值 indicator.</summary>
+    public DividendIndexSeries? LoadGrowthBenchmarkSeries()
+    {
+        var value = Load<DividendIndexSeries>(Path.Combine(AppPaths.CacheDirectory, "growth-benchmark-000922.json"));
+        return value is null ? null : value with { IsFromCache = true };
+    }
+
+    public void SaveGrowthBenchmarkSeries(DividendIndexSeries series)
+    {
+        Save(Path.Combine(AppPaths.CacheDirectory, "growth-benchmark-000922.json"), series);
+    }
+
     public DividendValuationCache? LoadGrowthValuations()
     {
         var value = Load<DividendValuationCache>(Path.Combine(AppPaths.CacheDirectory, "growth-valuations.json"));

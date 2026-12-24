@@ -60,6 +60,22 @@ public sealed record DividendValuationMetrics
     /// <summary>Deviation of the close from its 250-day moving average, in percent.</summary>
     public DividendIndicatorStats MaDeviationStats { get; init; } = DividendIndicatorStats.Empty;
 
+    // ---- Growth-model indicators (v1.28.0; empty on the dividend page) ----
+    /// <summary>Price-to-sales TTM (PS) daily series.</summary>
+    public DividendIndicatorStats PsStats { get; init; } = DividendIndicatorStats.Empty;
+    /// <summary>Quarterly ROE report points (%).</summary>
+    public DividendIndicatorStats RoeStats { get; init; } = DividendIndicatorStats.Empty;
+    /// <summary>Equity risk premium: earnings yield (100 / PE) minus the 10-year government yield (%).</summary>
+    public DividendIndicatorStats ErpStats { get; init; } = DividendIndicatorStats.Empty;
+    /// <summary>Cash-flow yield proxy for free cash flow: 100 / price-to-cash-flow TTM (%).</summary>
+    public DividendIndicatorStats FcfStats { get; init; } = DividendIndicatorStats.Empty;
+    /// <summary>Index close level (历史点位) daily series.</summary>
+    public DividendIndicatorStats HistoricalLevelStats { get; init; } = DividendIndicatorStats.Empty;
+    /// <summary>Growth ratio: 中证红利 (000922) close divided by this index's close.</summary>
+    public DividendIndicatorStats GrowthRatioStats { get; init; } = DividendIndicatorStats.Empty;
+    /// <summary>PEG: PE(TTM) divided by the latest positive net-profit YoY growth (%).</summary>
+    public DividendIndicatorStats PegStats { get; init; } = DividendIndicatorStats.Empty;
+
     public double? Ma250 { get; init; }
     public int PriceSampleDays { get; init; }
 
@@ -493,7 +509,7 @@ public static class DividendValuationAnalytics
         Math.Clamp(50 + deviationPct / scalePct * 50, 0, 100);
 
     /// <summary>Ascending, one point per calendar day, filtered to positive finite values.</summary>
-    private static List<DividendMetricPoint> NormalizeSeries(
+    internal static List<DividendMetricPoint> NormalizeSeries(
         IReadOnlyList<DividendMetricPoint>? input,
         bool allowNegative)
     {
@@ -513,7 +529,7 @@ public static class DividendValuationAnalytics
     /// before that date, its percentile / median inside the window ending at that value's
     /// own date (so the last timeline point reproduces <see cref="ComputeStats"/> exactly).
     /// </summary>
-    private readonly record struct WindowSnapshot(double? Value, double? Percentile, double? Median, int Count)
+    internal readonly record struct WindowSnapshot(double? Value, double? Percentile, double? Median, int Count)
     {
         public static readonly WindowSnapshot Empty = new(null, null, null, 0);
     }
@@ -523,7 +539,7 @@ public static class DividendValuationAnalytics
     /// query date moves forward. Percentile and median are served by a Fenwick tree over
     /// coordinate-compressed values (O(log n) per update and query).
     /// </summary>
-    private sealed class RollingWindowStats
+    internal sealed class RollingWindowStats
     {
         private readonly List<DividendMetricPoint> _series;
         private readonly double[] _coords;
@@ -665,7 +681,7 @@ public static class DividendValuationAnalytics
     /// (all available observations when history is shorter). Percentile needs at
     /// least two observations in the window.
     /// </summary>
-    private static DividendIndicatorStats ComputeStats(List<DividendMetricPoint> series, bool allowNegative)
+    internal static DividendIndicatorStats ComputeStats(List<DividendMetricPoint> series, bool allowNegative)
     {
         if (series.Count == 0) return DividendIndicatorStats.Empty;
         var last = series[^1];
@@ -698,7 +714,7 @@ public static class DividendValuationAnalytics
     }
 
     /// <summary>Find the latest yield on or before <paramref name="date"/> (series must be ascending).</summary>
-    private static (double? Yield, DateTime? Date) YieldAsOf(IReadOnlyList<GovernmentYieldPoint> ascending, DateTime date)
+    internal static (double? Yield, DateTime? Date) YieldAsOf(IReadOnlyList<GovernmentYieldPoint> ascending, DateTime date)
     {
         double? value = null;
         DateTime? found = null;
@@ -711,7 +727,7 @@ public static class DividendValuationAnalytics
         return (value, found);
     }
 
-    private static DateTime? MaxDate(params DateTime?[] dates)
+    internal static DateTime? MaxDate(params DateTime?[] dates)
     {
         DateTime? max = null;
         foreach (var d in dates)

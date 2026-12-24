@@ -37,6 +37,7 @@ public sealed class GrowthSession : INotifyPropertyChanged
     private readonly Dictionary<string, DividendQuote> _quotes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DividendIntradaySeries> _intraday = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, DividendValuationRaw> _valuations = new(StringComparer.Ordinal);
+    private DividendIndexSeries? _benchmarkSeries;
     private bool _isBusy;
     private bool _historyBusy;
     private bool _quoteBusy;
@@ -66,6 +67,7 @@ public sealed class GrowthSession : INotifyPropertyChanged
             var cached = _cache.LoadGrowthSeries(info.Id);
             if (cached is { Points.Count: > 1 }) _series[info.Id] = cached;
         }
+        _benchmarkSeries = _cache.LoadGrowthBenchmarkSeries();
         var cachedValuations = _cache.LoadGrowthValuations();
         if (cachedValuations is not null)
         {
@@ -100,6 +102,9 @@ public sealed class GrowthSession : INotifyPropertyChanged
 
     public DividendValuationRaw? GetValuation(string indexId) =>
         _valuations.TryGetValue(indexId, out var valuation) ? valuation : null;
+
+    /// <summary>Daily closes of 中证红利 (000922), the benchmark of the 成长比值 indicator.</summary>
+    public DividendIndexSeries? GetBenchmarkSeries() => _benchmarkSeries;
 
     /// <summary>Latest 10-year government yield from the local cache (empty when unavailable).</summary>
     public IReadOnlyList<GovernmentYieldPoint> GetTenYearYields() => _cache.LoadTenYearYields() ?? [];
@@ -216,6 +221,7 @@ public sealed class GrowthSession : INotifyPropertyChanged
         var start = HistoryStart;
         var failures = 0;
 
+        var benchmarkTask = RefreshBenchmarkCoreAsync(today);
         var tasks = GrowthIndexCatalog.All.Select(async info =>
         {
             try
@@ -266,8 +272,58 @@ public sealed class GrowthSession : INotifyPropertyChanged
                 MarkCached(info.Id);
             }
         });
-        await Task.WhenAll(tasks);
+        await Task.WhenAll(tasks.Append(benchmarkTask));
         return failures;
+    }
+
+    /// <summary>
+    /// Refresh 中证红利 (000922) daily closes used by the 成长比值 indicator. Failures
+    /// are swallowed (the cached series, when present, stays in use and the indicator
+    /// simply drops out if no history is available).
+    /// </summary>
+    private async Task RefreshBenchmarkCoreAsync(DateTime today)
+    {
+        try
+        {
+            var existing = _benchmarkSeries;
+            var hasHistory = existing is { Points.Count: > 1 };
+            var requestStart = HistoryStart;
+            var incremental = false;
+            if (hasHistory)
+            {
+                var cachedIsFull = existing!.FirstDate.Date <= HistoryStart.AddDays(60);
+                var lookbackStart = existing.LastDate.Date.AddDays(-IncrementalLookbackDays);
+                if (cachedIsFull && lookbackStart > HistoryStart)
+                {
+                    requestStart = lookbackStart;
+                    incremental = true;
+                }
+            }
+            var info = GrowthIndexCatalog.DividendBenchmark;
+            var fetched = await _client.GetHistoryAsync(info, requestStart, today);
+            if (incremental && fetched.Count == 0)
+                throw new InvalidOperationException("增量刷新未返回数据。");
+            var points = incremental
+                ? MergeIncremental(existing!.Points, fetched, requestStart)
+                : fetched;
+            if (points.Count < 2) return;
+            var series = new DividendIndexSeries
+            {
+                IndexId = info.Id,
+                DisplayName = info.Name,
+                Code = info.Code,
+                Source = info.Source,
+                Points = points,
+                FetchedAt = BeijingClock.Now,
+                IsFromCache = false,
+            };
+            _benchmarkSeries = series;
+            _cache.SaveGrowthBenchmarkSeries(series);
+        }
+        catch
+        {
+            // The benchmark is optional: missing series simply removes 成长比值 from the score.
+        }
     }
 
     /// <summary>
@@ -282,9 +338,12 @@ public sealed class GrowthSession : INotifyPropertyChanged
             : _client.GetHistoryAsync(info, start, end);
 
     /// <summary>
-    /// Refresh the valuation inputs (PE / PB / dividend yield from 易方达指数直通车
-    /// for all four growth indices). When the source fails, the previously cached
-    /// series are kept; a series that the fresh bundle lacks also keeps its cache.
+    /// Refresh the valuation inputs for all four growth indices from 易方达指数直通车:
+    /// PE / PB / PS / dividend yield / P/CF from the daily valuation files, and ROE /
+    /// net-profit YoY growth from the quarterly financial-indicator file (published for
+    /// the three A-share indices; 恒生互联网 has no file). When the source fails, the
+    /// previously cached series are kept; a series that the fresh bundle lacks also
+    /// keeps its cache.
     /// </summary>
     private async Task<int> RefreshValuationsCoreAsync()
     {
@@ -312,17 +371,38 @@ public sealed class GrowthSession : INotifyPropertyChanged
                 return;
             }
 
-            var pe = bundle.PeSeries.Count > 0 ? bundle.PeSeries : existing?.PeSeries ?? [];
-            var pb = bundle.PbSeries.Count > 0 ? bundle.PbSeries : existing?.PbSeries ?? [];
-            var dy = bundle.DividendYieldSeries.Count > 0 ? bundle.DividendYieldSeries : existing?.DividendYieldSeries ?? [];
+            // Financial indicators (ROE / net-profit growth) are optional per index:
+            // 恒生互联网 has no published file (404 -> empty), and a transient failure
+            // keeps the cached series.
+            GrowthFinancialSeries? financial;
+            try
+            {
+                financial = await _efValuationClient.GetFinancialSeriesAsync(info.EfIndexCode);
+            }
+            catch
+            {
+                financial = null;
+            }
+
+            var pe = Include(bundle.PeSeries, existing?.PeSeries);
+            var pb = Include(bundle.PbSeries, existing?.PbSeries);
+            var ps = Include(bundle.PsSeries, existing?.PsSeries);
+            var dy = Include(bundle.DividendYieldSeries, existing?.DividendYieldSeries);
+            var cf = Include(bundle.CashFlowSeries, existing?.CashFlowSeries);
+            var roe = Include(financial?.RoeSeries, existing?.RoeSeries);
+            var growth = Include(financial?.NetProfitGrowthSeries, existing?.NetProfitGrowthSeries);
             var raw = new DividendValuationRaw
             {
                 IndexId = info.Id,
                 PeSeries = pe,
                 PbSeries = pb,
+                PsSeries = ps,
                 DividendYieldSeries = dy,
-                ValuationDate = MaxDate(LastDate(pe), LastDate(pb), LastDate(dy)),
-                Source = "易方达指数直通车（PE / PB / 股息率）",
+                CashFlowSeries = cf,
+                RoeSeries = roe,
+                NetProfitGrowthSeries = growth,
+                ValuationDate = MaxDate(LastDate(pe), LastDate(pb), LastDate(ps), LastDate(dy), LastDate(cf)),
+                Source = "易方达指数直通车（PE / PB / PS / 股息率 / 市现率 / ROE / 净利润增速）",
                 FetchedAt = BeijingClock.Now,
                 IsFromCache = false,
             };
@@ -347,6 +427,10 @@ public sealed class GrowthSession : INotifyPropertyChanged
         }
         return failures;
     }
+
+    private static IReadOnlyList<DividendMetricPoint> Include(
+        IReadOnlyList<DividendMetricPoint>? fresh, IReadOnlyList<DividendMetricPoint>? cached) =>
+        fresh is { Count: > 0 } ? fresh : cached ?? [];
 
     private static DateTime? LastDate(IReadOnlyList<DividendMetricPoint> series) =>
         series.Count > 0 ? series[^1].Date : null;

@@ -632,7 +632,7 @@ public static class ScreenshotRunner
         await Task.Delay(200);
     }
 
-    /// <summary>QA for the 成长 page (framework stage): four intraday cards (incl. 恒生互联网), six-indicator valuation cards, thermometer and the indicator detail popup.</summary>
+    /// <summary>QA for the 成长 page: four intraday cards (incl. 恒生互联网), ten-indicator valuation cards (v1.28.0 weighted model), thermometer and the indicator detail popup.</summary>
     private static async Task CaptureGrowthAsync(MainWindow window, MainViewModel vm, string directory, App? app)
     {
         app?.TraceQa("QA growth start");

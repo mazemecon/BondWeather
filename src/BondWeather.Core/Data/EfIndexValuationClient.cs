@@ -25,9 +25,9 @@ public sealed class EfIndexValuationClient
     public EfIndexValuationClient(HttpClient http) => _http = http;
 
     /// <summary>
-    /// Fetch the PE / PB / dividend-yield series for one index code. A missing
-    /// file (404) leaves just that series empty; network failures propagate so the
-    /// session can keep the cached values and report a refresh failure.
+    /// Fetch the PE / PB / PS / P/CF / dividend-yield series for one index code. A
+    /// missing file (404) leaves just that series empty; network failures propagate
+    /// so the session can keep the cached values and report a refresh failure.
     /// </summary>
     public async Task<DividendSeriesBundle> GetSeriesAsync(string code, CancellationToken ct = default)
     {
@@ -37,9 +37,9 @@ public sealed class EfIndexValuationClient
         var dividendTask = TryGetTextAsync($"index_dividend_ratio_{c}.json", ct);
         await Task.WhenAll(valuationTask, dividendTask);
 
-        var (pe, pb) = valuationTask.Result is { } valuationJson
-            ? ParseValuationPercentile(valuationJson)
-            : ([], []);
+        var (pe, pb, ps, cashFlow) = valuationTask.Result is { } valuationJson
+            ? ParseValuationSeries(valuationJson)
+            : ([], [], [], []);
         var dividendYield = dividendTask.Result is { } dividendJson
             ? ParseDividendRatio(dividendJson)
             : [];
@@ -48,15 +48,44 @@ public sealed class EfIndexValuationClient
         {
             PeSeries = pe,
             PbSeries = pb,
+            PsSeries = ps,
+            CashFlowSeries = cashFlow,
             DividendYieldSeries = dividendYield,
         };
+    }
+
+    /// <summary>
+    /// Fetch the quarterly financial-indicator series (ROE and net-profit YoY growth)
+    /// for one index code. Used by the 成长 page's ROE and PEG indicators; the file is
+    /// published for A-share CSI indices only, so a 404 leaves both series empty.
+    /// </summary>
+    public async Task<GrowthFinancialSeries> GetFinancialSeriesAsync(string code, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(code)) return GrowthFinancialSeries.Empty;
+        var c = Uri.EscapeDataString(code.Trim());
+        var json = await TryGetTextAsync($"index_financial_indicator_{c}.json", ct);
+        return json is null ? GrowthFinancialSeries.Empty : ParseFinancialIndicator(json);
     }
 
     /// <summary>Parse the daily PE(TTM) / PB(LF) file (rows: trdDt, pETtm, pBLf).</summary>
     public static (IReadOnlyList<DividendMetricPoint> Pe, IReadOnlyList<DividendMetricPoint> Pb) ParseValuationPercentile(string json)
     {
+        var (pe, pb, _, _) = ParseValuationSeries(json);
+        return (pe, pb);
+    }
+
+    /// <summary>
+    /// Parse the daily valuation file: PE(TTM) `pETtm`, PB(LF) `pBLf`, PS(TTM) `pSTtm`
+    /// and price-to-cash-flow TTM `pCFTtm`. Each series is ascending by date and keeps
+    /// only positive finite values.
+    /// </summary>
+    public static (IReadOnlyList<DividendMetricPoint> Pe, IReadOnlyList<DividendMetricPoint> Pb,
+        IReadOnlyList<DividendMetricPoint> Ps, IReadOnlyList<DividendMetricPoint> CashFlow) ParseValuationSeries(string json)
+    {
         var pe = new List<DividendMetricPoint>();
         var pb = new List<DividendMetricPoint>();
+        var ps = new List<DividendMetricPoint>();
+        var cashFlow = new List<DividendMetricPoint>();
         foreach (var row in EnumerateRows(json))
         {
             if (!TryGetDate(row, "trdDt", out var date)) continue;
@@ -64,8 +93,32 @@ public sealed class EfIndexValuationClient
             if (peValue is not null) pe.Add(new DividendMetricPoint(date, peValue.Value));
             var pbValue = PositiveOrNull(row, "pBLf");
             if (pbValue is not null) pb.Add(new DividendMetricPoint(date, pbValue.Value));
+            var psValue = PositiveOrNull(row, "pSTtm");
+            if (psValue is not null) ps.Add(new DividendMetricPoint(date, psValue.Value));
+            var cfValue = PositiveOrNull(row, "pCFTtm");
+            if (cfValue is not null) cashFlow.Add(new DividendMetricPoint(date, cfValue.Value));
         }
-        return (Normalize(pe), Normalize(pb));
+        return (Normalize(pe), Normalize(pb), Normalize(ps), Normalize(cashFlow));
+    }
+
+    /// <summary>
+    /// Parse the quarterly financial-indicator file (rows: trdDt, rOE, netProfitYoy).
+    /// ROE and net-profit YoY growth are kept as report-date points; invalid rows are
+    /// skipped and each series keeps one point per report date (last row wins).
+    /// </summary>
+    public static GrowthFinancialSeries ParseFinancialIndicator(string json)
+    {
+        var roe = new List<DividendMetricPoint>();
+        var growth = new List<DividendMetricPoint>();
+        foreach (var row in EnumerateRows(json))
+        {
+            if (!TryGetDate(row, "trdDt", out var date)) continue;
+            var roeValue = NumberOrNull(row, "rOE");
+            if (roeValue is not null) roe.Add(new DividendMetricPoint(date, roeValue.Value));
+            var growthValue = NumberOrNull(row, "netProfitYoy");
+            if (growthValue is not null) growth.Add(new DividendMetricPoint(date, growthValue.Value));
+        }
+        return new GrowthFinancialSeries(Normalize(roe), Normalize(growth));
     }
 
     /// <summary>Parse the daily dividend-yield file (rows: trdDt, dividendYield in percent).</summary>

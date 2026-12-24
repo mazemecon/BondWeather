@@ -40,4 +40,34 @@ public static class GrowthIndexCatalog
 
     public static DividendIndexInfo Get(string id) =>
         All.FirstOrDefault(x => x.Id == id) ?? throw new ArgumentException($"未知的成长指数：{id}", nameof(id));
+
+    /// <summary>
+    /// Benchmark for the 成长比值 indicator: 中证红利指数 (000922). Daily closes come
+    /// from Tencent's public kline endpoint (sh000922, 7-year chunks back to 2012); the
+    /// CSI endpoint blocks the full-range 2012-2026 request with a 403 WAF page.
+    /// The growth ratio is benchmark close / growth-index close (higher = growth relatively cheap).
+    /// </summary>
+    public static readonly DividendIndexInfo DividendBenchmark = new(
+        "000922", "中证红利", "中证红利指数", "000922", "A股", "CNY",
+        "中证指数有限公司 · 经腾讯行情", DividendIndexProvider.Tencent, "sh000922");
+}
+
+/// <summary>
+/// One quarterly report point of the 易方达指数直通车 financial-indicator file
+/// (index_financial_indicator_{code}.json): ROE (%) and net-profit YoY growth (%).
+/// </summary>
+public sealed record GrowthFinancialPoint(DateTime Date, double? Roe, double? NetProfitYoy);
+
+/// <summary>
+/// Financial-indicator series of one index parsed from the 易方达指数直通车 file:
+/// quarterly ROE and quarterly net-profit YoY growth, ascending by report date.
+/// The file is published for A-share CSI indices only; Hang Seng indices such as
+/// 恒生互联网 have no file (404), leaving both series empty.
+/// </summary>
+public sealed record GrowthFinancialSeries(
+    IReadOnlyList<DividendMetricPoint> RoeSeries,
+    IReadOnlyList<DividendMetricPoint> NetProfitGrowthSeries)
+{
+    public static readonly GrowthFinancialSeries Empty = new([], []);
+    public bool HasAny => RoeSeries.Count > 0 || NetProfitGrowthSeries.Count > 0;
 }

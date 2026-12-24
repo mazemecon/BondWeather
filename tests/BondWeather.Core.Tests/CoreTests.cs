@@ -1642,9 +1642,9 @@ public class DividendIndexTests
     public void EfIndex_parsers_read_pe_pb_and_dividend_yield_series()
     {
         const string valuationJson = """
-            [{"trdDt":"2026-12-18","pETtm":8.97,"pBLf":0.85,"pETtm10Y":78.4,"pBLf10Y":60.5},
-             {"trdDt":"2026-12-21","pETtm":9.01,"pBLf":0.86,"pETtm10Y":79.1,"pBLf10Y":61.2},
-             {"trdDt":"2026-12-19","pETtm":0,"pBLf":null,"pETtm10Y":0,"pBLf10Y":0},
+            [{"trdDt":"2026-12-18","pETtm":8.97,"pBLf":0.85,"pSTtm":1.2,"pCFTtm":5.1,"pETtm10Y":78.4,"pBLf10Y":60.5},
+             {"trdDt":"2026-12-21","pETtm":9.01,"pBLf":0.86,"pSTtm":1.25,"pCFTtm":5.2,"pETtm10Y":79.1,"pBLf10Y":61.2},
+             {"trdDt":"2026-12-19","pETtm":0,"pBLf":null,"pSTtm":0,"pCFTtm":null,"pETtm10Y":0,"pBLf10Y":0},
              {"trdDt":"bad-date","pETtm":8.0,"pBLf":0.8}]
             """;
         var (pe, pb) = EfIndexValuationClient.ParseValuationPercentile(valuationJson);
@@ -1654,6 +1654,29 @@ public class DividendIndexTests
         Assert.Equal(9.01, pe[^1].Value, 8);
         Assert.Equal(2, pb.Count);
         Assert.Equal(0.86, pb[^1].Value, 8);
+        var (pe2, pb2, ps, cf) = EfIndexValuationClient.ParseValuationSeries(valuationJson);
+        Assert.Equal(2, pe2.Count);
+        Assert.Equal(2, pb2.Count);
+        Assert.Equal(2, ps.Count);
+        Assert.Equal(1.25, ps[^1].Value, 8);
+        Assert.Equal(2, cf.Count);
+        Assert.Equal(5.2, cf[^1].Value, 8);
+
+        const string financialJson = """
+            [{"trdDt":"2026-09-30","rOE":9.05,"netProfitYoy":6.25},
+             {"trdDt":"2026-06-30","rOE":9.66,"netProfitYoy":19.38},
+             {"trdDt":"2026-03-31","rOE":null,"netProfitYoy":-3.5},
+             {"trdDt":"bad-date","rOE":5,"netProfitYoy":5}]
+            """;
+        var financial = EfIndexValuationClient.ParseFinancialIndicator(financialJson);
+        Assert.Equal(2, financial.RoeSeries.Count);
+        Assert.Equal(new DateTime(2026, 6, 30), financial.RoeSeries[0].Date);
+        Assert.Equal(new DateTime(2026, 9, 30), financial.RoeSeries[1].Date);
+        Assert.Equal(9.05, financial.RoeSeries[^1].Value, 8);
+        Assert.Equal(3, financial.NetProfitGrowthSeries.Count);
+        Assert.Equal(-3.5, financial.NetProfitGrowthSeries[0].Value, 8);
+        Assert.Equal(6.25, financial.NetProfitGrowthSeries[^1].Value, 8);
+        Assert.False(EfIndexValuationClient.ParseFinancialIndicator("not json").HasAny);
 
         const string dividendJson = """
             [{"dividendYield":4.49,"trdCode":"h30269","trdDt":"2026-12-21"},
@@ -1727,6 +1750,9 @@ public class DividendIndexTests
 
         Assert.Equal(4, GrowthIndexCatalog.All.Count(x => x.QuoteProvider == DividendQuoteProvider.Xueqiu));
         Assert.All(GrowthIndexCatalog.All, x => Assert.False(string.IsNullOrWhiteSpace(x.EfIndexCode)));
+        // 中证红利 (000922) is the benchmark of the 成长比值 indicator, fetched via Tencent kline (sh000922).
+        Assert.Equal("sh000922", GrowthIndexCatalog.DividendBenchmark.ProviderSymbol);
+        Assert.Equal(DividendIndexProvider.Tencent, GrowthIndexCatalog.DividendBenchmark.Provider);
         Assert.Throws<ArgumentException>(() => GrowthIndexCatalog.Get("000300"));
         Assert.Throws<ArgumentException>(() => GrowthIndexCatalog.Get("HSTECH"));
         Assert.Throws<ArgumentException>(() => GrowthIndexCatalog.Get("h30269"));
@@ -1809,26 +1835,195 @@ public class DividendIndexTests
     }
 
     [Fact]
-    public void Growth_valuation_facade_uses_the_six_indicator_framework_defaults()
+    public void Growth_valuation_model_uses_the_ten_indicator_weights_and_catalog_order()
     {
-        Assert.Equal(6, GrowthValuationAnalytics.ComponentCatalog.Count);
-        Assert.Equal(["dividend_yield", "pe", "spread", "pb", "valuation_position", "ma_deviation"],
+        Assert.Equal(10, GrowthValuationAnalytics.ComponentCatalog.Count);
+        Assert.Equal(
+            ["historical_level", "growth_ratio", "pb", "pe", "ps", "roe", "erp", "peg", "dividend_yield", "fcf"],
             GrowthValuationAnalytics.ComponentCatalog.Select(c => c.Key).ToArray());
-        Assert.Equal(100.0,
-            GrowthValuationAnalytics.WeightValuationPosition + GrowthValuationAnalytics.WeightDividendYield +
-            GrowthValuationAnalytics.WeightSpread + GrowthValuationAnalytics.WeightMaDeviation +
-            GrowthValuationAnalytics.WeightPe + GrowthValuationAnalytics.WeightPb, 8);
+        Assert.Equal(
+            [15.0, 15.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 5.0, 5.0],
+            GrowthValuationAnalytics.ComponentCatalog.Select(c => c.Weight).ToArray());
+        Assert.Equal(100.0, GrowthValuationAnalytics.ComponentCatalog.Sum(c => c.Weight), 8);
+        // Strictly non-increasing weights (ties keep the model order).
+        var weights = GrowthValuationAnalytics.ComponentCatalog.Select(c => c.Weight).ToList();
+        for (var i = 1; i < weights.Count; i++) Assert.True(weights[i] <= weights[i - 1]);
+
+        Assert.Equal(15, GrowthValuationAnalytics.WeightHistoricalLevel);
+        Assert.Equal(15, GrowthValuationAnalytics.WeightGrowthRatio);
+        Assert.Equal(10, GrowthValuationAnalytics.WeightPb);
+        Assert.Equal(10, GrowthValuationAnalytics.WeightPe);
+        Assert.Equal(10, GrowthValuationAnalytics.WeightPs);
+        Assert.Equal(10, GrowthValuationAnalytics.WeightRoe);
+        Assert.Equal(10, GrowthValuationAnalytics.WeightErp);
+        Assert.Equal(10, GrowthValuationAnalytics.WeightPeg);
+        Assert.Equal(5, GrowthValuationAnalytics.WeightDividendYield);
+        Assert.Equal(5, GrowthValuationAnalytics.WeightFcf);
+    }
+
+    [Fact]
+    public void Growth_valuation_metrics_compute_all_ten_indicators_and_temperature()
+    {
         var info = GrowthIndexCatalog.Get("399006");
-        var (raw, prices, yields) = SampleValuationInputs();
-        var m = GrowthValuationAnalytics.Evaluate(info, raw, prices, yields);
-        Assert.Equal("399006", m.IndexId);
-        Assert.Equal(6, m.Components.Count);
+        var (raw, prices, yields, benchmark) = SampleGrowthInputs();
+        var m = GrowthValuationAnalytics.Evaluate(info, raw, prices, yields, benchmark);
+
+        // Independent indicator values and 10-year window percentiles.
+        Assert.Equal(20.0, m.PeStats.Value!.Value, 8);
+        Assert.Equal(100.0, m.PeStats.Percentile!.Value, 8);
+        Assert.Equal(3.0, m.PbStats.Value!.Value, 8);
+        Assert.Equal(5.0, m.PsStats.Value!.Value, 8);
+        Assert.Equal(100.0, m.PsStats.Percentile!.Value, 8);
+        Assert.Equal(2.5, m.DividendYieldStats.Value!.Value, 8);
+        Assert.Equal(20.0, m.DividendYieldStats.Percentile!.Value, 8);
+        // FCF yield proxy = 100 / P/CF = 100 / 10 = 10%.
+        Assert.Equal(10.0, m.FcfStats.Value!.Value, 8);
+        Assert.Equal(20.0, m.FcfStats.Percentile!.Value, 8);
+        // ERP = 100 / 20 - 1.5 = 3.5%.
+        Assert.Equal(3.5, m.ErpStats.Value!.Value, 8);
+        Assert.Equal(20.0, m.ErpStats.Percentile!.Value, 8);
+        Assert.Equal(16.0, m.RoeStats.Value!.Value, 8);
+        Assert.Equal(100.0, m.RoeStats.Percentile!.Value, 8);
+        // PEG = PE / net-profit YoY growth = 20 / 20 = 1.0.
+        Assert.Equal(1.0, m.PegStats.Value!.Value, 8);
+        Assert.Equal(100.0, m.PegStats.Percentile!.Value, 8);
+        Assert.Equal(140.0, m.HistoricalLevelStats.Value!.Value, 8);
+        Assert.Equal(100.0, m.HistoricalLevelStats.Percentile!.Value, 8);
+        // 成长比值 = 中证红利 120 / index 140.
+        Assert.Equal(120.0 / 140.0, m.GrowthRatioStats.Value!.Value, 8);
+        Assert.Equal(20.0, m.GrowthRatioStats.Percentile!.Value, 8);
+        Assert.Equal(new DateTime(2026, 12, 18), m.ValuationDate);
+
+        // Every indicator available: full weight, 10 components, exact heat scores.
+        Assert.Equal(100.0, m.AvailableWeight, 8);
         Assert.NotNull(m.Temperature);
-        // A growth index with only price data (no PE/PB/DY) has just the MA-deviation
-        // weight (5), below the 40 threshold, so no temperature is produced.
-        var thin = GrowthValuationAnalytics.Evaluate(info, null, prices, yields);
-        Assert.Equal(5.0, thin.AvailableWeight, 8);
+        Assert.Equal(10, m.Components.Count);
+        Assert.Equal(1.0, m.Components.Sum(c => c.NormalizedWeight), 8);
+        Assert.Equal(m.Temperature!.Value, m.Components.Sum(c => c.Contribution!.Value), 8);
+        DividendTemperatureComponent Comp(string key) => m.Components.First(c => c.Key == key);
+        Assert.Equal(100.0, Comp("historical_level").Score!.Value, 8);
+        Assert.Equal(80.0, Comp("growth_ratio").Score!.Value, 8);      // 100 - 20
+        Assert.Equal(100.0, Comp("pb").Score!.Value, 8);
+        Assert.Equal(100.0, Comp("pe").Score!.Value, 8);
+        Assert.Equal(100.0, Comp("ps").Score!.Value, 8);
+        Assert.Equal(0.0, Comp("roe").Score!.Value, 8);                // 100 - 100
+        Assert.Equal(80.0, Comp("erp").Score!.Value, 8);
+        Assert.Equal(100.0, Comp("peg").Score!.Value, 8);
+        Assert.Equal(80.0, Comp("dividend_yield").Score!.Value, 8);
+        Assert.Equal(80.0, Comp("fcf").Score!.Value, 8);
+        Assert.Equal(0.15, Comp("historical_level").NormalizedWeight, 8);
+        Assert.Equal(0.15, Comp("growth_ratio").NormalizedWeight, 8);
+        Assert.Equal(0.10, Comp("pb").NormalizedWeight, 8);
+        Assert.Equal(0.10, Comp("peg").NormalizedWeight, 8);
+        Assert.Equal(0.05, Comp("dividend_yield").NormalizedWeight, 8);
+        Assert.Equal(0.05, Comp("fcf").NormalizedWeight, 8);
+        // Weighted heat: (15*100 + 15*80 + 10*100*4 + 10*0 + 10*80 + 10*100 + 5*80 + 5*80) / 100 = 83.0.
+        Assert.Equal(83.0, m.Temperature.Value, 8);
+        Assert.Equal(GrowthValuationAnalytics.ZoneKeyFor(m.Temperature), m.ZoneKey);
+        // The daily temperature history ends at the current temperature.
+        Assert.True(m.TemperatureHistory.Count > 1);
+        Assert.Equal(m.Temperature.Value, m.TemperatureHistory[^1].Value, 8);
+        Assert.Equal(new DateTime(2026, 12, 18), m.TemperatureHistory[^1].Date);
+    }
+
+    [Fact]
+    public void Growth_temperature_renormalises_missing_indicators_and_requires_weight_threshold()
+    {
+        var info = GrowthIndexCatalog.Get("HSIII");
+        var (raw, prices, yields, benchmark) = SampleGrowthInputs();
+
+        // 恒生互联网 has no financial-indicator file: ROE (10) and PEG (10) drop out.
+        var partialRaw = raw with { RoeSeries = [], NetProfitGrowthSeries = [] };
+        var partial = GrowthValuationAnalytics.Evaluate(info, partialRaw, prices, yields, benchmark);
+        Assert.Equal(80.0, partial.AvailableWeight, 8);
+        Assert.NotNull(partial.Temperature);
+        Assert.Equal(91.25, partial.Temperature!.Value, 8);           // (8300 - 0*10 - 100*10) / 80
+        Assert.Equal(1.0, partial.Components.Sum(c => c.NormalizedWeight), 8);
+        Assert.False(partial.Components.First(c => c.Key == "roe").Available);
+        Assert.False(partial.Components.First(c => c.Key == "peg").Available);
+        Assert.Null(partial.Components.First(c => c.Key == "roe").Contribution);
+        Assert.Equal(15.0 / 80.0, partial.Components.First(c => c.Key == "historical_level").NormalizedWeight, 8);
+        Assert.Equal(10.0 / 80.0, partial.Components.First(c => c.Key == "erp").NormalizedWeight, 8);
+
+        // Prices + benchmark only: 历史点位 15 + 成长比值 15 = 30 < 40 -> no temperature.
+        var thin = GrowthValuationAnalytics.Evaluate(info, null, prices, yields, benchmark);
+        Assert.Equal(30.0, thin.AvailableWeight, 8);
         Assert.Null(thin.Temperature);
+        Assert.Equal(GrowthValuationAnalytics.ZoneUnavailable, thin.ZoneKey);
+        Assert.Equal("数据不足", thin.ZoneLabel);
+        Assert.All(thin.Components, c => Assert.Null(c.Contribution));
+
+        // Prices without the 中证红利 benchmark: only 历史点位 (15) remains.
+        var noBenchmark = GrowthValuationAnalytics.Evaluate(info, null, prices, yields);
+        Assert.Equal(15.0, noBenchmark.AvailableWeight, 8);
+        Assert.Null(noBenchmark.Temperature);
+        Assert.False(noBenchmark.Components.First(c => c.Key == "growth_ratio").Available);
+    }
+
+    [Fact]
+    public void Growth_composite_temperature_weights_each_index_by_available_weight()
+    {
+        var info = GrowthIndexCatalog.Get("399006");
+        var (raw, prices, yields, benchmark) = SampleGrowthInputs();
+        var full = GrowthValuationAnalytics.Evaluate(info, raw, prices, yields, benchmark);
+        var partial = GrowthValuationAnalytics.Evaluate(info, raw with { RoeSeries = [], NetProfitGrowthSeries = [] },
+            prices, yields, benchmark);
+        var thin = GrowthValuationAnalytics.Evaluate(info, null, prices, yields, benchmark);
+
+        var summary = GrowthValuationAnalytics.Summarize([full, partial, thin]);
+        Assert.Equal(2, summary.IncludedCount);
+        Assert.Equal(3, summary.TotalCount);
+        Assert.Null(summary.Indexes[2].Temperature);
+        Assert.Equal((full.Temperature!.Value * 100 + partial.Temperature!.Value * 80) / 180.0, summary.Score!.Value, 8);
+        Assert.Equal(summary.Score.Value,
+            summary.Components.Where(c => c.Contribution is not null).Sum(c => c.Contribution!.Value), 8);
+        // 历史点位 weight 15 is available on both included indexes: effective composite weight = 30 / 180.
+        Assert.Equal(30.0 * 100.0 / 180.0, summary.Components.First(c => c.Key == "historical_level").EffectiveWeight, 8);
+        // ROE only exists on the full index (share 100 / 180).
+        Assert.Equal(10.0 * 100.0 / 180.0, summary.Components.First(c => c.Key == "roe").EffectiveWeight, 8);
+        Assert.Equal(0.0, summary.Components.First(c => c.Key == "roe").Score!.Value, 8);
+    }
+
+    private static (DividendValuationRaw Raw, List<DividendIndexPoint> Prices,
+        List<GovernmentYieldPoint> Yields, List<DividendIndexPoint> Benchmark) SampleGrowthInputs()
+    {
+        var d0 = new DateTime(2024, 1, 2);
+        var d1 = new DateTime(2025, 1, 2);
+        var d2 = new DateTime(2026, 1, 2);
+        var d3 = new DateTime(2026, 6, 1);
+        var d4 = new DateTime(2026, 12, 18);
+        var raw = new DividendValuationRaw
+        {
+            IndexId = "399006",
+            PeSeries = [new(d0, 10), new(d1, 12), new(d2, 14), new(d3, 16), new(d4, 20)],
+            PbSeries = [new(d0, 1.0), new(d1, 1.5), new(d2, 2.0), new(d3, 2.5), new(d4, 3.0)],
+            PsSeries = [new(d0, 1.0), new(d1, 2.0), new(d2, 3.0), new(d3, 4.0), new(d4, 5.0)],
+            DividendYieldSeries = [new(d0, 5.0), new(d1, 4.0), new(d2, 3.5), new(d3, 3.0), new(d4, 2.5)],
+            CashFlowSeries = [new(d0, 5), new(d1, 6), new(d2, 7), new(d3, 8), new(d4, 10)],
+            RoeSeries =
+            [
+                new(new DateTime(2024, 3, 31), 10),
+                new(new DateTime(2024, 9, 30), 12),
+                new(new DateTime(2025, 9, 30), 14),
+                new(new DateTime(2026, 9, 30), 16),
+            ],
+            NetProfitGrowthSeries = [new(new DateTime(2024, 3, 31), 20)],
+            ValuationDate = d4,
+            Source = "test",
+        };
+        var prices = new List<DividendIndexPoint>
+        {
+            new(d0, 100), new(d1, 110), new(d2, 120), new(d3, 130), new(d4, 140),
+        };
+        var benchmark = new List<DividendIndexPoint>
+        {
+            new(d0, 100), new(d1, 105), new(d2, 110), new(d3, 115), new(d4, 120),
+        };
+        var yields = new List<GovernmentYieldPoint>
+        {
+            new(d0, 2.0), new(d1, 2.0), new(d2, 1.8), new(d3, 1.7), new(d4, 1.5),
+        };
+        return (raw, prices, yields, benchmark);
     }
 
     private sealed class StubHandler : HttpMessageHandler

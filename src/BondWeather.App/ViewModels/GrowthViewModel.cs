@@ -115,7 +115,7 @@ public sealed class GrowthTemperatureComponentUi
 /// 成长 page. Three blocks: (1) 成长指数走势 — four compact intraday-only cards;
 /// clicking a card opens the detail popup with the full daily history (分时 / 近1月
 /// … 近10年 / 全部); (2) 成长估值 — mirrors 黄金估值: one selected index at a time
-/// (switcher chips at the top right) showing its six weighted indicators as
+/// (switcher chips at the top right) showing its ten weighted indicators as
 /// clickable cards with heat bars and a history-curve popup; (3) 成长温度计 —
 /// mirrors 金价温度计: gauge + weighted component list + history curve for the
 /// composite or any single index (switcher chips at the top right). All maths
@@ -158,10 +158,10 @@ public sealed class GrowthViewModel : PageViewModelBase
     private bool _hasValuation;
     private string _valuationVerdictText = "成长估值载入中…";
     private string _valuationNote =
-        "按六项指标合成单只指数的成长估值读数与综合温度（权重合计 100%，指标卡按权重从高到低排列）：股息率 25%、PE 25%、股债利差 20%、" +
-        "PB 20%、估值位置 5%、年线偏离率 5%。当前为成长板块框架的默认口径（沿用红利六项指标与权重，待成长专属指标与权重确定后调整）。" +
+        "按十项指标合成单只指数的成长估值读数与综合温度（权重合计 100%，指标卡按权重从高到低排列）：历史点位 15%、成长比值 15%、PB 10%、PE 10%、PS 10%、" +
+        "ROE 10%、股权风险溢价（ERP）10%、PEG 10%、股息率 5%、自由现金流 5%。" +
         "每项按近 10 年滚动分位（历史不足按全部可得数据）换算为 0–100° 热度" +
-        "（股息率、股债利差为「越高越冷」，按 100 − 分位反向计分；年线偏离率按 ±20%、PE 按相对中位 ±30% 线性折算），" +
+        "（成长比值、ROE、ERP、股息率、自由现金流为「越高越冷」，按 100 − 分位反向计分），" +
         "缺失项自动剔除并重新归一化权重。右上角切换查看不同指数，点击指标卡查看历史曲线。";
     private string _valuationSourceText = "";
     private string _valuationDateText = "估值数据载入中…";
@@ -183,7 +183,7 @@ public sealed class GrowthViewModel : PageViewModelBase
     private string _temperatureScoreText = "--";
     private string _temperatureScoreLabel = "当前成长温度";
     private string _temperatureVerdictText = "成长温度计载入中…";
-    private string _temperatureComment = "成长温度由成长估值的六项指标加权得到：0° 代表便宜（低估），100° 代表昂贵（高估）。";
+    private string _temperatureComment = "成长温度由成长估值的十项指标加权得到：0° 代表便宜（低估），100° 代表昂贵（高估）。";
     private string _temperatureEmptyText = "正在载入成长估值指标…";
     private string _temperatureBadgeText = "载入中";
     private string _temperatureSourceLine = "";
@@ -957,15 +957,15 @@ public sealed class GrowthViewModel : PageViewModelBase
     private static (string Label, Brush Brush, string Verdict, string Comment) ZoneInfo(string zoneKey) => zoneKey switch
     {
         "ice" => ("冰点 · 极度低估", ZoneIce, "成长冰点 · 极度低估",
-            "成长温度处于冰点：股息率与股债利差处于历史高位、估值与价格偏离整体偏低，成长资产相对便宜，可作为长期配置的观察窗口。"),
+            "成长温度处于冰点：历史点位与估值分位处于历史低位，ERP、股息率与自由现金流收益率处于高位，成长资产相对便宜，可作为长期配置的观察窗口。"),
         "cold" => ("偏冷 · 低估", ZoneCold, "成长偏冷 · 低估",
-            "成长温度偏冷：股息率、股债利差等估值指标整体处于历史偏低区间，成长资产性价比较高。"),
+            "成长温度偏冷：历史点位与 PE / PB / PS / PEG 等估值分位整体处于历史偏低区间，成长资产性价比较高。"),
         "neutral" => ("中性", ZoneNeutral, "成长中性 · 估值均衡",
-            "成长温度处于历史中枢附近：估值位置、股息率、股债利差与价格趋势信号多空均衡，成长资产定价大致合理，适合均衡配置或定投。"),
+            "成长温度处于历史中枢附近：估值分位、历史点位、成长比值与盈利质量信号多空均衡，成长资产定价大致合理，适合均衡配置或定投。"),
         "warm" => ("偏热 · 高估", ZoneWarm, "成长偏热 · 高估",
-            "成长温度偏热：PE / PB 估值位置偏高、年线偏离度走阔而股息率与股债利差收窄，成长资产估值处于历史偏高区间，追高的性价比下降。"),
+            "成长温度偏热：PE / PB / PS / PEG 估值分位偏高、历史点位处于高位而股息率与自由现金流收益率收窄，成长资产估值处于历史偏高区间，追高的性价比下降。"),
         "hot" => ("过热 · 极度高估", ZoneHot, "成长过热 · 极度高估",
-            "成长温度过热：估值与价格偏离共振走高，股息率与股债利差被压缩至历史低位；一旦盈利或利率环境变化，回调风险较大。"),
+            "成长温度过热：估值分位、历史点位与成长比值共振走高，股息率与自由现金流收益率被压缩至历史低位；一旦盈利或利率环境变化，回调风险较大。"),
         _ => ("数据不足", UiPalette.Flat, "成长温度数据不足",
             "可用指标权重合计不足 40，暂不给出成长温度。"),
     };
@@ -975,41 +975,61 @@ public sealed class GrowthViewModel : PageViewModelBase
 
     private static class IndicatorCatalog
     {
-        // Ordered by descending weight (25 / 25 / 20 / 20 / 5 / 5; ROE removed in v1.24.0)
+        // Ordered by descending weight (15 / 15 / 10 / 10 / 10 / 10 / 10 / 10 / 5 / 5, v1.28.0)
         // so the card grid and thermometer component list read from the heaviest weight
         // (ties keep the model order).
         public static readonly IReadOnlyList<IndicatorMeta> All =
         [
-            new("dividend_yield", "股息率", "估值水平", "越高越冷",
-                "反向计分（值越高温度越低：热度 = 100 − 分位）",
-                "股息率越高 → 分红回报越厚、估值越冷 → 温度越低",
-                "股息率 = 近 12 个月现金分红 / 指数点位（%）",
-                GrowthValuationAnalytics.WeightDividendYield, "交易日"),
-            new("pe", "PE", "估值水平", "越高越热",
-                "正向计分（PE 越高温度越高：热度按相对中位 ±30% 线性折算）",
-                "市盈率 PE(TTM) 相对近 10 年中位越高 → 估值越贵 → 温度越高",
-                "市盈率 PE(TTM)；温度计按相对近 10 年中位数的偏离计分（±30% 对应 0–100°）",
-                GrowthValuationAnalytics.WeightPe, "交易日"),
-            new("spread", "股债利差", "估值水平", "越高越冷",
-                "反向计分（值越高温度越低：热度 = 100 − 分位）",
-                "股债利差越高 → 股票相对债券越便宜 → 温度越低",
-                "股债利差 = 盈利收益率（100 / PE）− 10 年期国债收益率（%）",
-                GrowthValuationAnalytics.WeightSpread, "交易日"),
+            new("historical_level", "历史点位", "价格位置", "越高越热",
+                "正向计分（值越高温度越高：热度 = 分位）",
+                "指数点位处于近 10 年分位越高 → 价格位置越高 → 温度越高",
+                "指数收盘点位在近 10 年滚动窗口中的分位（曲线为当日收盘点位）",
+                GrowthValuationAnalytics.WeightHistoricalLevel, "交易日"),
+            new("growth_ratio", "成长比值", "相对强弱", "越高越冷",
+                "反向计分（比值越高温度越低：热度 = 100 − 分位）",
+                "中证红利 / 该指数比值越高 → 成长相对红利越便宜 → 温度越低",
+                "成长比值 = 中证红利指数（000922）收盘点位 ÷ 该指数收盘点位；比值越高说明成长相对红利越便宜",
+                GrowthValuationAnalytics.WeightGrowthRatio, "交易日"),
             new("pb", "PB", "估值水平", "越高越热",
                 "正向计分（值越高温度越高：热度 = 分位）",
                 "市净率 PB(LF) 分位越高 → 估值越贵 → 温度越高",
                 "市净率 PB(LF)；分位越高代表估值越贵",
                 GrowthValuationAnalytics.WeightPb, "交易日"),
-            new("valuation_position", "估值位置", "估值水平", "越高越热",
+            new("pe", "PE", "估值水平", "越高越热",
                 "正向计分（值越高温度越高：热度 = 分位）",
-                "PE(TTM) 处于近 10 年分位越高 → 估值越贵 → 温度越高",
-                "PE(TTM) 在近 10 年滚动窗口中的分位（曲线为 PE(TTM) 序列）",
-                GrowthValuationAnalytics.WeightValuationPosition, "交易日"),
-            new("ma_deviation", "年线偏离率", "价格趋势", "越高越热",
-                "正向计分（偏离越高温度越高：热度按 ±20% 线性折算）",
-                "最新点位相对 250 日均线偏离越高 → 价格越过热 → 温度越高",
-                "年线偏离率 = 最新点位 / 250 日移动平均线 − 1（%）",
-                GrowthValuationAnalytics.WeightMaDeviation, "交易日"),
+                "市盈率 PE(TTM) 分位越高 → 估值越贵 → 温度越高",
+                "市盈率 PE(TTM)；分位越高代表估值越贵",
+                GrowthValuationAnalytics.WeightPe, "交易日"),
+            new("ps", "PS", "估值水平", "越高越热",
+                "正向计分（值越高温度越高：热度 = 分位）",
+                "市销率 PS(TTM) 分位越高 → 估值越贵 → 温度越高",
+                "市销率 PS(TTM)；分位越高代表估值越贵",
+                GrowthValuationAnalytics.WeightPs, "交易日"),
+            new("roe", "ROE", "盈利质量", "越高越冷",
+                "反向计分（ROE 越高温度越低：热度 = 100 − 分位）",
+                "ROE 越高 → 盈利质量越强、安全边际越足 → 温度越低",
+                "净资产收益率 ROE（归母净利润 ÷ 归母净资产，季度报告期值）",
+                GrowthValuationAnalytics.WeightRoe, "报告期"),
+            new("erp", "股权风险溢价", "股债性价比", "越高越冷",
+                "反向计分（ERP 越高温度越低：热度 = 100 − 分位）",
+                "股权风险溢价越高 → 股票相对债券越便宜 → 温度越低",
+                "股权风险溢价 ERP = 盈利收益率（100 / PE）− 10 年期国债收益率（%）",
+                GrowthValuationAnalytics.WeightErp, "交易日"),
+            new("peg", "PEG", "估值水平", "越高越热",
+                "正向计分（值越高温度越高：热度 = 分位）",
+                "PEG 越高 → 相对盈利增长越贵 → 温度越高",
+                "PEG = PE(TTM) ÷ 最近报告期净利润同比增速（%）；仅当净利润同比为正时计入",
+                GrowthValuationAnalytics.WeightPeg, "交易日"),
+            new("dividend_yield", "股息率", "估值水平", "越高越冷",
+                "反向计分（值越高温度越低：热度 = 100 − 分位）",
+                "股息率越高 → 分红回报越厚、估值越冷 → 温度越低",
+                "股息率 = 近 12 个月现金分红 / 指数点位（%）",
+                GrowthValuationAnalytics.WeightDividendYield, "交易日"),
+            new("fcf", "自由现金流", "现金流", "越高越冷",
+                "反向计分（自由现金流收益率越高温度越低：热度 = 100 − 分位）",
+                "自由现金流收益率越高 → 现金创造能力越强 → 温度越低",
+                "自由现金流收益率（以易方达指数直通车市现率 TTM 倒数 100 / P/CF 计算，作为公开可得口径下的现金流收益率代理）",
+                GrowthValuationAnalytics.WeightFcf, "交易日"),
         ];
     }
 
@@ -1020,58 +1040,41 @@ public sealed class GrowthViewModel : PageViewModelBase
 
     private static DividendIndicatorStats StatsFor(DividendValuationMetrics m, string key) => key switch
     {
-        "valuation_position" or "pe" => m.PeStats,
-        "dividend_yield" => m.DividendYieldStats,
+        "historical_level" => m.HistoricalLevelStats,
+        "growth_ratio" => m.GrowthRatioStats,
         "pb" => m.PbStats,
-        "spread" => m.SpreadStats,
-        _ => m.MaDeviationStats,
+        "pe" => m.PeStats,
+        "ps" => m.PsStats,
+        "roe" => m.RoeStats,
+        "erp" => m.ErpStats,
+        "peg" => m.PegStats,
+        "dividend_yield" => m.DividendYieldStats,
+        _ => m.FcfStats,
     };
 
     private static double? HeatOf(DividendValuationMetrics m, string key) =>
         m.Components.FirstOrDefault(c => c.Key == key)?.Score;
 
-    private static bool HasDisplayValue(DividendValuationMetrics m, string key)
-    {
-        var stats = StatsFor(m, key);
-        return key == "valuation_position" ? stats.Percentile is not null : stats.Value is not null;
-    }
+    private static bool HasDisplayValue(DividendValuationMetrics m, string key) =>
+        StatsFor(m, key).Value is not null;
 
     private static string WindowPhrase(string label) => label.StartsWith("近", StringComparison.Ordinal) ? label : "近" + label;
 
-    private static string PositionWord(double percentile) => percentile switch
-    {
-        < 20 => "很低",
-        < 40 => "偏低",
-        < 60 => "适中",
-        < 80 => "偏高",
-        _ => "很高",
-    };
-
     private static string FormatValue(string key, double value) => key switch
     {
-        "dividend_yield" or "spread" => value.ToString("F2", Inv) + "%",
-        "ma_deviation" => UiFormat.SignedPct(value, 2),
+        "dividend_yield" or "erp" or "fcf" or "roe" => value.ToString("F2", Inv) + "%",
+        "historical_level" => value.ToString("N2", Inv),
+        "growth_ratio" => value.ToString("F3", Inv),
         _ => value.ToString("F2", Inv),
     };
 
-    private static string CardValueText(DividendValuationMetrics m, IndicatorMeta meta, DividendIndicatorStats stats)
-    {
-        if (meta.Key == "valuation_position")
-            return stats.Percentile is null ? "—" : stats.Percentile.Value.ToString("F0", Inv) + "%";
-        return stats.Value is null ? "—" : FormatValue(meta.Key, stats.Value.Value);
-    }
+    private static string CardValueText(DividendValuationMetrics m, IndicatorMeta meta, DividendIndicatorStats stats) =>
+        stats.Value is null ? "—" : FormatValue(meta.Key, stats.Value.Value);
 
-    private static string CardPercentileText(DividendValuationMetrics m, IndicatorMeta meta, DividendIndicatorStats stats)
-    {
-        if (meta.Key == "valuation_position")
-        {
-            if (stats.Percentile is not { } pct) return "样本不足";
-            return stats.Value is not { } pe ? PositionWord(pct) : $"{PositionWord(pct)} · PE {pe.ToString("F2", Inv)}";
-        }
-        return stats.Percentile is null
+    private static string CardPercentileText(DividendValuationMetrics m, IndicatorMeta meta, DividendIndicatorStats stats) =>
+        stats.Percentile is null
             ? "样本不足"
             : $"{WindowPhrase(stats.PeriodLabel)}分位 {stats.Percentile.Value.ToString("F0", Inv)}%";
-    }
 
     private static string HeatLabel(double? score) => score is null ? "" : $"热度 {score.Value.ToString("0", Inv)}°";
 
@@ -1097,21 +1100,28 @@ public sealed class GrowthViewModel : PageViewModelBase
             : text;
     }
 
-    private static string ValuationSourceName(DividendIndexInfo info) =>
-        !string.IsNullOrWhiteSpace(info.XushiluCode) ? "数息路（平安指数口径）" : "易方达指数直通车";
+    /// <summary>Data source label of one growth indicator card (price-based vs valuation vs financial).</summary>
+    private static string SourceNameFor(DividendIndexInfo info, string key) => key switch
+    {
+        "historical_level" => info.Source,
+        "growth_ratio" => $"{info.Source} · 中证红利经腾讯行情",
+        "roe" or "peg" => "易方达指数直通车（财务指标）",
+        _ => "易方达指数直通车",
+    };
 
     // ---- Block 2: 成长估值 ----
 
     private void RebuildValuation()
     {
         var yields = _session.GetTenYearYields();
+        var benchmark = _session.GetBenchmarkSeries()?.Points ?? [];
         var metrics = new List<DividendValuationMetrics>(GrowthIndexCatalog.All.Count);
         DateTime? latestFetch = null;
         foreach (var info in GrowthIndexCatalog.All)
         {
             var raw = _session.GetValuation(info.Id);
             var series = _session.GetSeries(info.Id);
-            metrics.Add(GrowthValuationAnalytics.Evaluate(info, raw, series?.Points ?? [], yields));
+            metrics.Add(GrowthValuationAnalytics.Evaluate(info, raw, series?.Points ?? [], yields, benchmark));
             if (raw is not null && raw.FetchedAt != default && (latestFetch is null || raw.FetchedAt > latestFetch))
                 latestFetch = raw.FetchedAt;
         }
@@ -1120,10 +1130,11 @@ public sealed class GrowthViewModel : PageViewModelBase
 
         ValuationFetchText = latestFetch is not null ? $"估值更新  {UiFormat.DateTimeText(latestFetch)}" : "估值更新  --";
         ValuationSourceText =
-            "数据来源：易方达指数直通车（四只成长指数的 PE / PB / 股息率）· 中证指数有限公司（000510、000688 日线）· " +
-            "腾讯行情（399006 日线）· 雪球行情（HSIII 日线与分时）· 10 年期国债收益率（股债利差）。" +
-            "当前为成长板块框架的默认口径：沿用红利六项指标与权重（合计 100%：股息率 25%、PE 25%、股债利差 20%、PB 20%、估值位置 5%、年线偏离率 5%），指标卡按权重从高到低排列；" +
-            "分位与中位按近 10 年滚动窗口（历史不足按全部可得数据）计算；点击任意指标卡查看历史曲线。";
+            "数据来源：易方达指数直通车（四只成长指数的 PE / PB / PS / 股息率 / 市现率 / ROE / 净利润同比增速）· " +
+            "中证指数有限公司（000510、000688 日线）· 腾讯行情（399006 日线、中证红利 000922 日线）· 雪球行情（HSIII 日线与分时）· " +
+            "10 年期国债收益率（股权风险溢价）。成长估值模型十项指标合计 100%：历史点位 15%、成长比值 15%、PB 10%、PE 10%、PS 10%、" +
+            "ROE 10%、股权风险溢价（ERP）10%、PEG 10%、股息率 5%、自由现金流 5%，指标卡按权重从高到低排列；" +
+            "分位与中位按近 10 年滚动窗口（历史不足按全部可得数据）计算，缺失项自动剔除并按其余可用指标权重归一化；点击任意指标卡查看历史曲线。";
 
         RebuildValuationView();
         RebuildTemperatureView();
@@ -1142,10 +1153,9 @@ public sealed class GrowthViewModel : PageViewModelBase
             return;
         }
 
-        var sourceName = ValuationSourceName(info);
         var cards = new List<GrowthValuationIndicatorUi>(IndicatorCatalog.All.Count);
         foreach (var meta in IndicatorCatalog.All)
-            cards.Add(BuildValuationCard(m, meta, sourceName));
+            cards.Add(BuildValuationCard(m, meta, info));
         ValuationIndicators = cards;
         var available = cards.Count(c => c.HasValue);
         HasValuation = available > 0;
@@ -1166,11 +1176,12 @@ public sealed class GrowthViewModel : PageViewModelBase
         ValuationDateText = m.ValuationDate is { } vd ? $"估值数据截至 {vd:yyyy-MM-dd}" : (IsBusy ? "估值数据载入中…" : "暂无估值数据");
     }
 
-    private static GrowthValuationIndicatorUi BuildValuationCard(DividendValuationMetrics m, IndicatorMeta meta, string sourceName)
+    private static GrowthValuationIndicatorUi BuildValuationCard(DividendValuationMetrics m, IndicatorMeta meta, DividendIndexInfo info)
     {
         var stats = StatsFor(m, meta.Key);
         var score = HeatOf(m, meta.Key);
         var hasValue = HasDisplayValue(m, meta.Key);
+        var sourceName = SourceNameFor(info, meta.Key);
         if (!hasValue)
         {
             return new GrowthValuationIndicatorUi
@@ -1228,7 +1239,13 @@ public sealed class GrowthViewModel : PageViewModelBase
         if (selected.Count == 0 && series.Count > 0) selected = series.ToList();
 
         var points = new List<ChartPoint>(selected.Count);
-        var tooltipLabel = meta.Key is "valuation_position" or "pe" ? "PE(TTM)" : meta.Name;
+        var tooltipLabel = meta.Key switch
+        {
+            "pe" => "PE(TTM)",
+            "ps" => "PS(TTM)",
+            "historical_level" => "指数点位",
+            _ => meta.Name,
+        };
         foreach (var p in selected)
         {
             points.Add(new ChartPoint(p.Date, p.Value, p.Value,
@@ -1337,7 +1354,7 @@ public sealed class GrowthViewModel : PageViewModelBase
                 HeatText = $"热度 {temp.ToString("0", Inv)}°",
                 HeatScore = temp,
                 ContributionText = $"贡献 {(temp * share).ToString("0.0", Inv)}°",
-                Hint = $"{info.FullName} · {info.Market} · 六项指标合成单指数温度",
+                Hint = $"{info.FullName} · {info.Market} · 十项指标合成单指数温度",
                 Accent = zoneBrush,
                 Available = true,
             });
@@ -1417,9 +1434,11 @@ public sealed class GrowthViewModel : PageViewModelBase
     private static string TemperatureSource(DateTime? asOf)
     {
         var asOfText = asOf is { } d && d != default ? $"  ·  截至 {d:yyyy-MM-dd}" : "";
-        return "数据来源：易方达指数直通车（四只成长指数的 PE / PB / 股息率）· 中证指数有限公司 / 腾讯行情 / 雪球行情（指数日线）· 雪球行情（分时）· 10 年期国债收益率（股债利差）" +
-               $"{asOfText}  ·  当前为成长板块框架的默认口径：沿用红利六项指标与权重（合计 100%：股息率 25%、PE 25%、股债利差 20%、PB 20%、估值位置 5%、年线偏离率 5%）；" +
-               "分项按权重从高到低排列；温度按近 10 年滚动分位计算，观察区间只切换历史温度的展示范围；" +
+        return "数据来源：易方达指数直通车（四只成长指数的 PE / PB / PS / 股息率 / 市现率 / ROE / 净利润同比增速）· 中证指数有限公司 / 腾讯行情 / 雪球行情（指数日线）· " +
+               "腾讯行情（中证红利 000922 日线，成长比值）· 雪球行情（分时）· 10 年期国债收益率（ERP）" +
+               $"{asOfText}  ·  成长估值模型十项指标（合计 100%）：历史点位 15%、成长比值 15%、PB 10%、PE 10%、PS 10%、ROE 10%、" +
+               "股权风险溢价（ERP）10%、PEG 10%、股息率 5%、自由现金流 5%；" +
+               "分项按权重从高到低排列；温度按近 10 年滚动分位计算，缺失项自动剔除并重新归一化，观察区间只切换历史温度的展示范围；" +
                "曲线位于寒冷刻度线以下的部分以蓝色显示。";
     }
 
