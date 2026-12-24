@@ -138,7 +138,7 @@
                                TextWrapping="Wrap" Margin="24,7,24,0" LineHeight="17" />
                     <TextBlock Text="黄金板块：金价分时与历史走势、黄金估值与金价温度计。" FontSize="10" Foreground="#7F9BA3"
                                TextWrapping="Wrap" Margin="24,7,24,0" LineHeight="17" />
-                    <TextBlock Text="成长板块：五只成长指数的分时走势、估值与成长温度计（框架阶段）。" FontSize="10" Foreground="#7F9BA3"
+                    <TextBlock Text="成长板块：四只成长指数的分时走势、估值与成长温度计（框架阶段）。" FontSize="10" Foreground="#7F9BA3"
                                TextWrapping="Wrap" Margin="24,7,24,0" LineHeight="17" />
                 </StackPanel>
 
@@ -146,7 +146,7 @@
                 <StackPanel Grid.Row="3" Margin="22,0,18,18">
                     <Border Height="1" Background="#23414D" Margin="0,0,4,15" />
                     <TextBlock Text="{Binding FooterHint}" FontSize="10" Foreground="#84A2AA" TextWrapping="Wrap" />
-                    <TextBlock Text="v1.26.0  债券 · 红利 · 黄金 · 成长  ·  仅供研究参考" FontSize="9" Foreground="#708D98" Margin="1,10,0,0" />
+                    <TextBlock Text="v1.27.0  债券 · 红利 · 黄金 · 成长  ·  仅供研究参考" FontSize="9" Foreground="#708D98" Margin="1,10,0,0" />
                 </StackPanel>
             </Grid>
         </Border>

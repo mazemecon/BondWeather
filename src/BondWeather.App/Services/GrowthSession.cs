@@ -9,13 +9,14 @@ namespace BondWeather.App.Services;
 /// <summary>
 /// Loads and caches the daily close series, the intraday real-time quotes, the
 /// minute series and the valuation inputs behind the 成长 page. The growth section
-/// mirrors the 红利 page: CSI-published indices (沪深300, 中证A500, 科创50) come from
-/// the official CSI index-perf endpoint, 创业板指 (sz399006) and 恒生科技 (hkHSTECH)
-/// come from Tencent's public kline endpoint, intraday quotes come from Xueqiu (all
-/// five indices) and valuation inputs are the 易方达指数直通车 CDN series (PE / PB /
-/// dividend yield, all five codes covered). Each index is cached independently so a
-/// single failing source never blanks the rest, and growth caches are stored under
-/// growth-*.json so the 红利 page's caches stay untouched.
+/// mirrors the 红利 page: CSI-published indices (中证A500, 科创50) come from the
+/// official CSI index-perf endpoint, 创业板指 (sz399006) comes from Tencent's public
+/// kline endpoint, 恒生互联网 (HKHSIII) daily history comes from Xueqiu's public kline
+/// endpoint, intraday quotes come from Xueqiu (all four indices) and valuation inputs
+/// are the 易方达指数直通车 CDN series (PE / PB / dividend yield, all four codes
+/// covered). Each index is cached independently so a single failing source never
+/// blanks the rest, and growth caches are stored under growth-*.json so the 红利
+/// page's caches stay untouched.
 /// </summary>
 public sealed class GrowthSession : INotifyPropertyChanged
 {
@@ -161,7 +162,7 @@ public sealed class GrowthSession : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Light refresh for the 60-second loop: only the five real-time quotes plus,
+    /// Light refresh for the 60-second loop: only the four real-time quotes plus,
     /// when the 分时 range is on screen, the minute series. Never touches the
     /// rate-limited daily history endpoints.
     /// </summary>
@@ -183,7 +184,7 @@ public sealed class GrowthSession : INotifyPropertyChanged
         }
     }
 
-    /// <summary>Fetch the intraday minute series for the five Xueqiu-covered indices.</summary>
+    /// <summary>Fetch the intraday minute series for the four Xueqiu-covered indices.</summary>
     public async Task RefreshIntradayAsync()
     {
         if (_isBusy || _quoteBusy || _intradayBusy) return;
@@ -234,7 +235,7 @@ public sealed class GrowthSession : INotifyPropertyChanged
                     }
                 }
 
-                var fetched = await _client.GetHistoryAsync(info, requestStart, today);
+                var fetched = await FetchHistoryAsync(info, requestStart, today);
                 if (incremental && fetched.Count == 0)
                     throw new InvalidOperationException("增量刷新未返回数据。");
                 var points = incremental
@@ -270,8 +271,19 @@ public sealed class GrowthSession : INotifyPropertyChanged
     }
 
     /// <summary>
+    /// Route one index's daily history to its provider: CSI / Tencent through
+    /// <see cref="DividendIndexClient"/>, Hang Seng indices (恒生互联网 HKHSIII)
+    /// through Xueqiu's kline endpoint on <see cref="DividendQuoteClient"/>.
+    /// </summary>
+    private Task<IReadOnlyList<DividendIndexPoint>> FetchHistoryAsync(
+        DividendIndexInfo info, DateTime start, DateTime end) =>
+        info.Provider == DividendIndexProvider.Xueqiu
+            ? _quoteClient.GetDailyHistoryAsync(info, start, end)
+            : _client.GetHistoryAsync(info, start, end);
+
+    /// <summary>
     /// Refresh the valuation inputs (PE / PB / dividend yield from 易方达指数直通车
-    /// for all five growth indices). When the source fails, the previously cached
+    /// for all four growth indices). When the source fails, the previously cached
     /// series are kept; a series that the fresh bundle lacks also keeps its cache.
     /// </summary>
     private async Task<int> RefreshValuationsCoreAsync()

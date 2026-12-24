@@ -1689,25 +1689,19 @@ public class DividendIndexTests
     }
 
     [Fact]
-    public void Growth_catalog_lists_five_growth_indices_and_routes_data_sources()
+    public void Growth_catalog_lists_four_growth_indices_and_routes_data_sources()
     {
-        Assert.Equal(["000300", "000510", "399006", "000688", "HSTECH"],
+        Assert.Equal(["000510", "399006", "000688", "HSIII"],
             GrowthIndexCatalog.All.Select(x => x.Id).ToArray());
-        Assert.Equal(5, GrowthIndexCatalog.All.Select(x => x.Id).Distinct().Count());
-
-        var csi300 = GrowthIndexCatalog.Get("000300");
-        Assert.Equal("沪深300", csi300.Name);
-        Assert.Equal("沪深300指数", csi300.FullName);
-        Assert.Equal(DividendIndexProvider.CsIndex, csi300.Provider);
-        Assert.Equal("000300", csi300.ProviderSymbol);
-        Assert.Equal("SH000300", csi300.QuoteSymbol);
-        Assert.Equal("000300", csi300.EfIndexCode);
+        Assert.Equal(4, GrowthIndexCatalog.All.Select(x => x.Id).Distinct().Count());
 
         var csiA500 = GrowthIndexCatalog.Get("000510");
         Assert.Equal("中证A500", csiA500.Name);
+        Assert.Equal("中证A500指数", csiA500.FullName);
         Assert.Equal(DividendIndexProvider.CsIndex, csiA500.Provider);
         Assert.Equal("000510", csiA500.ProviderSymbol);
         Assert.Equal("SH000510", csiA500.QuoteSymbol);
+        Assert.Equal("000510", csiA500.EfIndexCode);
 
         var chinext = GrowthIndexCatalog.Get("399006");
         Assert.Equal("创业板指", chinext.Name);
@@ -1718,21 +1712,24 @@ public class DividendIndexTests
         Assert.Equal(DividendIndexProvider.CsIndex, GrowthIndexCatalog.Get("000688").Provider);
         Assert.Equal("SH000688", GrowthIndexCatalog.Get("000688").QuoteSymbol);
 
-        var hstech = GrowthIndexCatalog.Get("HSTECH");
-        Assert.Equal("恒生科技", hstech.Name);
-        Assert.Equal("恒生科技指数", hstech.FullName);
-        Assert.Equal("港股", hstech.Market);
-        Assert.Equal("HKD", hstech.Currency);
-        Assert.Equal(DividendIndexProvider.Tencent, hstech.Provider);
-        Assert.Equal("hkHSTECH", hstech.ProviderSymbol);
-        Assert.Equal("HKHSTECH", hstech.QuoteSymbol);
-        Assert.Equal("HSTECH", hstech.EfIndexCode);
-        Assert.Equal(new TimeSpan(16, 0, 0), hstech.CloseTime);
+        var hsiii = GrowthIndexCatalog.Get("HSIII");
+        Assert.Equal("恒生互联网", hsiii.Name);
+        Assert.Equal("恒生互联网科技业指数", hsiii.FullName);
+        Assert.Equal("HSIII", hsiii.Code);
+        Assert.Equal("港股", hsiii.Market);
+        Assert.Equal("HKD", hsiii.Currency);
+        Assert.Equal(DividendIndexProvider.Xueqiu, hsiii.Provider);
+        Assert.Equal("HKHSIII", hsiii.ProviderSymbol);
+        Assert.Equal(DividendQuoteProvider.Xueqiu, hsiii.QuoteProvider);
+        Assert.Equal("HKHSIII", hsiii.QuoteSymbol);
+        Assert.Equal("HSIII", hsiii.EfIndexCode);
+        Assert.Equal(new TimeSpan(16, 0, 0), hsiii.CloseTime);
 
-        Assert.Equal(5, GrowthIndexCatalog.All.Count(x => x.QuoteProvider == DividendQuoteProvider.Xueqiu));
+        Assert.Equal(4, GrowthIndexCatalog.All.Count(x => x.QuoteProvider == DividendQuoteProvider.Xueqiu));
         Assert.All(GrowthIndexCatalog.All, x => Assert.False(string.IsNullOrWhiteSpace(x.EfIndexCode)));
+        Assert.Throws<ArgumentException>(() => GrowthIndexCatalog.Get("000300"));
+        Assert.Throws<ArgumentException>(() => GrowthIndexCatalog.Get("HSTECH"));
         Assert.Throws<ArgumentException>(() => GrowthIndexCatalog.Get("h30269"));
-        Assert.Throws<ArgumentException>(() => GrowthIndexCatalog.Get("931643"));
     }
 
     [Fact]
@@ -1759,7 +1756,7 @@ public class DividendIndexTests
     [Fact]
     public void Tencent_kline_json_parses_hk_index_day_rows()
     {
-        // Hang Seng indices (恒生科技 hkHSTECH) come back under "day" (no qfqday).
+        // Some Tencent symbols come back under "day" (no qfqday); both shapes are accepted.
         const string json = """
             {"code":0,"msg":"","data":{"hkHSTECH":{"day":[
               ["2026-12-23","3582.40","3592.58","3664.00","3578.58","1385027532"],
@@ -1774,6 +1771,41 @@ public class DividendIndexTests
         Assert.Equal(3592.58, points[0].Close, 8);
         Assert.Equal(new DateTime(2026, 12, 24), points[1].Date);
         Assert.Equal(3621.78, points[1].Close, 8);
+    }
+
+    [Fact]
+    public void Xueqiu_kline_json_parses_daily_closes_in_range()
+    {
+        // Sample payload from https://stock.xueqiu.com/v5/stock/chart/kline.json?symbol=HKHSIII&period=day
+        // (timestamps are Beijing midnight, close is the 6th value).
+        const string json = """
+            {"error_code":0,"data":{"symbol":"HKHSIII","column":["timestamp","volume","open","high","low","close","chg","percent","turnoverrate","amount","volume_post","amount_post"],"item":[
+              [1798041600000,714380079,1779.21,1807.29,1779.21,1800.02,12.77,0.71,0,21572069642.4,null,null],
+              [1797955200000,700000000,1750.00,1790.00,1745.00,1787.25,9.72,0.55,0,1000.0,null,null],
+              [1797868800000,600000000,1740.00,1760.00,1735.00,1777.53,0,0,0,1000.0,null,null],
+              [1797868800000,1,1,1,1,0,0,0,0,1,null,null],
+              [1590000000000,1,1,1,1,999.99,0,0,0,1,null,null],
+              ["bad",1,2]]}}
+            """;
+        using var doc = JsonDocument.Parse(json);
+        var points = DividendQuoteClient.ParseXueqiuKline(doc.RootElement,
+            new DateTime(2026, 12, 23), new DateTime(2026, 12, 31));
+        Assert.Equal(2, points.Count);
+        Assert.Equal(new DateTime(2026, 12, 23), points[0].Date);
+        Assert.Equal(1787.25, points[0].Close, 8);
+        Assert.Equal(new DateTime(2026, 12, 24), points[1].Date);
+        Assert.Equal(1800.02, points[1].Close, 8);
+
+        var single = DividendQuoteClient.ParseXueqiuKline(doc.RootElement,
+            new DateTime(2026, 12, 24), new DateTime(2026, 12, 24));
+        var point = Assert.Single(single);
+        Assert.Equal(1800.02, point.Close, 8);
+
+        Assert.Empty(DividendQuoteClient.ParseXueqiuKline(doc.RootElement,
+            new DateTime(2030, 1, 1), new DateTime(2030, 12, 31)));
+        Assert.Empty(DividendQuoteClient.ParseXueqiuKline(
+            JsonDocument.Parse("""{"error_code":400016,"data":null}""").RootElement,
+            new DateTime(2026, 12, 1), new DateTime(2026, 12, 31)));
     }
 
     [Fact]

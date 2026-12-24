@@ -112,7 +112,7 @@ public sealed class GrowthTemperatureComponentUi
 }
 
 /// <summary>
-/// 成长 page. Three blocks: (1) 成长指数走势 — five compact intraday-only cards;
+/// 成长 page. Three blocks: (1) 成长指数走势 — four compact intraday-only cards;
 /// clicking a card opens the detail popup with the full daily history (分时 / 近1月
 /// … 近10年 / 全部); (2) 成长估值 — mirrors 黄金估值: one selected index at a time
 /// (switcher chips at the top right) showing its six weighted indicators as
@@ -411,7 +411,7 @@ public sealed class GrowthViewModel : PageViewModelBase
     /// <summary>3-hour background refresh of the daily history series and valuation inputs.</summary>
     public Task RefreshHistoryAsync() => _session.RefreshHistoryAsync();
 
-    /// <summary>Load the five series and valuation inputs the first time the growth page is opened.</summary>
+    /// <summary>Load the four series and valuation inputs the first time the growth page is opened.</summary>
     public Task EnsureLoadedAsync()
     {
         if (_session.HasLoadedOnce && !_session.IsBusy) return _session.EnsureIntradayFreshAsync();
@@ -1120,8 +1120,8 @@ public sealed class GrowthViewModel : PageViewModelBase
 
         ValuationFetchText = latestFetch is not null ? $"估值更新  {UiFormat.DateTimeText(latestFetch)}" : "估值更新  --";
         ValuationSourceText =
-            "数据来源：易方达指数直通车（五只成长指数的 PE / PB / 股息率）· 中证指数有限公司（000300、000510、000688 日线）· " +
-            "腾讯行情（399006、HSTECH 日线）· 雪球行情（分时）· 10 年期国债收益率（股债利差）。" +
+            "数据来源：易方达指数直通车（四只成长指数的 PE / PB / 股息率）· 中证指数有限公司（000510、000688 日线）· " +
+            "腾讯行情（399006 日线）· 雪球行情（HSIII 日线与分时）· 10 年期国债收益率（股债利差）。" +
             "当前为成长板块框架的默认口径：沿用红利六项指标与权重（合计 100%：股息率 25%、PE 25%、股债利差 20%、PB 20%、估值位置 5%、年线偏离率 5%），指标卡按权重从高到低排列；" +
             "分位与中位按近 10 年滚动窗口（历史不足按全部可得数据）计算；点击任意指标卡查看历史曲线。";
 
@@ -1417,7 +1417,7 @@ public sealed class GrowthViewModel : PageViewModelBase
     private static string TemperatureSource(DateTime? asOf)
     {
         var asOfText = asOf is { } d && d != default ? $"  ·  截至 {d:yyyy-MM-dd}" : "";
-        return "数据来源：易方达指数直通车（五只成长指数的 PE / PB / 股息率）· 中证指数有限公司 / 腾讯行情（指数日线）· 雪球行情（分时）· 10 年期国债收益率（股债利差）" +
+        return "数据来源：易方达指数直通车（四只成长指数的 PE / PB / 股息率）· 中证指数有限公司 / 腾讯行情 / 雪球行情（指数日线）· 雪球行情（分时）· 10 年期国债收益率（股债利差）" +
                $"{asOfText}  ·  当前为成长板块框架的默认口径：沿用红利六项指标与权重（合计 100%：股息率 25%、PE 25%、股债利差 20%、PB 20%、估值位置 5%、年线偏离率 5%）；" +
                "分项按权重从高到低排列；温度按近 10 年滚动分位计算，观察区间只切换历史温度的展示范围；" +
                "曲线位于寒冷刻度线以下的部分以蓝色显示。";

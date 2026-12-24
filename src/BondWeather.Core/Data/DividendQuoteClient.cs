@@ -6,19 +6,23 @@ using BondWeather.Core.Models;
 namespace BondWeather.Core.Data;
 
 /// <summary>
-/// Intraday real-time quotes for the six dividend indices.
-/// Five indices (the four CSI custom codes plus Hang Seng HSSCSOY) are covered by
-/// Xueqiu's public quote endpoint; S&amp;P DJI SPCLLHCP is covered by CNBC's quote
-/// service. Xueqiu requires a session cookie, obtained lazily from its home page
-/// and refreshed automatically when the endpoint reports an expired session.
-/// Both quote and minute endpoints return Beijing-time data once timestamps are
-/// converted, matching the daily series and BeijingClock.
+/// Intraday real-time quotes for the six dividend indices, plus Xueqiu daily
+/// history for Hang Seng indices (such as 恒生互联网科技业指数 HSIII in the 成长 page).
+/// Indices covered by Xueqiu's public quote endpoint include the four CSI custom
+/// codes and the Hang Seng HSSCSOY / HSIII; S&amp;P DJI SPCLLHCP is covered by
+/// CNBC's quote service. Xueqiu requires a session cookie, obtained lazily from
+/// its home page and refreshed automatically when the endpoint reports an expired
+/// session. Both quote and minute endpoints return Beijing-time data once
+/// timestamps are converted, matching the daily series and BeijingClock.
 /// </summary>
 public sealed class DividendQuoteClient
 {
     private const string XueqiuHomeUrl = "https://xueqiu.com/";
     private const string XueqiuQuoteUrl = "https://stock.xueqiu.com/v5/stock/quote.json?symbol={0}";
     private const string XueqiuMinuteUrl = "https://stock.xueqiu.com/v5/stock/chart/minute.json?symbol={0}&period=1d";
+    private const string XueqiuKlineUrl =
+        "https://stock.xueqiu.com/v5/stock/chart/kline.json?symbol={0}&begin={1}&period=day&type=before&count={2}&indicator=kline";
+    private const int XueqiuKlinePageSize = 1000;
     private const string CnbcQuoteUrl =
         "https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols={0}" +
         "&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json&events=1";
@@ -89,6 +93,39 @@ public sealed class DividendQuoteClient
             });
         var results = await Task.WhenAll(tasks);
         return results.Where(x => x is not null).Select(x => x!).ToList();
+    }
+
+    /// <summary>
+    /// Fetch daily closes for a Hang Seng index whose history is served by Xueqiu's
+    /// public chart kline endpoint (e.g. 恒生互联网科技业指数 HKHSIII). Each page
+    /// returns at most 1,000 bars, so the series is walked backwards page by page
+    /// until it covers <paramref name="startDate"/> or runs out of bars.
+    /// </summary>
+    public async Task<IReadOnlyList<DividendIndexPoint>> GetDailyHistoryAsync(
+        DividendIndexInfo info, DateTime startDate, DateTime endDate, CancellationToken ct = default)
+    {
+        var start = startDate.Date;
+        var end = endDate.Date;
+        if (end < start) return [];
+        var byDate = new Dictionary<DateTime, double>();
+        var begin = new DateTimeOffset(end, BeijingOffset).AddDays(1).AddMilliseconds(-1).ToUnixTimeMilliseconds();
+        while (true)
+        {
+            var url = string.Format(CultureInfo.InvariantCulture, XueqiuKlineUrl,
+                Uri.EscapeDataString(info.QuoteSymbol), begin, -XueqiuKlinePageSize);
+            using var document = await GetXueqiuJsonAsync(url, ct);
+            var page = ParseXueqiuKline(document.RootElement, DateTime.MinValue, DateTime.MaxValue);
+            if (page.Count == 0) break;
+            foreach (var point in page)
+                if (point.Date >= start && point.Date <= end)
+                    byDate[point.Date] = point.Close;
+            var earliest = page[0].Date;
+            if (earliest <= start || page.Count < XueqiuKlinePageSize) break;
+            begin = new DateTimeOffset(earliest, BeijingOffset).ToUnixTimeMilliseconds() - 1;
+        }
+        if (byDate.Count == 0)
+            throw new InvalidOperationException($"雪球行情接口没有返回 {info.QuoteSymbol} 的历史数据。");
+        return byDate.OrderBy(x => x.Key).Select(x => new DividendIndexPoint(x.Key, x.Value)).ToList();
     }
 
     private Task<DividendQuote?> GetQuoteAsync(DividendIndexInfo info, CancellationToken ct)
@@ -234,6 +271,59 @@ public sealed class DividendQuoteClient
             .OrderBy(x => x.Time)
             .ToList();
         return new DividendIntradaySeries(indexId, prevClose, normalized);
+    }
+
+    /// <summary>
+    /// Parse a Xueqiu daily kline payload: data.column names the fields and
+    /// data.item rows hold [timestamp, ..., close, ...] values. Only rows inside
+    /// [start, end] with a positive close are kept, ascending and de-duplicated by
+    /// date; timestamps are shifted to Beijing time before taking the date.
+    /// </summary>
+    public static List<DividendIndexPoint> ParseXueqiuKline(JsonElement root, DateTime start, DateTime end)
+    {
+        var result = new List<DividendIndexPoint>();
+        if (root.ValueKind != JsonValueKind.Object) return result;
+        if (!root.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Object) return result;
+        if (!data.TryGetProperty("item", out var items) || items.ValueKind != JsonValueKind.Array) return result;
+        var closeIndex = 5;
+        if (data.TryGetProperty("column", out var column) && column.ValueKind == JsonValueKind.Array)
+        {
+            var index = 0;
+            foreach (var name in column.EnumerateArray())
+            {
+                if (name.ValueKind == JsonValueKind.String && name.GetString() == "close")
+                {
+                    closeIndex = index;
+                    break;
+                }
+                index++;
+            }
+        }
+        foreach (var row in items.EnumerateArray())
+        {
+            if (row.ValueKind != JsonValueKind.Array || row.GetArrayLength() <= closeIndex) continue;
+            if (row[0].ValueKind != JsonValueKind.Number || !row[0].TryGetInt64(out var timestamp) || timestamp <= 0) continue;
+            var element = row[closeIndex];
+            double close;
+            if (element.ValueKind == JsonValueKind.Number)
+            {
+                if (!element.TryGetDouble(out close)) continue;
+            }
+            else if (element.ValueKind == JsonValueKind.String)
+            {
+                if (!double.TryParse((element.GetString() ?? "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out close)) continue;
+            }
+            else continue;
+            if (close <= 0) continue;
+            var date = FromUnixMilliseconds(timestamp).Date;
+            if (date < start.Date || date > end.Date) continue;
+            result.Add(new DividendIndexPoint(date, close));
+        }
+        return result
+            .GroupBy(x => x.Date)
+            .Select(g => g.Last())
+            .OrderBy(x => x.Date)
+            .ToList();
     }
 
     /// <summary>

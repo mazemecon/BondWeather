@@ -1,27 +1,25 @@
 namespace BondWeather.Core.Models;
 
 /// <summary>
-/// The five growth indices of the 成长 section (v1.26.0, display order):
-/// 沪深300 (000300), 中证A500 (000510), 创业板指 (399006), 科创50 (000688),
-/// 恒生科技 (HSTECH). The growth section mirrors the 红利 page and reuses the
-/// proven quote / history / valuation plumbing:
-///   - CSI-published indices (沪深300, 中证A500, 科创50) come from the official
-///     CSI index-perf endpoint (csindex.com.cn);
-///   - 创业板指 (sz399006) and 恒生科技 (hkHSTECH) come from Tencent's public kline
-///     endpoint (the CSI endpoint does not cover Shenzhen indices and does not serve
-///     the Hang Seng Tech Index);
-///   - intraday quotes come from Xueqiu for all five (SH000300, SH000510, SZ399006,
-///     SH000688, HKHSTECH); 恒生科技 trades until 16:00 Beijing time;
+/// The four growth indices of the 成长 section (v1.27.0, display order):
+/// 中证A500 (000510), 创业板指 (399006), 科创50 (000688), 恒生互联网 (HSIII).
+/// The growth section mirrors the 红利 page and reuses the proven quote / history /
+/// valuation plumbing:
+///   - CSI-published indices (中证A500, 科创50) come from the official CSI
+///     index-perf endpoint (csindex.com.cn);
+///   - 创业板指 (sz399006) comes from Tencent's public kline endpoint;
+///   - 恒生互联网科技业指数 (HKHSIII, 恒生指数公司) daily history comes from Xueqiu's
+///     public kline endpoint (the CSI and Tencent kline endpoints do not serve it),
+///     1,000 bars per page back to its 2018-05-11 start;
+///   - intraday quotes come from Xueqiu for all four (SH000510, SZ399006, SH000688,
+///     HKHSIII); 恒生互联网 trades until 16:00 Beijing time;
 ///   - PE / PB / dividend yield come from the 易方达指数直通车 public files
-///     (000300, 000510, 399006, 000688 and HSTECH are all covered).
+///     (000510, 399006, 000688 and HSIII are all covered).
 /// </summary>
 public static class GrowthIndexCatalog
 {
     public static readonly IReadOnlyList<DividendIndexInfo> All =
     [
-        new("000300", "沪深300", "沪深300指数", "000300", "A股", "CNY",
-            "中证指数有限公司", DividendIndexProvider.CsIndex, "000300",
-            DividendQuoteProvider.Xueqiu, "SH000300") { EfIndexCode = "000300" },
         new("000510", "中证A500", "中证A500指数", "000510", "A股", "CNY",
             "中证指数有限公司", DividendIndexProvider.CsIndex, "000510",
             DividendQuoteProvider.Xueqiu, "SH000510") { EfIndexCode = "000510" },
@@ -31,12 +29,12 @@ public static class GrowthIndexCatalog
         new("000688", "科创50", "上证科创板50成份指数", "000688", "A股", "CNY",
             "中证指数有限公司", DividendIndexProvider.CsIndex, "000688",
             DividendQuoteProvider.Xueqiu, "SH000688") { EfIndexCode = "000688" },
-        new("HSTECH", "恒生科技", "恒生科技指数", "HSTECH", "港股", "HKD",
-            "恒生指数公司 · 经腾讯行情", DividendIndexProvider.Tencent, "hkHSTECH",
-            DividendQuoteProvider.Xueqiu, "HKHSTECH")
+        new("HSIII", "恒生互联网", "恒生互联网科技业指数", "HSIII", "港股", "HKD",
+            "恒生指数公司 · 经雪球行情", DividendIndexProvider.Xueqiu, "HKHSIII",
+            DividendQuoteProvider.Xueqiu, "HKHSIII")
         {
             CloseTime = new TimeSpan(16, 0, 0),
-            EfIndexCode = "HSTECH",
+            EfIndexCode = "HSIII",
         },
     ];
 

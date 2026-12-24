@@ -19,7 +19,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location -LiteralPath $root
 
-$version = '1.26.0'
+$version = '1.27.0'
 $surface = "$version.0"
 
 Write-Host "== SDK =="

@@ -1,4 +1,80 @@
-# 验收记录 · BondWeather v1.26.0
+# 验收记录 · BondWeather v1.27.0
+
+验收时间：2026-12-24（北京时间 17:53–17:56，盘后，估值数据截至 2026-12-23）
+验收构建：`dist\BondWeather.exe`，63,430,456 字节
+SHA-256：`17244B90EBAA96A2B10F73CCBC6D0F61E749C1999E19DDFCC5FFEAB9C26BF72B`
+环境：Windows x64，.NET 9 SDK 9.0.302；WPF Release 自包含单文件发布。
+
+## v1.27.0 本轮需求验收（去掉沪深300、恒生科技换成恒生互联网，并推送 GitHub）
+
+本轮用户原话：「成长里去掉沪深300，把恒生科技换成恒生互联网，然后代码上传github」
+
+| 本次指令 | 实现与验证 |
+| --- | --- |
+| 1. 四只标的与顺序 | `GrowthIndexCatalog.All`（`src/BondWeather.Core/Models/GrowthModels.cs`）按用户指定重写为 4 只：**中证A500（000510）→ 创业板指（399006）→ 科创50（000688）→ 恒生互联网（HSIII）**；移除 沪深300（000300），恒生科技（HSTECH）替换为恒生互联网科技业指数；`Get(id)` 对旧代码 `000300` / `HSTECH` / `h30269` 均抛 `ArgumentException`；测试 `Growth_catalog_lists_four_growth_indices_and_routes_data_sources` 断言顺序、去重 4 及每只市场 / 币种 / 数据源 / 雪球与易方达代码。 |
+| 2. 恒生互联网定为港股指数 | `HSIII`：`Id="HSIII"`、名称“恒生互联网”、全称“恒生互联网科技业指数”、`Code="HSIII"`、`Market="港股"`、`Currency="HKD"`、`Source="恒生指数公司 · 经雪球行情"`、`Provider=DividendIndexProvider.Xueqiu`、`ProviderSymbol="HKHSIII"`、`QuoteProvider=Xueqiu`、`QuoteSymbol="HKHSIII"`、`EfIndexCode="HSIII"`、`CloseTime=16:00`；A 股三只保持 15:00 收盘。 |
+| 3. 数据源探测与路由 | 2026-12-24 17:4x 实测：雪球 `stock.xueqiu.com/v5/stock/quote.json?symbol=HKHSIII` 返回 `code="HSIII"`、`current=1800.02`、`last_close=1787.25`、`percent=0.71`；`minute.json?symbol=HKHSIII` 返回 332 条分时，`last_close=1787.25`；雪球 kline（`period=day&type=before&count=-1000`）分页返回 1,000 + 1,000 + 124 根，共 **2,124 根、2018-05-11 至 2026-12-24**（第 4 次请求为空）；腾讯公开 K 线 `hkHSIII` 返回 `code=0` 但 `day:[]`（无数据）；中证 `index-perf` 不覆盖该指数；易方达指数直通车 `index_valuation_percentile_HSIII.json` / `index_dividend_ratio_HSIII.json` 均 200（PB / 股息率 2,795 行、PE 2,715 行，2015-08-17 至 2026-12-23，`trdDt` 为 `yyyy-MM-dd`）。据此：恒生互联网日线走雪球 K 线、分时与实时报价走雪球 `HKHSIII`、估值走易方达 `HSIII`。 |
+| 4. 雪球日线客户端 | `DividendModels.cs` 的 `DividendIndexProvider` 新增 `Xueqiu`（Tencent 注释改回仅深证指数）；`DividendQuoteClient` 新增 `XueqiuKlineUrl`、`GetDailyHistoryAsync`（复用既有雪球会话与 400016 重试，`begin` 从 `end` 次日 0 点前 1ms 起向过去翻页，每页 1,000 根，最早日期 ≤ 起点或本页不足 1,000 根即停）与静态 `ParseXueqiuKline`（按 `data.column` 找 `close` 列、过滤区间、去重、升序、北京时间换算）；`GrowthSession` 新增 `FetchHistoryAsync` 路由：`DividendIndexProvider.Xueqiu` → `_quoteClient.GetDailyHistoryAsync`，其余仍走 `DividendIndexClient.GetHistoryAsync`。 |
+| 5. 综合温度与 chips 数量 | 目录改为 4 只后自动生效：温度计分项权重各 **25.0%**（各指数均 100% 可用），综合温度 = 四只温度等权平均；估值区块“切换估值指数” chips 4 个（默认第一只 000510 中证A500）；成长温度计“切换温度计指数” chips 5 个（综合 + 四只单指数）；成长走势卡片网格由 3 列改为 **2 列**（`UniformGrid Columns="2"`，四张卡 2×2 排列）。 |
+| 6. 旧缓存兼容 | `GrowthSession` 加载 `growth-valuations.json` 仍仅保留当前目录中的指数，旧目录 `000300` / `HSTECH` 及 v1.25.0 旧六只缓存条目被忽略并在下次保存时清除；`growth-HSIII.json` 按新 id 独立缓存（首次 QA 写入 2,124 点）。 |
+| 7. 文案、版本与 QA 脚本 | `GrowthViewModel`：`ValuationSourceText` / `TemperatureSource` 改为四只与新数据源（易方达四只；中证 000510 / 000688 日线；腾讯 399006 日线；雪球 HSIII 日线与分时）；`GrowthView.xaml` 标题说明、温度计说明与口径说明改为四只（恒生互联网 16:00 收盘、雪球 K 线 2018-05 起）；`MainWindow.xaml` 侧栏成长说明改为“四只成长指数”与版本行 **v1.27.0**；`ScreenshotRunner.cs` 成长日志 `/4`、估值切换改为 `000688` 后切回 `000510`、温度计单指数改为 `HSIII` 后切回综合；`build.ps1`、`BondWeather.App.csproj` 版本号同步 **1.27.0 / 1.27.0.0**。 |
+| 8. 文档 | `README.md` 顶部简介 / 当前版本 / v1.27.0 更新要点、功能表成长行、截图图注、第 10 节成长板块、测试与 QA 记录、构建段落、版本沿革与数据边界均已更新；`docs/BUILD.md` 版本 / 大小 / 哈希 / 测试数 / 成长数据说明 / QA 说明 / FAQ 已更新；`docs/qa/runner.log`、`docs/qa/qa-drawdown.csv` 与 `docs/screenshots` 87 张 PNG 已替换为本轮 QA 输出。 |
+| 9. GitHub | 本轮用户要求上传 GitHub：代码与文档提交后推送到 `origin/main`（https://github.com/mazemecon/BondWeather.git）。 |
+
+**成长指数目录与数据源（`GrowthIndexCatalog`，v1.27.0 四只）**
+
+| 代码 | 名称 | 全称 | 市场 / 币种 | 日线源 | 行情 / 分时（雪球） | 易方达估值 | 估值序列起点（行数） |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 000510 | 中证A500 | 中证A500指数 | A股 / CNY | 中证指数有限公司（`000510`） | `SH000510` | 000510 | 2024-09-23（546） |
+| 399006 | 创业板指 | 创业板指数 | 深市 / CNY | 腾讯公开 K 线（`sz399006`） | `SZ399006` | 399006 | 2010-06-01（4,023） |
+| 000688 | 科创50 | 上证科创板50成份指数 | A股 / CNY | 中证指数有限公司（`000688`） | `SH000688` | 000688 | 2020-07-23（1,558） |
+| HSIII | 恒生互联网 | 恒生互联网科技业指数 | 港股 / HKD（16:00 收盘） | 雪球公开 K 线（`HKHSIII`，2,124 根自 2018-05-11） | `HKHSIII` | HSIII | 2015-08-17（PB / 股息率 2,795、PE 2,715） |
+
+> 雪球日线：`https://stock.xueqiu.com/v5/stock/chart/kline.json?symbol=HKHSIII&begin={ms}&period=day&type=before&count=-1000&indicator=kline`（需匿名会话 cookie，`DividendQuoteClient` 自动获取并重试）；`data.column = [timestamp, volume, open, high, low, close, ...]`，`data.item` 为行数组，`timestamp` 为北京时间 00:00 的毫秒值。易方达估值：`https://cdn.efunds.com.cn/etf-net/index_valuation_percentile_HSIII.json` 与 `index_dividend_ratio_HSIII.json`（Referer `https://www.etf.com.cn/`）。
+
+### 实现要点（v1.27.0）
+
+- **Core**：`Models/GrowthModels.cs` 重写 `GrowthIndexCatalog.All` 为四只 `DividendIndexInfo`（去掉 000300；`HSIII` 取代 `HSTECH`，Provider 改为 `Xueqiu`、Symbol `HKHSIII`、`CloseTime=16:00`、`EfIndexCode=HSIII`）；`Models/DividendModels.cs` 新增 `DividendIndexProvider.Xueqiu` 并更新 Tencent 注释；`Data/DividendQuoteClient.cs` 新增雪球 kline 取数与解析（`GetDailyHistoryAsync` / `ParseXueqiuKline`）；`Data/DividendIndexClient.cs` 仅更新注释（腾讯日线现仅用于 `sz399006`，恒生互联网走雪球）。
+- **App**：`Services/GrowthSession.cs` 注释与 `FetchHistoryAsync` 路由；`ViewModels/GrowthViewModel.cs` 来源行（估值与温度计）改为四只 / 新数据源；`Views/GrowthView.xaml` 卡片网格 2 列、说明文案四只；`MainWindow.xaml` 侧栏说明与版本行 v1.27.0；`ScreenshotRunner.cs` 成长 QA 日志 `/4`、切换标的 `000688 → 000510`、`HSIII → composite`；`build.ps1` / `BondWeather.App.csproj` 1.27.0 / 1.27.0.0。
+- **测试**：`tests/BondWeather.Core.Tests/CoreTests.cs` 更新成长目录测试并改名 `Growth_catalog_lists_four_growth_indices_and_routes_data_sources`，新增 `Xueqiu_kline_json_parses_daily_closes_in_range`，保留腾讯 `day` 数组解析用例。
+
+### 测试（v1.27.0）
+
+`dotnet test -c Release`：**93 通过 / 0 失败 / 0 跳过 / 0 警告**（v1.26.0 为 92 项）。
+- `Growth_catalog_lists_four_growth_indices_and_routes_data_sources`：Id 顺序 `000510, 399006, 000688, HSIII`；`HSIII` 的 `港股 / HKD / Xueqiu / HKHSIII / HKHSIII / EfIndexCode=HSIII / CloseTime=16:00`；四只均雪球报价且 `EfIndexCode` 非空；`Get("000300")`、`Get("HSTECH")`、`Get("h30269")` 抛 `ArgumentException`。
+- `Xueqiu_kline_json_parses_daily_closes_in_range`：雪球 kline 样本在 `[2026-12-23, 2026-12-31]` 解析出 `2026-12-23 / 1787.25` 与 `2026-12-24 / 1800.02`；单日区间 `[2026-12-24, 2026-12-24]` 仅 1 点；区间外 / `error_code=400016, data=null` 返回空。
+
+### 最终构建验收（v1.27.0）
+
+| 项 | 结果 |
+| --- | --- |
+| 干净构建 | 删除 `src`、`tests` 下 `bin/obj` 与旧 `dist\BondWeather.exe` 后执行 `build.ps1`：93 项测试全过；`dist\BondWeather.exe` **63,430,456 字节**、SHA-256 `17244B90EBAA96A2B10F73CCBC6D0F61E749C1999E19DDFCC5FFEAB9C26BF72B`；与此前未删 `bin/obj` 的改码后增量构建产物大小 / 哈希完全一致。 |
+| 自动界面验收 | `dist\BondWeather.exe --screenshots <输出目录>` 退出码 0（17:53–17:56）；输出 87 张 PNG + `runner.log`（329 行）+ `qa-drawdown.csv` 共 89 文件；`docs/qa/runner.log`、`docs/qa/qa-drawdown.csv` 与 `docs/screenshots` 中 87 张 PNG 已同步为本轮输出（`docs/screenshots` 共 98 张，另 11 张历史图未重出）。 |
+| 截图更新 | 成长 5 张 `13-growth-{cards,valuation,valuation-detail,temperature,temperature-history}.png` 已更新（卡片 2×2、四只 chips、默认中证A500、温度计 4 分项各 25%）；成长卡片截图含本轮 notice“有 2 只成长指数未更新成功，已保留最近一次可用数据。”（000510 / 000688 中证日线本轮沿用缓存）。 |
+| 推送 | `git push origin main`（https://github.com/mazemecon/BondWeather.git） |
+
+### 自动界面验收读数（v1.27.0，2026-12-24 17:53–17:56 盘后，估值截至 2026-12-23）
+
+- **成长分布**：`section active=True; title='成长研究工作台'; tagline='成长指数 · 走势 · 估值 · 温度计'; badge='实时快照'; snapshot='数据源快照  2026-12-24 收盘'; fetched='本机快照  2026-12-24 17:56:17'; cards=4; withData=4/4; live=0/4; intradayCharts=4/4; error=''; notice='有 2 只成长指数未更新成功，已保留最近一次可用数据。'`。
+- **分时卡**：`中证A500=4726.73, 创业板指=2238.04, 科创50=1263.06, 恒生互联网=1800.02`。
+- **估值默认 000510**：`verdict='中证A500（000510）综合温度 33.4° · 偏冷 · 低估（6/6 项指标可用）'; date='估值数据截至 2026-12-23'; fetch='估值更新  2026-12-24 17:56:19'; indicators=6; cardKeys='dividend_yield,pe,spread,pb,valuation_position,ma_deviation'`；六卡：股息率 2.58%（近2.2年分位 64% · 36° · 越高越冷 · 25%）、PE 15.43（40% · 46° · 越高越热 · 25%）、股债利差 4.96%（73% · 27° · 越高越冷 · 20%）、PB 1.51（24% · 24° · 越高越热 · 20%）、估值位置 40%（偏低 · PE 15.43 · 40° · 越高越热 · 5%）、年线偏离率 −16.18%（3% · 10° · 越高越热 · 5%）。
+- **切换 000688**：`verdict='科创50（000688）综合温度 41.9° · 中性（6/6 项指标可用）'`；股息率 0.18% / 99°、PE 40.77 / 0°、股债利差 0.93% / 0°、PB 7.09 / 82°、估值位置 10% / 10°、年线偏离率 −18.57% / 4°；随后切回 `000510`。
+- **指标详情（000510 股息率）**：`name='股息率'; value='2.58%'; percentile='近2.2年分位 64%'; heat='热度 36°'; window='近2.2年窗口（2024-09-23 起）：最低 1.94% · 中位 2.44% · 最高 3.38% · 样本 546 交易日'; range='近10年 · 2024-09 至 2026-12 · 546 交易日'; stats='区间最高 3.38%（2025-04-07） · 最低 1.94%（2026-06-25） · 均值 2.54%'; points=546`。
+- **温度计「综合」**：`score='21.2°'; zone='偏冷 · 低估'; verdict='成长偏冷 · 低估'; components=4; historyPoints=2532; historyRange='2016-12 至 2026-12 · 2,532 个交易日'; historyStats='区间最高 85.3°（2021-01-25） · 最低 1.2°（2023-10-23） · 均值 43.4°'; coldThreshold='40°'; badge='指标加权 · 实时估值'`；分项：中证A500 33.4° / 贡献 8.3°、创业板指 3.9° / 1.0°、科创50 41.9° / 10.5°、恒生互联网 5.7° / 1.4°（各 25.0%）。
+- **温度计单指数 HSIII**：`score='5.7°'; zone='冰点 · 极度低估'; verdict='恒生互联网 冰点 · 极度低估'; components=6; historyPoints=2460; historyRange='2016-12 至 2026-12 · 2,460 个交易日'`，随后切回 `composite`。
+- **缓存落盘**：`growth-HSIII.json`（2,124 点，2018-05-11 至 2026-12-24，`fetched=2026-12-24 17:56:17`）；`growth-399006.json` 同步刷新至 2026-12-24；`growth-valuations.json` 保留 `000510 / 399006 / 000688 / HSIII` 4 项（`HSIII` PE 2,715 行、PB / 股息率 2,795 行）；旧 `growth-000300.json` / `growth-HSTECH.json` 不再加载。
+- **回归**：债券温度计 83.5°「过热 · 高估」（4 分项，历史 2,500 点）；红利 H30269 估值 75.4°「偏热 · 高估」、温度计 80.1°「红利过热 · 极度高估」（`withData=6/6; live=0/6; intradayCharts=5/6`；本轮 notice 提示 1–4 只红利指数未更新，保留缓存）；黄金 51.6°（11/11 项，历史 2,335 点，现货 3,652.57 美元/盎司 +0.78%）；窄屏 1240×820 检查通过；`settings.json` 各寒冷刻度均 40。
+
+### 已知说明（v1.27.0）
+
+- **仍为框架占位口径**：四只指数的估值与温度仍沿用红利六项权重 25 / 25 / 20 / 20 / 5 / 5 与 10 年滚动窗口；综合温度为四只按可用权重等权平均（各 25.0%）。待用户给出成长专属指标与权重后，只需调整 `GrowthValuationAnalytics` 门面与 `GrowthIndexCatalog`。
+- **中证日线接口本轮未返回**：QA 期间 000510 / 000688 的中证日线未刷新成功，应用沿用本机缓存（`fetched=2026-12-24 16:40`）并显示 notice；其余 399006（腾讯）与 HSIII（雪球）均实时刷新。该限流为上游接口行为，非本轮改动导致。
+- **恒生互联网数据边界**：雪球 kline 最早 2018-05-11（早于该日无数据），东财 124.HSIII 亦仅自 2019-08-12 起；易方达估值自 2015-08-17 起。单指数历史温度 2,460 点自 2016-12 起，是由 HSIII 估值（2015-08 起）与 10 年国债收益率等可得指标逐日回溯得到（价格类分项自 2018-05 起才有值）；综合历史自 2016-12 起（2,532 点）。
+- **口径**：全部为价格指数（恒生互联网以港元计价），不含股息再投资；分位与热度固定按近 10 年滚动窗口（不足按全部可得）计算，观察区间只切换曲线展示范围。以上仅作研究参考，不构成投资建议。
+
+---
+
+# 历史验收记录 · v1.26.0
 
 验收时间：2026-12-24（北京时间 14:50–14:51，盘中，估值数据截至 2026-12-23）
 验收构建：`dist\BondWeather.exe`，63,429,490 字节

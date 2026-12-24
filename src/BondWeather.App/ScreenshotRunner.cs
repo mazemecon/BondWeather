@@ -632,7 +632,7 @@ public static class ScreenshotRunner
         await Task.Delay(200);
     }
 
-    /// <summary>QA for the 成长 page (framework stage): five intraday cards (incl. 恒生科技), six-indicator valuation cards, thermometer and the indicator detail popup.</summary>
+    /// <summary>QA for the 成长 page (framework stage): four intraday cards (incl. 恒生互联网), six-indicator valuation cards, thermometer and the indicator detail popup.</summary>
     private static async Task CaptureGrowthAsync(MainWindow window, MainViewModel vm, string directory, App? app)
     {
         app?.TraceQa("QA growth start");
@@ -641,7 +641,7 @@ public static class ScreenshotRunner
         await WaitUntilAsync(() => loadTask.IsCompleted && !growth.IsBusy, 180000);
         await Task.Delay(700);
         window.UpdateLayout();
-        app?.TraceQa($"QA growth section active={vm.IsGrowthSection}; title='{vm.WorkspaceTitle}'; tagline='{vm.WorkspaceTagline}'; busy={growth.IsBusy}; badge='{growth.BadgeText}'; snapshot='{growth.SnapshotLine}'; fetched='{growth.FetchedLine}'; cards={growth.Cards.Count}; withData={growth.Cards.Count(c => c.HasData)}/5; live={growth.Cards.Count(c => c.IsLive)}/5; intradayCharts={growth.Cards.Count(c => c.HasChart)}/5; error='{growth.Error}'; notice='{growth.Notice}'");
+        app?.TraceQa($"QA growth section active={vm.IsGrowthSection}; title='{vm.WorkspaceTitle}'; tagline='{vm.WorkspaceTagline}'; busy={growth.IsBusy}; badge='{growth.BadgeText}'; snapshot='{growth.SnapshotLine}'; fetched='{growth.FetchedLine}'; cards={growth.Cards.Count}; withData={growth.Cards.Count(c => c.HasData)}/4; live={growth.Cards.Count(c => c.IsLive)}/4; intradayCharts={growth.Cards.Count(c => c.HasChart)}/4; error='{growth.Error}'; notice='{growth.Notice}'");
         app?.TraceQa($"QA growth cards '{string.Join(",", growth.Cards.Select(c => c.Name + "=" + c.LatestValueText))}'");
         var scroll = FindBestScrollViewer(window);
         scroll?.ScrollToTop();
@@ -658,12 +658,12 @@ public static class ScreenshotRunner
         app?.TraceQa($"QA growth valuation index={growth.ValuationIndexId}; verdict='{growth.ValuationVerdictText}'; date='{growth.ValuationDateText}'; fetch='{growth.ValuationFetchText}'; indicators={growth.ValuationIndicators.Count}; available={growth.ValuationIndicators.Count(x => x.HasValue)}; cardKeys='{string.Join(",", growth.ValuationIndicators.Select(x => x.Key))}'");
         app?.TraceQa($"QA growth valuation rows='{string.Join(" | ", growth.ValuationIndicators.Select(x => $"{x.Name}:{x.ValueText}:{x.PercentileText}:{x.HeatText}:{x.Role}"))}'");
 
-        // Switch to another growth index (科创50) and back to the default (沪深300) via the command.
+        // Switch to another growth index (科创50) and back to the default (中证A500) via the command.
         growth.SelectValuationIndexCommand.Execute("000688");
         await Task.Delay(350);
         window.UpdateLayout();
         app?.TraceQa($"QA growth valuation index=000688; verdict='{growth.ValuationVerdictText}'; available={growth.ValuationIndicators.Count(x => x.HasValue)}; rows='{string.Join(" | ", growth.ValuationIndicators.Select(x => $"{x.Name}:{x.ValueText}:{x.HeatText}"))}'");
-        growth.SelectValuationIndexCommand.Execute("000300");
+        growth.SelectValuationIndexCommand.Execute("000510");
         await Task.Delay(300);
         window.UpdateLayout();
 
@@ -691,10 +691,10 @@ public static class ScreenshotRunner
             await ScrollElementIntoViewAsync(window, historyBlock, 10);
             Capture(window, Path.Combine(directory, "13-growth-temperature-history.png"));
         }
-        growth.SelectTemperatureIndexCommand.Execute("HSTECH");
+        growth.SelectTemperatureIndexCommand.Execute("HSIII");
         await Task.Delay(350);
         window.UpdateLayout();
-        app?.TraceQa($"QA growth temperature index=HSTECH; score='{growth.TemperatureScoreText}'; zone='{growth.TemperatureZoneLabel}'; verdict='{growth.TemperatureVerdictText}'; components={growth.TemperatureComponents.Count}; historyPoints={growth.TemperatureHistoryPoints.Count}; historyRange='{growth.TemperatureHistoryRangeText}'");
+        app?.TraceQa($"QA growth temperature index=HSIII; score='{growth.TemperatureScoreText}'; zone='{growth.TemperatureZoneLabel}'; verdict='{growth.TemperatureVerdictText}'; components={growth.TemperatureComponents.Count}; historyPoints={growth.TemperatureHistoryPoints.Count}; historyRange='{growth.TemperatureHistoryRangeText}'");
         growth.SelectTemperatureIndexCommand.Execute("composite");
         await Task.Delay(250);
         window.UpdateLayout();
