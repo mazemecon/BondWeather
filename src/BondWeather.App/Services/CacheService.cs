@@ -86,6 +86,33 @@ public sealed class CacheService
         Save(Path.Combine(AppPaths.CacheDirectory, "valuation-inputs.json"), inputs);
     }
 
+    public DividendIndexSeries? LoadGrowthSeries(string indexId)
+    {
+        var value = Load<DividendIndexSeries>(Path.Combine(AppPaths.CacheDirectory, $"growth-{indexId}.json"));
+        return value is null ? null : value with { IsFromCache = true };
+    }
+
+    public void SaveGrowthSeries(DividendIndexSeries series)
+    {
+        Save(Path.Combine(AppPaths.CacheDirectory, $"growth-{series.IndexId}.json"), series);
+    }
+
+    public DividendValuationCache? LoadGrowthValuations()
+    {
+        var value = Load<DividendValuationCache>(Path.Combine(AppPaths.CacheDirectory, "growth-valuations.json"));
+        if (value is null) return null;
+        return new DividendValuationCache
+        {
+            FetchedAt = value.FetchedAt,
+            Items = value.Items.Select(x => x with { IsFromCache = true }).ToList(),
+        };
+    }
+
+    public void SaveGrowthValuations(DividendValuationCache cache)
+    {
+        Save(Path.Combine(AppPaths.CacheDirectory, "growth-valuations.json"), cache);
+    }
+
     public DividendIndexSeries? LoadDividendSeries(string indexId)
     {
         var value = Load<DividendIndexSeries>(Path.Combine(AppPaths.CacheDirectory, $"dividend-{indexId}.json"));

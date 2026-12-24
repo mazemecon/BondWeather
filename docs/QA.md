@@ -1,4 +1,102 @@
-# 验收记录 · BondWeather v1.24.0
+# 验收记录 · BondWeather v1.25.0
+
+验收时间：2026-12-24（北京时间 14:06–14:09，盘中，估值数据截至 2026-12-23）
+验收构建：`dist\BondWeather.exe`，63,429,269 字节
+SHA-256：`82142AF4A622EA1BAC0590BA9DD0DF7E422EA5BEE2E21A0531D7E35CB3A75317`
+环境：Windows x64，.NET 9 SDK 9.0.302；WPF Release 自包含单文件发布。
+
+## v1.25.0 本轮需求验收（新增第四板块「成长」框架，镜像红利）
+
+本轮用户原话：「现在我们有了债券红利黄金，第四项我打算做个板块，叫成长，你先搭个框架出来，参考红利那一块做就可以了」
+
+| 本次指令 | 实现与验证 |
+| --- | --- |
+| 1. 新增第四个板块「成长」 | 侧边栏新增第 4 个导航项（`RadioButton`，图标「成」，底色 `#27324A` / 前景 `#A9C2F0`，标题“成长”、副标题“走势 · 估值 · 温度计”）；`MainViewModel` 新增 `GrowthSectionKey = "growth"`、`Growth` 属性（`GrowthViewModel`）与 `IsGrowthSection`；`App.xaml` 新增 `GrowthViewModel → GrowthView` 数据模板；进入成长页时工作台标题为“成长研究工作台”、副标题“成长指数 · 走势 · 估值 · 温度计”；`SelectSectionCommand("growth")` 切换并首次 `EnsureLoadedAsync()`。实测 `QA growth section active=True; title='成长研究工作台'; tagline='成长指数 · 走势 · 估值 · 温度计'; busy=False; badge='实时快照'`。 |
+| 2. 参考红利那一块做 | 成长页完整镜像红利页面四段结构：Block1 六只成长指数分时卡（点击卡片打开日线详情，区间 分时 / 近1月 / 近3月 / 近6月 / 近1年 / 近3年 / 近5年 / 近10年 / 全部）；Block2 估值一次只显示一个指数（右上角“切换估值指数” chips 6 只，默认创业板指 399006），六张指标卡 + 指标详情弹窗（固定近 10 年窗口最低 / 中位 / 最高 / 样本 + 观察区间 近1年 / 近3年 / 近5年 / 近10年 / 全部 只切换曲线）；Block3 成长温度计（右上角“切换温度计指数” chips 7 个：综合 + 六只单指数，结论横幅、0–100° 仪表盘、寒冷刻度线滑块、分项组件、历史温度走势 近5年 / 近10年 / 全部）；Block4 口径说明。`GrowthView.xaml`（729 行）由 `DividendView.xaml` 改写，`GrowthViewModel` 由 `DividendViewModel` 改写，UI 记录名改为 `GrowthIndexCardUi / GrowthValuationIndicatorUi / GrowthValuationDetailUi / GrowthTemperatureComponentUi`，`GroupName` 为 `GrowthRange / GrowthValuationIndex / GrowthTemperatureIndex`，历史温度区块 `x:Name="GrowthTemperatureHistoryBlock"`。 |
+| 3. 先搭个框架（数据与算法占位） | `GrowthIndexCatalog`（六只指数暂定目录）、`GrowthValuationAnalytics`（门面，当前全部委托 `DividendValuationAnalytics`，占位沿用红利六项指标与权重，类注释注明替换点）、`GrowthSession`（独立数据会话，缓存 `growth-{indexId}.json` / `growth-valuations.json`）、`AppSettings.GrowthThermometerColdThreshold = 40`、`CacheService.LoadGrowthSeries / SaveGrowthSeries / LoadGrowthValuations / SaveGrowthValuations`。界面口径说明、来源行与温度计注释均标注“当前为成长板块框架的默认口径（沿用红利六项指标与权重，待成长专属指标与权重确定后调整）”。 |
+| 4. 数据源接入 | 行情 / 分时沿用 `DividendQuoteClient`（雪球，六只代码 `SZ399006 / SH000688 / SZ399673 / CSI931643 / SH000918 / SH000852`）；PE / PB / 股息率沿用 `EfIndexValuationClient`（易方达指数直通车，六只均有覆盖）；日线：000688 / 931643 / 000918 / 000852 走中证指数官方行情接口，399006 / 399673 新增 `DividendIndexProvider.Tencent`（腾讯公开 K 线 `web.ifzq.gtimg.cn`，7 年分块、单次最多 2000 根，回溯至 2012-01-01）；股债利差用本机 `ten-year-yield.json` 的 10 年期国债收益率。 |
+| 5. 刷新节奏与独立缓存 | 手动“刷新行情”调用 `Growth.RefreshAsync()`；盘中 60 秒自动刷新只覆盖成长指数实时报价与分时（`AutoRefreshActivePageAsync` → `Growth.AutoRefreshAsync()`）；时钟循环每 3 小时调用 `Growth.RefreshHistoryAsync()`（`_lastGrowthHistoryUtc`）；`growth-*.json` 与红利 `dividend-*.json` 互不干扰；成长页使用独立 `GrowthThermometerColdThreshold` 设置项。 |
+| 6. 版本与文档 | 版本号三处同步为 **1.25.0** / FileVersion `1.25.0.0`（`build.ps1` 的 `$version`、`BondWeather.App.csproj`、`MainWindow.xaml` 侧栏版本行“v1.25.0  债券 · 红利 · 黄金 · 成长  ·  仅供研究参考”）；`README.md`、`docs/BUILD.md`、`docs/QA.md` 更新为 v1.25.0 并保留历史章节。 |
+| 7. GitHub | 本轮用户未要求推送；仅本地提交，未推送 GitHub。 |
+
+**成长指数目录与数据源（`GrowthIndexCatalog`，暂定，可替换）**
+
+| 代码 | 名称 | 全称 | 日线源 | 行情 / 分时 | 易方达估值 | 估值序列起点（行数） |
+| --- | --- | --- | --- | --- | --- | --- |
+| 399006 | 创业板指 | 创业板指数 | 腾讯公开 K 线（`sz399006`） | 雪球 `SZ399006` | 399006 | 2010-06-01（4,023） |
+| 000688 | 科创50 | 上证科创板50成份指数 | 中证指数有限公司 | 雪球 `SH000688` | 000688 | 2020-07-23（1,558） |
+| 399673 | 创业板50 | 创业板50指数 | 腾讯公开 K 线（`sz399673`） | 雪球 `SZ399673` | 399673 | 2014-06-18（3,045） |
+| 931643 | 科创创业50 | 中证科创创业50指数 | 中证指数有限公司 | 雪球 `CSI931643` | 931643 | 2021-06-01（1,351） |
+| 000918 | 沪深300成长 | 沪深300成长指数 | 中证指数有限公司 | 雪球 `SH000918` | 000918 | 2008-01-21（4,599） |
+| 000852 | 中证1000 | 中证1000指数 | 中证指数有限公司 | 雪球 `SH000852` | 000852 | 2014-10-17（2,964） |
+
+> 腾讯 K 线端点：`https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param={symbol},day,{start},{end},{count},qfq`（Referer `https://gu.qq.com/`，取 `qfqday` 或 `day` 行 `[date, open, close, high, low, volume]`，单次最多约 2,000 根，`GetTencentHistoryAsync` 按 7 年分块从 `end` 向 `start` 合并去重）。本轮探测：中证接口对 399006 / 399673 返回空数组（深证指数不在中证接口内），故这两只改走腾讯；易方达指数直通车 `index_valuation_percentile_{code}.json` / `index_dividend_ratio_{code}.json` 对六只均返回 200。
+
+**成长估值权重、方向与排序（v1.25.0 框架占位口径：沿用红利六项，合计 100%；待成长专属指标与权重确定后替换）**
+
+| 界面顺序 | 指标（键） | 方向 | 占位权重 | 热度换算 |
+| --- | --- | --- | --- | --- |
+| 1 | 股息率（`dividend_yield`） | 越高越冷（100 − 分位） | 25% | 100 − 股息率历史分位 |
+| 2 | PE（`pe`） | 越高越热 | 25% | 相对近 10 年中位数偏离，±30% 映射 0–100 |
+| 3 | 股债利差（`spread`） | 越高越冷（100 − 分位） | 20% | 100 − 利差历史分位（利差 = 1 ÷ PE × 100 − 10 年期国债收益率） |
+| 4 | PB（`pb`） | 越高越热 | 20% | PB 历史分位 |
+| 5 | 估值位置（`valuation_position`） | 越高越热 | 5% | PE 近 10 年分位 |
+| 6 | 年线偏离率（`ma_deviation`） | 越高越热 | 5% | `50 + 偏离率 ÷ 20 × 50`，截断 0–100 |
+| 合计 | — | — | **100%** | — |
+
+**实测读数（2026-12-24 14:09，估值数据截至 2026-12-23，盘中）**
+
+- 页面状态：`active=True; title='成长研究工作台'; tagline='成长指数 · 走势 · 估值 · 温度计'; busy=False; badge='实时快照'; snapshot='数据源快照  2026-12-24 14:09'; fetched='本机快照  2026-12-24 14:09:10'; cards=6; withData=6/6; live=6/6; intradayCharts=6/6; error=''; notice=''`。
+- 分时卡（`QA growth cards`）：创业板指 **2231.62**、科创50 **1248.02**、创业板50 **2171.94**、科创创业50 **1482.82**、沪深300成长 **3906.69**、中证1000 **6055.78**。
+
+| 指数（估值 / 温度计共享） | 综合温度 | 档位 | 可用项 | 六项分项（值 · 分位 · 热度 · 权重 · 贡献） |
+| --- | --- | --- | --- | --- |
+| 创业板指 399006（默认估值指数） | **3.9°** | 冰点 · 极度低估 | 6/6 | 股息率 1.38%（近10年分位 96% · 4° · 25% · 0.9°）、PE 25.81（近10年分位 3% · 0° · 25% · 0.0°）、股债利差 2.35%（近10年分位 100% · 0° · 20% · 0.0°）、PB 3.70（近10年分位 14% · 14° · 20% · 2.8°）、估值位置 3%（很低 · PE 25.81 · 3° · 5% · 0.2°）、年线偏离率 −32.33%（近10年分位 0% · 0° · 5% · 0.0°） |
+| 科创50 000688（切换验证） | **41.9°** | 中性 | 6/6 | 股息率 0.18%（99°）、PE 40.77（0°）、股债利差 0.93%（0°）、PB 7.09（82°）、估值位置 10%（10°）、年线偏离率 −18.57%（4°） |
+| **综合（六只等权）** | **17.6°** | **冰点 · 极度低估** | 6/6 | 分项（权重均 16.7%）：创业板指 3.9° / 0.6°、科创50 41.9° / 7.0°、创业板50 1.4° / 0.2°、科创创业50 25.3° / 4.2°、沪深300成长 17.0° / 2.8°、中证1000 15.9° / 2.6° |
+
+- 估值区块日志：`QA growth valuation index=399006; verdict='创业板指（399006）综合温度 3.9° · 冰点 · 极度低估（6/6 项指标可用）'; date='估值数据截至 2026-12-23'; fetch='估值更新  2026-12-24 14:09:08'; indicators=6; available=6; cardKeys='dividend_yield,pe,spread,pb,valuation_position,ma_deviation'`；切到 000688：`verdict='科创50（000688）综合温度 41.9° · 中性（6/6 项指标可用）'; available=6`，随后切回 399006。
+- 指标详情弹窗（399006 股息率）：`open=True; name='股息率'; value='1.38%'; percentile='近10年分位 96%'; heat='热度 4°'; window='近10年窗口（2016-12-23 起）：最低 0.30%  ·  中位 0.63%  ·  最高 1.78%  ·  样本 2,428 交易日'; range='近10年 · 2016-12 至 2026-12  ·  2,428 交易日'; stats='区间最高 1.78%（2024-09-23）  ·  最低 0.30%（2021-06-11）  ·  均值 0.73%'; points=2428`；脚注含“热度 4° × 有效权重 25% = 对指数温度的贡献 0.9°”。
+- 成长温度计「综合」：`score='17.6°'; zone='冰点 · 极度低估'; verdict='成长冰点 · 极度低估'; components=6; historyPoints=2429; historyRange='2016-12 至 2026-12  ·  2,429 个交易日'; historyStats='区间最高 83.4°（2020-07-13）  ·  最低 3.8°（2024-02-02）  ·  均值 38.6°'; coldThreshold='40°'; badge='指标加权 · 实时估值'`。
+- 成长温度计单指数 399006：`score='3.9°'; zone='冰点 · 极度低估'; verdict='创业板指 冰点 · 极度低估'; components=6; historyPoints=2428; historyRange='2016-12 至 2026-12  ·  2,428 个交易日'`，随后切回「综合」。
+- 回归读数：红利估值默认 H30269 `综合温度 75.4° · 偏热 · 高估（6/6 项指标可用）`、温度计综合 80.1°、`notice=''; error=''`；窄屏红利 `indicators=6; temperature='80.1°'; temperatureChips=7`；黄金 `score='51.5°'; zone='中性'; components=11; historyPoints=2335; historyStats='区间最高 83.9°（2020-08-05）  ·  最低 20.9°（2022-10-20）  ·  均值 58.9°'`；窄屏 1240×820 黄金 `valuationRows=11/11; temp='51.5°'; historyPoints=2335; coldThreshold='40°'`。
+- `settings.json` 验收后：`DrawdownThresholdPct / BondThermometerColdThreshold / DividendThermometerColdThreshold / GoldThermometerColdThreshold / GrowthThermometerColdThreshold` 均为 40。
+
+### 实现要点（v1.25.0）
+
+- **Core 目录与模型**：`Models/GrowthModels.cs` 新增 `GrowthIndexCatalog.All`（六只 `DividendIndexInfo`，含 `EfIndexCode`）与 `Get(id)`（未知 id 抛 `ArgumentException`）；`Models/DividendModels.cs` 的 `DividendIndexProvider` 新增 `Tencent`。
+- **Core 数据源**：`Data/DividendIndexClient.cs` 新增常量 `TencentKlineUrl / TencentChunkYears = 7 / TencentMaxBars = 2000`；`GetHistoryAsync` 的 switch 增加 `DividendIndexProvider.Tencent => GetTencentHistoryAsync(...)`；`GetTencentHistoryAsync` 按 7 年分块请求并合并升序；`ParseTencentKline(JsonElement root, string symbol, DateTime start, DateTime end)` 为 `public static` 便于测试，校验 `data.<symbol>` 数组、行 `[date, open, close, …]`、`0 < close ≤ 1_000_000`、按区间过滤、去重保最后、升序。
+- **Core 分析门面**：`Analytics/GrowthValuationAnalytics.cs` 转发 `ZoneUnavailable / ZoneUnavailableLabel / WeightValuationPosition / WeightDividendYield / WeightSpread / WeightMaDeviation / WeightPe / WeightPb / PeScale / MaScalePct / PercentileYears / MaWindow / MinimumWeightForTemperature / ComponentCatalog`，`Evaluate / Summarize / BuildCompositeHistory / ZoneKeyFor / ZoneLabelFor / WindowLabel` 全部委托 `DividendValuationAnalytics`；类注释说明框架阶段占位与替换点。
+- **App 数据层**：`Services/AppSettings.cs` 新增 `GrowthThermometerColdThreshold = 40`；`Services/CacheService.cs` 新增 `LoadGrowthSeries / SaveGrowthSeries`（`growth-{indexId}.json`）与 `LoadGrowthValuations / SaveGrowthValuations`（`growth-valuations.json`，加载即标 `IsFromCache = true`）；`Services/GrowthSession.cs` 由 `DividendSession` 改写（`HistoryStart = 2012-01-01`、`IncrementalLookbackDays = 21`、`RefreshAllAsync / RefreshHistoryAsync / RefreshRealtimeAsync / RefreshIntradayAsync / EnsureIntradayFreshAsync / RefreshAsync`、估值来源“易方达指数直通车（PE / PB / 股息率）”、提示文案全部“成长”化）。
+- **App 界面**：`ViewModels/GrowthViewModel.cs`、`Views/GrowthView.xaml`（729 行）、`Views/GrowthView.xaml.cs` 新增；`App.xaml` 注册 `DataTemplate`；`App.xaml.cs` 创建 `GrowthSession` 并传入 `MainViewModel`；`MainViewModel.cs` 接线 `GrowthSectionKey / Growth / IsGrowthSection / WorkspaceTitle / WorkspaceTagline / RefreshCommand / SelectSectionAsync / 3 小时历史刷新 / AutoRefreshActivePageAsync`；`MainWindow.xaml` 第 4 个导航项、侧栏说明与版本行。
+- **QA 脚本（`ScreenshotRunner.cs`）**：`RunAsync` 在 `CaptureGoldAsync` 后调用 `CaptureGrowthAsync`；`CaptureGrowthAsync` 记录成长页状态与六张分时卡、成长估值 verdict / 日期 / 更新时间 / 六卡顺序与各行、切换 000688 后切回 399006、点击首张指标卡（股息率）验证详情弹窗并关闭、温度计综合状态与六分项、单指数 399006 后切回综合，最后切回债券页；截图 `13-growth-cards.png`、`13-growth-valuation.png`、`13-growth-valuation-detail.png`、`13-growth-temperature.png`、`13-growth-temperature-history.png`。
+- **测试**：`tests/BondWeather.Core.Tests/CoreTests.cs` 的 `DividendIndexTests` 新增 3 项（`Growth_catalog_lists_six_growth_indices_and_routes_data_sources`、`Tencent_kline_json_parses_daily_closes_in_range`、`Growth_valuation_facade_uses_the_six_indicator_framework_defaults`）；`dotnet test -c Release` **91 通过 / 0 失败 / 0 跳过 / 0 警告**。
+- **版本**：`1.25.0` / FileVersion `1.25.0.0`（`build.ps1`、`BondWeather.App.csproj`、`MainWindow.xaml` 侧栏版本行同步）。
+
+### 最终构建验收（v1.25.0）
+
+| 项目 | 结果 |
+| --- | --- |
+| 单元测试 | `dotnet test -c Release`：91 通过 / 0 失败 / 0 跳过 / 0 警告 |
+| 发布 | 删除 `bin/obj` 与旧 `dist\BondWeather.exe` 后两次干净发布（`dotnet publish` 与 `build.ps1` 相同参数），结果一致 |
+| 产物 | `dist\BondWeather.exe` 63,429,269 字节，SHA-256 `82142AF4A622EA1BAC0590BA9DD0DF7E422EA5BEE2E21A0531D7E35CB3A75317` |
+| 自动验收 | `--screenshots artifacts\qa_v1250` 退出码 0，无 `last-error.log`；`runner.log` 279 行无非空 error / notice；87 张 PNG + `runner.log` + `qa-drawdown.csv` 共 89 个文件 |
+| 成长读数 | 6/6 有数据、6/6 实时、6/6 分时；估值默认 399006 3.9°「冰点 · 极度低估」（6/6，六卡 25/25/20/20/5/5）、切 000688 41.9°「中性」；详情弹窗股息率 1.38% / 96% / 4° / 窗口 0.30–0.63–1.78% / 2,428 交易日；温度计综合 17.6°「冰点 · 极度低估」、历史 2,429 点（最高 83.4°（2020-07-13） / 最低 3.8°（2024-02-02） / 均值 38.6°），单指数 399006 3.9°、历史 2,428 点；寒冷刻度 40° |
+| 回归 | 红利 H30269 估值 75.4° / 温度计综合 80.1°、窄屏 `indicators=6; temperature='80.1°'`；黄金 51.5° / 11 项 / 2,335 点 / 窄屏 `1240x820` 正常；`settings.json` 新增 `GrowthThermometerColdThreshold: 40` 并保持 40 |
+| 截图更新 | `docs/screenshots` 共 98 张：本次刷新 82 张 + 新增 `13-growth-cards.png`、`13-growth-valuation.png`、`13-growth-valuation-detail.png`、`13-growth-temperature.png`、`13-growth-temperature-history.png` 5 张 |
+
+### 已知说明（v1.25.0）
+
+- **框架阶段**：成长板块的估值与温度口径为占位默认值——完全沿用红利六项指标、方向、权重（25 / 25 / 20 / 20 / 5 / 5）与 10 年滚动窗口；待用户给出成长专属指标与权重后，只需修改 `GrowthValuationAnalytics` 门面与 `GrowthIndexCatalog` 目录（必要时补数据抓取），界面、缓存键与 QA 脚本无需重写。界面内已明确标注“当前为成长板块框架的默认口径”。
+- **指数目录为暂定**：六只（创业板指、科创50、创业板50、科创创业50、沪深300成长、中证1000）由本轮探测可用数据源后暂定，可替换为其他成长指数；399006 / 399673 日线来自腾讯公开 K 线（中证接口不覆盖深证指数），其余四只来自中证官方接口；000688 / 931643 等估值历史短于 10 年，分位与窗口按全部可得数据计算并在界面标注实际窗口（如 000688 样本 1,558 交易日）。
+- **股债利差依赖本机缓存**：10 年期国债收益率取自 `cache\ten-year-yield.json`（由债券 / 红利页刷新写入）；成长页首次在全新环境打开且尚未生成该文件时，股债利差缺失、该指数按其余五项归一化，待债券 / 红利页刷新写入后恢复 6/6。
+- **探测环境限制（非应用缺陷）**：本轮用 curl 直连雪球返回 `403 Forbidden. Seek IP Blacklisted.`、CNBC 返回 403，属无匿名会话 cookie 的探测环境限制；应用内 `DividendQuoteClient` 带 `CookieContainer` 与会话初始化，验收实测成长 6/6 实时、6/6 分时正常。
+- **读数时点**：盘中 14:06–14:09 的成长分时点位与估值读数（估值截至 2026-12-23）为时点数据；399006 年线偏离率 −32.33% 与 PE 分位 3% 等读数反映 2026 年行情，仅用于说明口径，不构成投资建议。
+- 本轮仅本地提交，未推送 GitHub（用户未要求推送）。
+
+---
+
+# 历史验收记录 · v1.24.0
 
 验收时间：2026-12-24（北京时间 11:31–11:33，盘中，估值数据截至 2026-12-23）
 验收构建：`dist\BondWeather.exe`，63,402,841 字节

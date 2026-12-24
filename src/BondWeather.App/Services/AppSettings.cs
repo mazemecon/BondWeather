@@ -13,6 +13,8 @@ public sealed class AppSettings
     public double DividendThermometerColdThreshold { get; set; } = 40;
     /// <summary>User-defined cold threshold (0-100°) of the 金价温度计; below it the gauge/curve is blue.</summary>
     public double GoldThermometerColdThreshold { get; set; } = 40;
+    /// <summary>User-defined cold threshold (0-100°) of the 成长温度计; below it the gauge/curve is blue.</summary>
+    public double GrowthThermometerColdThreshold { get; set; } = 40;
 
     public static AppSettings Load()
     {

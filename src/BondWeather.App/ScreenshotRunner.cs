@@ -53,6 +53,7 @@ public static class ScreenshotRunner
         await RunInteractionsAsync(window, vm, directory, app);
         await CaptureDividendAsync(window, vm, directory, app);
         await CaptureGoldAsync(window, vm, directory, app);
+        await CaptureGrowthAsync(window, vm, directory, app);
         await CaptureNarrowLayoutsAsync(window, vm, directory, app);
         await CaptureNarrowDividendAsync(window, vm, directory, app);
         await CaptureNarrowGoldAsync(window, vm, directory, app);
@@ -627,6 +628,77 @@ public static class ScreenshotRunner
         await Task.Delay(200);
         FindBestScrollViewer(window)?.ScrollToTop();
         await Task.Delay(150);
+        await vm.SelectSectionAsync(MainViewModel.BondSectionKey);
+        await Task.Delay(200);
+    }
+
+    /// <summary>QA for the 成长 page (framework stage): six intraday cards, six-indicator valuation cards, thermometer and the indicator detail popup.</summary>
+    private static async Task CaptureGrowthAsync(MainWindow window, MainViewModel vm, string directory, App? app)
+    {
+        app?.TraceQa("QA growth start");
+        var growth = vm.Growth;
+        var loadTask = vm.SelectSectionAsync(MainViewModel.GrowthSectionKey);
+        await WaitUntilAsync(() => loadTask.IsCompleted && !growth.IsBusy, 180000);
+        await Task.Delay(700);
+        window.UpdateLayout();
+        app?.TraceQa($"QA growth section active={vm.IsGrowthSection}; title='{vm.WorkspaceTitle}'; tagline='{vm.WorkspaceTagline}'; busy={growth.IsBusy}; badge='{growth.BadgeText}'; snapshot='{growth.SnapshotLine}'; fetched='{growth.FetchedLine}'; cards={growth.Cards.Count}; withData={growth.Cards.Count(c => c.HasData)}/6; live={growth.Cards.Count(c => c.IsLive)}/6; intradayCharts={growth.Cards.Count(c => c.HasChart)}/6; error='{growth.Error}'; notice='{growth.Notice}'");
+        app?.TraceQa($"QA growth cards '{string.Join(",", growth.Cards.Select(c => c.Name + "=" + c.LatestValueText))}'");
+        var scroll = FindBestScrollViewer(window);
+        scroll?.ScrollToTop();
+        await Task.Delay(200);
+        window.UpdateLayout();
+        Capture(window, Path.Combine(directory, "13-growth-cards.png"));
+
+        var valuationBlock = FindByName<Border>(window, "ValuationBlock");
+        if (valuationBlock is not null)
+        {
+            await ScrollElementIntoViewAsync(window, valuationBlock, 10);
+            Capture(window, Path.Combine(directory, "13-growth-valuation.png"));
+        }
+        app?.TraceQa($"QA growth valuation index={growth.ValuationIndexId}; verdict='{growth.ValuationVerdictText}'; date='{growth.ValuationDateText}'; fetch='{growth.ValuationFetchText}'; indicators={growth.ValuationIndicators.Count}; available={growth.ValuationIndicators.Count(x => x.HasValue)}; cardKeys='{string.Join(",", growth.ValuationIndicators.Select(x => x.Key))}'");
+        app?.TraceQa($"QA growth valuation rows='{string.Join(" | ", growth.ValuationIndicators.Select(x => $"{x.Name}:{x.ValueText}:{x.PercentileText}:{x.HeatText}:{x.Role}"))}'");
+
+        // Switch to a CSI growth index (科创50) and back via the command.
+        growth.SelectValuationIndexCommand.Execute("000688");
+        await Task.Delay(350);
+        window.UpdateLayout();
+        app?.TraceQa($"QA growth valuation index=000688; verdict='{growth.ValuationVerdictText}'; available={growth.ValuationIndicators.Count(x => x.HasValue)}; rows='{string.Join(" | ", growth.ValuationIndicators.Select(x => $"{x.Name}:{x.ValueText}:{x.HeatText}"))}'");
+        growth.SelectValuationIndexCommand.Execute("399006");
+        await Task.Delay(300);
+        window.UpdateLayout();
+
+        var firstValuationCard = FindAllButtons(window).FirstOrDefault(b => b.IsVisible && b.DataContext is GrowthValuationIndicatorUi card && card.HasValue);
+        if (firstValuationCard is not null) await InvokeButtonAsync(firstValuationCard);
+        else growth.OpenValuationDetailCommand.Execute("dividend_yield");
+        await Task.Delay(500);
+        window.UpdateLayout();
+        app?.TraceQa($"QA growth valuation detail open={growth.IsValuationDetailOpen}; name='{growth.ValuationDetail?.Name}'; value='{growth.ValuationDetail?.ValueText}'; percentile='{growth.ValuationDetail?.PercentileText}'; heat='{growth.ValuationDetail?.HeatText}'; window='{growth.ValuationDetail?.WindowText}'; range='{growth.ValuationDetail?.RangeText}'; stats='{growth.ValuationDetail?.StatsText}'; points={growth.ValuationDetail?.Points.Count}; footnote='{growth.ValuationDetail?.Footnote}'");
+        Capture(window, Path.Combine(directory, "13-growth-valuation-detail.png"));
+        growth.CloseValuationDetailCommand.Execute(null);
+        await Task.Delay(250);
+
+        var temperatureBlock = FindByName<Border>(window, "TemperatureBlock");
+        if (temperatureBlock is not null)
+        {
+            await ScrollElementIntoViewAsync(window, temperatureBlock, 10);
+            Capture(window, Path.Combine(directory, "13-growth-temperature.png"));
+        }
+        app?.TraceQa($"QA growth temperature index={growth.TemperatureIndexKey}; score='{growth.TemperatureScoreText}'; zone='{growth.TemperatureZoneLabel}'; verdict='{growth.TemperatureVerdictText}'; components={growth.TemperatureComponents.Count}; historyPoints={growth.TemperatureHistoryPoints.Count}; historyRange='{growth.TemperatureHistoryRangeText}'; historyStats='{growth.TemperatureHistoryStats}'; coldThreshold='{growth.ColdThresholdText}'; badge='{growth.TemperatureBadgeText}'");
+        app?.TraceQa($"QA growth temperature rows='{string.Join(" | ", growth.TemperatureComponents.Select(x => $"{x.Name}:{x.ValueText}:{x.HeatText}:{x.Role}:{x.ContributionText}"))}'");
+        var historyBlock = FindByName<Border>(window, "GrowthTemperatureHistoryBlock");
+        if (historyBlock is not null)
+        {
+            await ScrollElementIntoViewAsync(window, historyBlock, 10);
+            Capture(window, Path.Combine(directory, "13-growth-temperature-history.png"));
+        }
+        growth.SelectTemperatureIndexCommand.Execute("399006");
+        await Task.Delay(350);
+        window.UpdateLayout();
+        app?.TraceQa($"QA growth temperature index=399006; score='{growth.TemperatureScoreText}'; zone='{growth.TemperatureZoneLabel}'; verdict='{growth.TemperatureVerdictText}'; components={growth.TemperatureComponents.Count}; historyPoints={growth.TemperatureHistoryPoints.Count}; historyRange='{growth.TemperatureHistoryRangeText}'");
+        growth.SelectTemperatureIndexCommand.Execute("composite");
+        await Task.Delay(250);
+        window.UpdateLayout();
+
         await vm.SelectSectionAsync(MainViewModel.BondSectionKey);
         await Task.Delay(200);
     }

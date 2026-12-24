@@ -10,6 +10,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public const string BondSectionKey = "bond";
     public const string DividendSectionKey = "dividend";
     public const string GoldSectionKey = "gold";
+    public const string GrowthSectionKey = "growth";
 
     private static readonly TimeSpan AutoRefreshInterval = TimeSpan.FromSeconds(60);
     // Official bond wealth indices and dividend daily histories are published once
@@ -28,11 +29,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private DateTime _lastBondHistoryUtc = DateTime.UtcNow;
     private DateTime _lastDividendHistoryUtc = DateTime.UtcNow;
     private DateTime _lastGoldHistoryUtc = DateTime.UtcNow;
+    private DateTime _lastGrowthHistoryUtc = DateTime.UtcNow;
     private bool _initializing;
     private bool _clockStarted;
 
     public MainViewModel(MarketSession marketSession, HistorySession historySession,
-        ValuationSession valuationSession, DividendSession dividendSession, GoldSession goldSession, AppSettings settings)
+        ValuationSession valuationSession, DividendSession dividendSession, GoldSession goldSession,
+        GrowthSession growthSession, AppSettings settings)
     {
         _marketSession = marketSession;
         _historySession = historySession;
@@ -42,6 +45,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Valuation = new ValuationViewModel(valuationSession, settings);
         Dividend = new DividendViewModel(dividendSession, settings);
         Gold = new GoldViewModel(goldSession, settings);
+        Growth = new GrowthViewModel(growthSession, settings);
         Market = new MarketViewModel(marketSession, Estimate, historySession, History, Drawdown, Valuation);
         _currentPage = Market;
 
@@ -63,6 +67,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 _lastGoldHistoryUtc = DateTime.UtcNow;
                 return;
             }
+            if (IsGrowthSection)
+            {
+                await Growth.RefreshAsync();
+                _lastGrowthHistoryUtc = DateTime.UtcNow;
+                return;
+            }
             await Task.WhenAll(Market.RefreshAsync(), History.RefreshAsync(), Valuation.RefreshAsync());
             _lastBondHistoryUtc = DateTime.UtcNow;
         });
@@ -76,6 +86,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ValuationViewModel Valuation { get; }
     public DividendViewModel Dividend { get; }
     public GoldViewModel Gold { get; }
+    public GrowthViewModel Growth { get; }
     public ICommand SelectSectionCommand { get; }
     public ICommand RefreshCommand { get; }
 
@@ -88,6 +99,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             Raise(nameof(IsBondSection));
             Raise(nameof(IsDividendSection));
             Raise(nameof(IsGoldSection));
+            Raise(nameof(IsGrowthSection));
             Raise(nameof(WorkspaceTitle));
             Raise(nameof(WorkspaceTagline));
             Raise(nameof(RefreshButtonText));
@@ -98,8 +110,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool IsBondSection => ReferenceEquals(CurrentPage, Market);
     public bool IsDividendSection => ReferenceEquals(CurrentPage, Dividend);
     public bool IsGoldSection => ReferenceEquals(CurrentPage, Gold);
-    public string WorkspaceTitle => IsGoldSection ? "黄金研究工作台" : IsDividendSection ? "红利研究工作台" : "债券研究工作台";
-    public string WorkspaceTagline => IsGoldSection ? "金价 · 估值 · 温度计"
+    public bool IsGrowthSection => ReferenceEquals(CurrentPage, Growth);
+    public string WorkspaceTitle => IsGrowthSection ? "成长研究工作台"
+        : IsGoldSection ? "黄金研究工作台" : IsDividendSection ? "红利研究工作台" : "债券研究工作台";
+    public string WorkspaceTagline => IsGrowthSection ? "成长指数 · 走势 · 估值 · 温度计"
+        : IsGoldSection ? "金价 · 估值 · 温度计"
         : IsDividendSection ? "红利低波 · 走势 · 估值 · 温度计" : "真实成交驱动";
     public string RefreshButtonText => "↻  刷新行情";
     public string FooterHint => "实时行情每 60 秒自动刷新一次";
@@ -134,6 +149,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             }
             _lastGoldHistoryUtc = DateTime.UtcNow;
             return Gold.EnsureLoadedAsync();
+        }
+        if (string.Equals(key, GrowthSectionKey, StringComparison.OrdinalIgnoreCase))
+        {
+            if (!IsGrowthSection)
+            {
+                CurrentPage = Growth;
+                _lastAutoRefreshUtc = DateTime.UtcNow;
+            }
+            _lastGrowthHistoryUtc = DateTime.UtcNow;
+            return Growth.EnsureLoadedAsync();
         }
         if (!IsBondSection)
         {
@@ -204,6 +229,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     _lastGoldHistoryUtc = now;
                     _ = Gold.RefreshHistoryAsync();
                 }
+                // Growth daily histories / valuation inputs follow the same 3-hour cadence
+                // as the dividend and gold pages; the 60-second loop only polls quotes.
+                if (IsGrowthSection && now - _lastGrowthHistoryUtc >= HistoryRefreshInterval)
+                {
+                    _lastGrowthHistoryUtc = now;
+                    _ = Growth.RefreshHistoryAsync();
+                }
 
                 if (now - _lastAutoRefreshUtc < AutoRefreshInterval) continue;
                 _lastAutoRefreshUtc = now;
@@ -226,6 +258,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private Task AutoRefreshActivePageAsync()
     {
         if (IsGoldSection) return Gold.AutoRefreshAsync();
+        if (IsGrowthSection) return Growth.AutoRefreshAsync();
         if (IsDividendSection) return Dividend.AutoRefreshAsync();
         return Market.RefreshAsync();
     }

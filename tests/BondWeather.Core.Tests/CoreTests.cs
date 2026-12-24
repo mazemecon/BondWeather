@@ -1688,6 +1688,66 @@ public class DividendIndexTests
         Assert.Empty(XushiluValuationClient.ParseHistory("not json"));
     }
 
+    [Fact]
+    public void Growth_catalog_lists_six_growth_indices_and_routes_data_sources()
+    {
+        Assert.Equal(["399006", "000688", "399673", "931643", "000918", "000852"],
+            GrowthIndexCatalog.All.Select(x => x.Id).ToArray());
+        Assert.Equal(6, GrowthIndexCatalog.All.Select(x => x.Id).Distinct().Count());
+        Assert.Equal("创业板指", GrowthIndexCatalog.Get("399006").Name);
+        Assert.Equal(DividendIndexProvider.Tencent, GrowthIndexCatalog.Get("399006").Provider);
+        Assert.Equal("sz399006", GrowthIndexCatalog.Get("399006").ProviderSymbol);
+        Assert.Equal(DividendIndexProvider.CsIndex, GrowthIndexCatalog.Get("000688").Provider);
+        Assert.Equal("CSI931643", GrowthIndexCatalog.Get("931643").QuoteSymbol);
+        Assert.Equal(6, GrowthIndexCatalog.All.Count(x => x.QuoteProvider == DividendQuoteProvider.Xueqiu));
+        Assert.All(GrowthIndexCatalog.All, x => Assert.False(string.IsNullOrWhiteSpace(x.EfIndexCode)));
+        Assert.Throws<ArgumentException>(() => GrowthIndexCatalog.Get("h30269"));
+    }
+
+    [Fact]
+    public void Tencent_kline_json_parses_daily_closes_in_range()
+    {
+        const string json = """
+            {"code":0,"msg":"","data":{"sz399006":{"qfqday":[
+              ["2026-12-23","2286.33","2227.33","2290.30","2222.10","142916358"],
+              ["2026-12-24","2238.53","2236.67","2259.64","2224.06","106427397"],
+              ["2026-12-25","2238.00","0","2259.00","2224.00","1"],
+              ["bad-date","1","2","3","4","5"]],
+              "qt":{}}}}
+            """;
+        using var doc = JsonDocument.Parse(json);
+        var points = DividendIndexClient.ParseTencentKline(doc.RootElement, "sz399006",
+            new DateTime(2026, 12, 24), new DateTime(2026, 12, 31));
+        var point = Assert.Single(points);
+        Assert.Equal(new DateTime(2026, 12, 24), point.Date);
+        Assert.Equal(2236.67, point.Close, 8);
+        Assert.Empty(DividendIndexClient.ParseTencentKline(doc.RootElement, "sz399673",
+            new DateTime(2026, 12, 1), new DateTime(2026, 12, 31)));
+    }
+
+    [Fact]
+    public void Growth_valuation_facade_uses_the_six_indicator_framework_defaults()
+    {
+        Assert.Equal(6, GrowthValuationAnalytics.ComponentCatalog.Count);
+        Assert.Equal(["dividend_yield", "pe", "spread", "pb", "valuation_position", "ma_deviation"],
+            GrowthValuationAnalytics.ComponentCatalog.Select(c => c.Key).ToArray());
+        Assert.Equal(100.0,
+            GrowthValuationAnalytics.WeightValuationPosition + GrowthValuationAnalytics.WeightDividendYield +
+            GrowthValuationAnalytics.WeightSpread + GrowthValuationAnalytics.WeightMaDeviation +
+            GrowthValuationAnalytics.WeightPe + GrowthValuationAnalytics.WeightPb, 8);
+        var info = GrowthIndexCatalog.Get("399006");
+        var (raw, prices, yields) = SampleValuationInputs();
+        var m = GrowthValuationAnalytics.Evaluate(info, raw, prices, yields);
+        Assert.Equal("399006", m.IndexId);
+        Assert.Equal(6, m.Components.Count);
+        Assert.NotNull(m.Temperature);
+        // A growth index with only price data (no PE/PB/DY) has just the MA-deviation
+        // weight (5), below the 40 threshold, so no temperature is produced.
+        var thin = GrowthValuationAnalytics.Evaluate(info, null, prices, yields);
+        Assert.Equal(5.0, thin.AvailableWeight, 8);
+        Assert.Null(thin.Temperature);
+    }
+
     private sealed class StubHandler : HttpMessageHandler
     {
         private readonly Func<HttpRequestMessage, HttpResponseMessage> _responder;
