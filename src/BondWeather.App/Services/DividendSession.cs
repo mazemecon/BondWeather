@@ -12,7 +12,7 @@ namespace BondWeather.App.Services;
 /// come from the official CSI index-perf endpoint; SPCLLHCP and HSSCSOY come from
 /// the CNBC chart endpoint. Intraday quotes come from Xueqiu (five indices) and
 /// CNBC (SPCLLHCP). Valuation inputs are the public 易方达指数直通车 CDN series
-/// (PE / PB / dividend yield / ROE for h30269, 931446, 930955, 932422 and HSSCSOY)
+/// (PE / PB / dividend yield for h30269, 931446, 930955, 932422 and HSSCSOY)
 /// and 数息路 (SPCLLHCP: PE / PB / dividend yield). Each index is cached
 /// independently so a single failing source never blanks the rest.
 /// </summary>
@@ -275,11 +275,10 @@ public sealed class DividendSession : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Refresh the valuation inputs: PE / PB / dividend yield / ROE from 易方达指数
+    /// Refresh the valuation inputs: PE / PB / dividend yield from 易方达指数
     /// 直通车 for the five covered indices and PE / PB / dividend yield from 数息路
     /// for SPCLLHCP. When one source fails, the previously cached series are kept;
-    /// a series that the fresh bundle lacks (e.g. a temporarily missing ROE file)
-    /// also keeps its cached version.
+    /// a series that the fresh bundle lacks also keeps its cached version.
     /// </summary>
     private async Task<int> RefreshValuationsCoreAsync()
     {
@@ -299,9 +298,7 @@ public sealed class DividendSession : INotifyPropertyChanged
                 if (hasEf)
                 {
                     bundle = await _efValuationClient.GetSeriesAsync(info.EfIndexCode);
-                    source = bundle.RoeSeries.Count > 0
-                        ? "易方达指数直通车（PE / PB / 股息率 / ROE）"
-                        : "易方达指数直通车（PE / PB / 股息率）";
+                    source = "易方达指数直通车（PE / PB / 股息率）";
                 }
                 else
                 {
@@ -324,14 +321,12 @@ public sealed class DividendSession : INotifyPropertyChanged
             var pe = bundle.PeSeries.Count > 0 ? bundle.PeSeries : existing?.PeSeries ?? [];
             var pb = bundle.PbSeries.Count > 0 ? bundle.PbSeries : existing?.PbSeries ?? [];
             var dy = bundle.DividendYieldSeries.Count > 0 ? bundle.DividendYieldSeries : existing?.DividendYieldSeries ?? [];
-            var roe = bundle.RoeSeries.Count > 0 ? bundle.RoeSeries : existing?.RoeSeries ?? [];
             var raw = new DividendValuationRaw
             {
                 IndexId = info.Id,
                 PeSeries = pe,
                 PbSeries = pb,
                 DividendYieldSeries = dy,
-                RoeSeries = roe,
                 ValuationDate = MaxDate(LastDate(pe), LastDate(pb), LastDate(dy)),
                 Source = source,
                 FetchedAt = BeijingClock.Now,

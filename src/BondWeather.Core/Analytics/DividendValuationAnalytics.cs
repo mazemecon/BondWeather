@@ -55,8 +55,6 @@ public sealed record DividendValuationMetrics
     public DividendIndicatorStats PbStats { get; init; } = DividendIndicatorStats.Empty;
     /// <summary>Dividend yield in percent: daily series.</summary>
     public DividendIndicatorStats DividendYieldStats { get; init; } = DividendIndicatorStats.Empty;
-    /// <summary>ROE in percent: quarterly series.</summary>
-    public DividendIndicatorStats RoeStats { get; init; } = DividendIndicatorStats.Empty;
     /// <summary>Equity-bond spread (100 / PE minus the 10-year government yield), daily.</summary>
     public DividendIndicatorStats SpreadStats { get; init; } = DividendIndicatorStats.Empty;
     /// <summary>Deviation of the close from its 250-day moving average, in percent.</summary>
@@ -74,13 +72,13 @@ public sealed record DividendValuationMetrics
     public double? Temperature { get; init; }
     /// <summary>
     /// Daily history of <see cref="Temperature"/>: each point is rebuilt from the data
-    /// available on that day (rolling 10-year percentile / median, ROE forward-filled).
+    /// available on that day (rolling 10-year percentile / median).
     /// </summary>
     public IReadOnlyList<DividendMetricPoint> TemperatureHistory { get; init; } = [];
     /// <summary>
-    /// Sum of the base weights of the available indicators (0-100). An index whose only
-    /// missing indicator is ROE (SPCLLHCP / HSSCSOY) keeps the full weight 100: ROE is
-    /// simply dropped from its calculation instead of diluting the index weight.
+    /// Sum of the base weights of the available indicators (0-100). Indicators with no
+    /// data are dropped from the index temperature and the remaining weights are
+    /// renormalised; the same weight carries through to the composite temperature.
     /// </summary>
     public double AvailableWeight { get; init; }
     public string ZoneKey { get; init; } = DividendValuationAnalytics.ZoneUnavailable;
@@ -136,17 +134,16 @@ public sealed record DividendTemperatureSummary(
 /// and the composite 红利温度计 averages the index temperatures weighted by how
 /// much data each index has.
 ///
-/// Indicators and direction:
+/// Indicators and direction (v1.24.0; ROE removed):
 ///   估值位置 (PE 10-year percentile)      heat = percentile
 ///   股息率 (10-year percentile)           heat = 100 - percentile
 ///   股债利差 (10-year percentile)         heat = 100 - percentile
 ///   年线偏离率 (close vs MA250, ±20%)     heat = LinearScore(deviation, 20)
-///   ROE (10-year percentile, quarterly)   heat = 100 - percentile
 ///   PE (deviation from the 10-year median) heat = LinearScore(dev, 30)
 ///   PB (10-year percentile)               heat = percentile
 ///
 /// Base weights (sum = 100):
-///   估值位置 20, 股息率 20, 股债利差 20, 年线偏离率 15, ROE 5, PE 10, PB 10
+///   估值位置 5, 股息率 25, 股债利差 20, 年线偏离率 5, PE 25, PB 20
 /// An index needs indicators worth at least 40 points of weight to receive a
 /// temperature; otherwise it is reported as "数据不足".
 /// </summary>
@@ -155,13 +152,12 @@ public static class DividendValuationAnalytics
     public const string ZoneUnavailable = "na";
     public const string ZoneUnavailableLabel = "数据不足";
 
-    public const double WeightValuationPosition = 20;
-    public const double WeightDividendYield = 20;
+    public const double WeightValuationPosition = 5;
+    public const double WeightDividendYield = 25;
     public const double WeightSpread = 20;
-    public const double WeightMaDeviation = 15;
-    public const double WeightRoe = 5;
-    public const double WeightPe = 10;
-    public const double WeightPb = 10;
+    public const double WeightMaDeviation = 5;
+    public const double WeightPe = 25;
+    public const double WeightPb = 20;
 
     public const double PeScale = 0.30;      // ±30% from the median PE spans the whole 0-100 scale
     public const double MaScalePct = 20;     // ±20% from the 250-day average spans the whole 0-100 scale
@@ -177,16 +173,14 @@ public static class DividendValuationAnalytics
         IReadOnlyList<DividendIndexPoint> prices,
         IReadOnlyList<GovernmentYieldPoint> yields)
     {
-        // ---- PE / PB / dividend yield / ROE series ----
+        // ---- PE / PB / dividend yield series ----
         var peSeries = NormalizeSeries(raw?.PeSeries, allowNegative: false);
         var pbSeries = NormalizeSeries(raw?.PbSeries, allowNegative: false);
         var dySeries = NormalizeSeries(raw?.DividendYieldSeries, allowNegative: false);
-        var roeSeries = NormalizeSeries(raw?.RoeSeries, allowNegative: true);
 
         var pe = ComputeStats(peSeries, allowNegative: false);
         var pb = ComputeStats(pbSeries, allowNegative: false);
         var dy = ComputeStats(dySeries, allowNegative: false);
-        var roe = ComputeStats(roeSeries, allowNegative: true);
 
         // ---- Equity-bond spread: earnings yield (100 / PE) minus the 10-year yield ----
         var yieldSeries = (yields ?? [])
@@ -263,11 +257,11 @@ public static class DividendValuationAnalytics
             : DividendIndicatorStats.Empty;
 
         // Valuation date reflects the valuation series only (PE / PB / dividend yield),
-        // not the price series or the quarterly ROE, so it never runs ahead of the daily fundamentals.
+        // not the price series, so it never runs ahead of the daily fundamentals.
         var valuationDate = MaxDate(pe.Date, pb.Date, dy.Date, raw?.ValuationDate);
 
         // Daily history of the index temperature, rebuilt from the data available on each day.
-        var temperatureHistory = BuildTemperatureHistory(peSeries, pbSeries, dySeries, roeSeries, spreadSeries, maSeries);
+        var temperatureHistory = BuildTemperatureHistory(peSeries, pbSeries, dySeries, spreadSeries, maSeries);
 
         // ---- Temperature ----
         var peDeviation = pe.Value is not null && pe.Median is > 0 ? (pe.Value.Value / pe.Median.Value - 1) * 100 : (double?)null;
@@ -283,9 +277,6 @@ public static class DividendValuationAnalytics
             ("ma_deviation", "年线偏离率", WeightMaDeviation,
                 maDeviation,
                 maDeviation is null ? null : LinearScore(maDeviation.Value, MaScalePct)),
-            ("roe", "ROE", WeightRoe,
-                roe.Percentile,
-                roe.Percentile is null ? null : 100 - roe.Percentile),
             ("pe", "PE", WeightPe,
                 peDeviation,
                 peDeviation is null ? null : LinearScore(peDeviation.Value, PeScale * 100)),
@@ -293,11 +284,6 @@ public static class DividendValuationAnalytics
         };
         var available = candidates.Where(c => c.Score is not null).ToList();
         var availableWeight = available.Sum(c => c.Weight);
-        // Missing ROE alone (SPCLLHCP / HSSCSOY) is not a data gap: the indicator is dropped
-        // from the calculation and the index still counts at full weight 100 in the composite.
-        var indexWeight = !available.Any(c => c.Key == "roe") && availableWeight >= 100 - WeightRoe - 1e-9
-            ? 100
-            : availableWeight;
         double? temperature = null;
         var components = new List<DividendTemperatureComponent>(candidates.Count);
         if (availableWeight >= MinimumWeightForTemperature - 1e-9)
@@ -331,7 +317,6 @@ public static class DividendValuationAnalytics
             PeStats = pe,
             PbStats = pb,
             DividendYieldStats = dy,
-            RoeStats = roe,
             SpreadStats = spread,
             MaDeviationStats = maStats,
             Ma250 = ma250,
@@ -342,7 +327,7 @@ public static class DividendValuationAnalytics
             Source = raw?.Source ?? "",
             Temperature = temperature,
             TemperatureHistory = temperatureHistory,
-            AvailableWeight = indexWeight,
+            AvailableWeight = availableWeight,
             ZoneKey = zoneKey,
             ZoneLabel = ZoneLabelFor(zoneKey),
             Components = components,
@@ -405,13 +390,12 @@ public static class DividendValuationAnalytics
     /// </summary>
     public static readonly IReadOnlyList<(string Key, string Name, double Weight)> ComponentCatalog =
     [
-        ("valuation_position", "估值位置", WeightValuationPosition),
         ("dividend_yield", "股息率", WeightDividendYield),
-        ("spread", "股债利差", WeightSpread),
-        ("ma_deviation", "年线偏离率", WeightMaDeviation),
         ("pe", "PE", WeightPe),
+        ("spread", "股债利差", WeightSpread),
         ("pb", "PB", WeightPb),
-        ("roe", "ROE", WeightRoe),
+        ("valuation_position", "估值位置", WeightValuationPosition),
+        ("ma_deviation", "年线偏离率", WeightMaDeviation),
     ];
 
     /// <summary>
@@ -623,19 +607,17 @@ public static class DividendValuationAnalytics
         List<DividendMetricPoint> peSeries,
         List<DividendMetricPoint> pbSeries,
         List<DividendMetricPoint> dySeries,
-        List<DividendMetricPoint> roeSeries,
         List<DividendMetricPoint> spreadSeries,
         List<DividendMetricPoint> maSeries)
     {
         var dates = new SortedSet<DateTime>();
         AddDates(peSeries); AddDates(pbSeries); AddDates(dySeries);
-        AddDates(roeSeries); AddDates(spreadSeries); AddDates(maSeries);
+        AddDates(spreadSeries); AddDates(maSeries);
         if (dates.Count == 0) return [];
 
         var peWindow = peSeries.Count > 0 ? new RollingWindowStats(peSeries) : null;
         var pbWindow = pbSeries.Count > 0 ? new RollingWindowStats(pbSeries) : null;
         var dyWindow = dySeries.Count > 0 ? new RollingWindowStats(dySeries) : null;
-        var roeWindow = roeSeries.Count > 0 ? new RollingWindowStats(roeSeries) : null;
         var spreadWindow = spreadSeries.Count > 0 ? new RollingWindowStats(spreadSeries) : null;
 
         var history = new List<DividendMetricPoint>();
@@ -651,7 +633,6 @@ public static class DividendValuationAnalytics
             var pe = peWindow?.Advance(date) ?? WindowSnapshot.Empty;
             var pb = pbWindow?.Advance(date) ?? WindowSnapshot.Empty;
             var dy = dyWindow?.Advance(date) ?? WindowSnapshot.Empty;
-            var roe = roeWindow?.Advance(date) ?? WindowSnapshot.Empty;
             var spread = spreadWindow?.Advance(date) ?? WindowSnapshot.Empty;
 
             double weight = 0, weighted = 0;
@@ -664,7 +645,6 @@ public static class DividendValuationAnalytics
             if (dy.Percentile is not null) Add(WeightDividendYield, 100 - dy.Percentile.Value);
             if (spread.Percentile is not null) Add(WeightSpread, 100 - spread.Percentile.Value);
             if (maValue is not null) Add(WeightMaDeviation, LinearScore(maValue.Value, MaScalePct));
-            if (roe.Percentile is not null) Add(WeightRoe, 100 - roe.Percentile.Value);
             if (pe.Value is not null && pe.Median is > 0)
                 Add(WeightPe, LinearScore((pe.Value.Value / pe.Median.Value - 1) * 100, PeScale * 100));
             if (pb.Percentile is not null) Add(WeightPb, pb.Percentile.Value);

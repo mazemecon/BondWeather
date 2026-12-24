@@ -1,4 +1,88 @@
-# 验收记录 · BondWeather v1.23.0
+# 验收记录 · BondWeather v1.24.0
+
+验收时间：2026-12-24（北京时间 11:31–11:33，盘中，估值数据截至 2026-12-23）
+验收构建：`dist\BondWeather.exe`，63,402,841 字节
+SHA-256：`9960006FE958E6B437BA51C53937373BA4F35D123C5398B925AB878754A0568E`
+环境：Windows x64，.NET 9 SDK 9.0.302；WPF Release 自包含单文件发布。
+
+## v1.24.0 本轮需求验收（红利估值权重再分配并删除 ROE）
+
+| 本次指令 | 实现与验证 |
+| --- | --- |
+| 1. 估值位置给 5% 的权重 | `DividendValuationAnalytics.WeightValuationPosition = 5`（v1.23.0 为 20%）；`ComponentCatalog` 排第 5，`IndicatorCatalog` 同步；实测 H30269 估值位置 79%（偏高 · PE 9.21）→ 热度 79° × 5% = 贡献 4.0°，指标卡与温度计分项 Role「越高越热 · 权重 5%」。 |
+| 2. 股息率给 25% 权重 | `WeightDividendYield = 25`（v1.23.0 为 20%）；排序第 1；H30269 股息率 4.37% · 近10年分位 41% → 热度 59° × 25% = 14.7°，Role「越高越冷 · 权重 25%」。 |
+| 3. 股债利差给 20% 权重 | `WeightSpread = 20`（不变）；排序第 3；H30269 股债利差 9.34% · 近10年分位 21% → 热度 79° × 20% = 15.8°，Role「越高越冷 · 权重 20%」。 |
+| 4. 年线偏离率给 5% | `WeightMaDeviation = 5`（v1.23.0 为 15%）；排序第 6；H30269 年线偏离率 +2.43% · 近10年分位 48% → 热度 56° × 5% = 2.8°，Role「越高越热 · 权重 5%」。 |
+| 5. PE 给 25% 权重 | `WeightPe = 25`（v1.23.0 为 10%）；排序第 2；H30269 PE 9.21 · 近10年分位 79% → 热度 100° × 25% = 25.0°，Role「越高越热 · 权重 25%」。 |
+| 6. PB 给 20% 权重 | `WeightPb = 20`（v1.23.0 为 10%）；排序第 4；H30269 PB 0.88 · 近10年分位 66% → 热度 66° × 20% = 13.1°，Role「越高越热 · 权重 20%」。 |
+| 7. 删除 ROE 这个指标 | **模型**：删除 `WeightRoe`、`DividendValuationMetrics.RoeStats`、`DividendSeriesBundle.RoeSeries`、`DividendValuationRaw.RoeSeries`；`Evaluate` 不再计算 ROE、候选列表去掉 `("roe","ROE",…)`、`AvailableWeight = availableWeight`（去掉原“仅缺 ROE 记 100”的特殊分支）；`BuildTemperatureHistory` 去掉 roe 参数与 `Add(WeightRoe, …)`；`ComponentCatalog` 去掉 roe。**抓取**：`EfIndexValuationClient.GetSeriesAsync` 只请求 `index_valuation_percentile_{code}.json` 与 `index_dividend_ratio_{code}.json`，不再请求 `index_financial_indicator_{code}.json` 并删除 `ParseFinancialIndicator`；`XushiluValuationClient` 注释同步。**会话**：`DividendSession` 去掉 roe 合并，来源统一为“易方达指数直通车（PE / PB / 股息率）”。**视图**：`DividendViewModel.IndicatorCatalog` 6 项、`StatsFor` / `FormatValue` 去掉 roe、`AvailableBaseWeight` 注释更新、`ValuationNote` / `ValuationSourceText` / `TemperatureSource` / verdict 去掉“无 ROE 归一化”，`DividendView.xaml` 5 处文案改为“六项指标加权”与新权重表，`ChartModels.cs` 注释去掉 ROE。**QA**：`ScreenshotRunner` 第二个详情弹窗由 ROE 改为股债利差（`spread`），并新增 `OpenValuationDetailCommand.Execute("roe")` 被拒绝检查，实测 `removed-roe open=False; detail=null`。**测试**：`EfIndex_parsers_read_pe_pb_dividend_yield_and_roe_series` 更名 `EfIndex_parsers_read_pe_pb_and_dividend_yield_series`，删除 ROE 解析断言。六只指数均 6/6 项可用、`AvailableWeight = 100`，v1.23.0 的无 ROE 六项归一化（有效权重 21% / 21% / 21% / 16% / 11% / 11%）随之取消。 |
+| 8. 六项合计与归一化 | 5 + 25 + 20 + 5 + 25 + 20 = **100%**（`WeightValuationPosition + WeightDividendYield + WeightSpread + WeightMaDeviation + WeightPe + WeightPb`）；缺失项仍自动剔除并按其余可用指标权重归一化，可用权重合计不足 40 的指数不出温度；综合温度仍为六只指数按可用权重加权平均（各 100%，即等权，分项权重 16.7%）。 |
+| 9. GitHub | 本轮用户未要求推送；仅本地提交，未推送 GitHub。 |
+
+**红利六项权重、方向与排序（v1.24.0）**
+
+| 界面顺序 | 指标（键） | 方向 | 权重 | 热度换算 |
+| --- | --- | --- | --- | --- |
+| 1 | 股息率（`dividend_yield`） | **越高越冷**（100 − 分位） | **25%** | 100 − 股息率历史分位 |
+| 2 | PE（`pe`） | 越高越热 | **25%** | 相对近 10 年中位数偏离，±30% 映射 0–100 |
+| 3 | 股债利差（`spread`） | **越高越冷**（100 − 分位） | **20%** | 100 − 利差历史分位 |
+| 4 | PB（`pb`） | 越高越热 | **20%** | PB 历史分位 |
+| 5 | 估值位置（`valuation_position`） | 越高越热 | **5%** | PE 近 10 年分位 |
+| 6 | 年线偏离率（`ma_deviation`） | 越高越热 | **5%** | `50 + 偏离率 ÷ 20 × 50`，截断 0–100 |
+| 合计 | — | — | **100%** | — |
+
+> 同权重保持模型候选顺序：股息率在 PE 前、估值位置在年线偏离率前。v1.23.0 的七项（估值位置 20 / 股息率 20 / 股债利差 20 / 年线偏离率 15 / PE 10 / PB 10 / ROE 5）已废止。
+
+**实测读数（2026-12-24 11:32，估值数据截至 2026-12-23，盘中）**
+
+| 指数（估值 / 温度计共享） | 综合温度 | 档位 | 可用项 | 六项分项（值 · 分位 · 热度 · 权重 · 贡献） |
+| --- | --- | --- | --- | --- |
+| 中证红利低波 H30269 | **75.4°** | 偏热 · 高估 | 6/6 | 股息率 4.37%（近10年分位 41% · 59° · 25% · 14.7°）、PE 9.21（79% · 100° · 25% · 25.0°）、股债利差 9.34%（21% · 79° · 20% · 15.8°）、PB 0.88（66% · 66° · 20% · 13.1°）、估值位置 79%（偏高 · PE 9.21 · 79° · 5% · 4.0°）、年线偏离率 +2.43%（48% · 56° · 5% · 2.8°） |
+| 东证红利低波 931446 | 85.4° | 过热 · 极度高估 | 6/6 | 温度计分项 85° · 贡献 14.2° |
+| 红利低波100 930955 | 73.9° | 偏热 · 高估 | 6/6 | 温度计分项 74° · 贡献 12.3° |
+| 标普红利低波50 SPCLLHCP | **97.5°** | 过热 · 极度高估 | 6/6 | 股息率 4.09%（近5.1年分位 1% · 99° · 25% · 24.8°，样本 1,237）、PE 9.87（98% · 100° · 25% · 25.0°，样本 1,596）、股债利差 8.61%（2% · 98° · 20% · 19.5°）、PB 0.95（99% · 99° · 20% · 19.8°）、估值位置 98%（很高 · PE 9.87 · 98° · 5% · 4.9°）、年线偏离率 +7.26%（近2年分位 97% · 68° · 5% · 3.4°）；note 均为「数息路（平安指数口径） · 最新 2026-12-23」 |
+| 中证A500红利低波 932422 | 68.4° | 偏热 · 高估 | 6/6 | 温度计分项 68° · 贡献 11.4° |
+| 恒生港股通央企红利 HSSCSOY | **80.1°** | 过热 · 极度高估 | 6/6 | 股息率 5.32%（近3.5年分位 11% · 89° · 25% · 22.3°，样本 871）、PE 7.01（90% · 80° · 25% · 20.0°）、股债利差 12.74%（15% · 85° · 20% · 17.0°）、PB 0.65（69% · 69° · 20% · 13.8°）、估值位置 90%（很高 · PE 7.01 · 90° · 5% · 4.5°）、年线偏离率 −0.10%（近2年分位 14% · 50° · 5% · 2.5°）；note 易方达指数直通车 · 样本 871 交易日 |
+| **综合（六只等权）** | **80.1°** | **过热 · 极度高估** | 6/6 | 分项（权重均 16.7%）：中证红利低波 75.4° / 12.6°、东证红利低波 85.4° / 14.2°、红利低波100 73.9° / 12.3°、标普红利低波50 97.5° / 16.3°、中证A500红利低波 68.4° / 11.4°、恒生港股通央企红利 80.1° / 13.3° |
+
+与 v1.23.0 对比（同一估值日 2026-12-23，v1.23.0 于 10:29 盘中记录）：H30269 73.2° → **75.4°**、931446 83.8° → **85.4°**、930955 74.6° → **73.9°**、SPCLLHCP 93.9° → **97.5°**、932422 76.5° → **68.4°**、HSSCSOY 79.1° → **80.1°**、综合 80.2° → **80.1°**。
+
+- 综合历史（`BuildCompositeHistory`，观察区间默认近10年）：2,789 点，2016-12 至 2026-12，最高 96.3°（2017-04-12）· 最低 3.6°（2022-10-31）· 均值 46.9°；近5年 1,567 点（2021-12 起，最高 88.0°（2025-11-12）· 最低 3.6° · 均值 50.8°）；全部 3,524 点（2013-12 至 2026-12，最高 99.9°（2015-06-08）· 最低 3.6° · 均值 50.3°）。
+- 单指数历史：H30269 2,429 点（2016-12 起，最高 99.0°（2018-01-23）· 最低 1.4°（2022-10-31）· 均值 43.9°）；SPCLLHCP 1,595 点（2021-11 起，最高 99.0°（2024-12-30）· 最低 6.6° · 均值 70.1°）；HSSCSOY 870 点（2023-06 起，最高 99.8°（2025-11-12）· 最低 11.2° · 均值 76.2°）。
+- 页面数据状态：`badge='实时快照'`、6/6 只估值有数据、6/6 只实时、5/6 只分时（SPCLLHCP 无分时）、`valuationChips=6`、`temperatureChips=7`、`error=''`、`notice=''`；页内刷新后 `done=True; withData=6/6; live=6/6; charts=5; badge='实时快照'; valuation='估值数据截至 2026-12-23'; valuationVerdict='中证红利低波（H30269）综合温度 75.4° · 偏热 · 高估（6/6 项指标可用）'; valuationIndex=h30269; indicators=6; temperatureIndex=composite; temperature='80.1°'; temperatureVerdict='红利过热 · 极度高估'; notice='有 4 只红利指数未更新成功，已保留最近一次可用数据。'; error=''`。
+
+### 实现要点（v1.24.0）
+
+- **Core（`DividendValuationAnalytics.cs`）**：权重常量改为 `WeightValuationPosition = 5`、`WeightDividendYield = 25`、`WeightSpread = 20`、`WeightMaDeviation = 5`、`WeightPe = 25`、`WeightPb = 20`，删除 `WeightRoe`；`DividendValuationMetrics` 删除 `RoeStats`；`ComponentCatalog`（权重降序）为 `("dividend_yield","股息率",25)`、`("pe","PE",25)`、`("spread","股债利差",20)`、`("pb","PB",20)`、`("valuation_position","估值位置",5)`、`("ma_deviation","年线偏离率",5)`；`Evaluate` 去掉 roe 序列、计算、候选与 `RoeStats` 赋值，`AvailableWeight = availableWeight`；`BuildTemperatureHistory(pe, pb, dy, spread, ma)` 去掉 roe 参数、窗口去重与 `Add(WeightRoe, …)`；类注释与 `MinimumWeightForTemperature = 40`、`PeScale = 0.30`、`MaScalePct = 20` 等其余常量不变。
+- **Core（模型 / 抓取）**：`DividendValuationModels.cs` 的 `DividendSeriesBundle`、`DividendValuationRaw` 删除 `RoeSeries`，`HasAny` 去掉 Roe 项；`EfIndexValuationClient.cs` 的 `GetSeriesAsync` 不再请求 `index_financial_indicator_{code}.json`、删除 `ParseFinancialIndicator`，注释改为两份静态 JSON（valuationTask + dividendTask）；`XushiluValuationClient.cs` 注释去掉 ROE 说明。
+- **App（会话 / 视图模型 / 界面）**：`DividendSession.cs` 去掉 roe 合并与 `RoeSeries` 赋值，来源统一“易方达指数直通车（PE / PB / 股息率）”；`DividendViewModel.cs` 的 `IndicatorCatalog.All` 改为 6 项（`dividend_yield, pe, spread, pb, valuation_position, ma_deviation`，权重引用常量），`StatsFor` / `FormatValue` 去掉 roe，`AvailableBaseWeight` 注释更新，`_valuationNote` 改为六项权重与降序说明，`_temperatureComment` / `ZoneInfo` 去掉 ROE 措辞，`ValuationSourceText` / `TemperatureSource` 改为“六项权重合计 100%（股息率 25%、PE 25%、股债利差 20%、PB 20%、估值位置 5%、年线偏离率 5%）”，`RebuildValuationView` verdict 仅保留 `（{available}/{IndicatorCatalog.All.Count} 项指标可用）`，缺失 Note 统一为 `$"{sourceName} · 暂无公开数据"`，综合温度分项 Hint 改为“六项指标合成单指数温度”；`DividendView.xaml` 5 处文案更新（“六项指标加权”、温度计说明权重表、口径说明去掉 ROE 并注明“ROE 已于 v1.24.0 从模型中移除”）；`Controls/ChartModels.cs` 注释去掉 ROE。
+- **QA 脚本（`ScreenshotRunner.cs`）**：注释同步为六项 25 / 25 / 20 / 20 / 5 / 5；第二个指标详情弹窗改为 `OpenValuationDetailCommand.Execute("spread")`（`12-dividend-valuation-detail-spread.png`，日志 `detail spread open=True … 热度 79° × 有效权重 20% = 对指数温度的贡献 15.8°`）；删除原 `spcllhcp-roe` 流程，改为 `OpenValuationDetailCommand.Execute("roe")` 后记录 `removed-roe open=False; detail=null` 并切回 h30269。
+- **版本**：`1.24.0` / FileVersion `1.24.0.0`（`build.ps1`、`BondWeather.App.csproj`、`MainWindow.xaml` 侧栏版本行同步）。
+- **测试**：`tests/BondWeather.Core.Tests/CoreTests.cs` 更新 6 项红利相关测试并重命名 EfIndex 解析测试（详见 README「测试与质量记录」）；`dotnet test -c Release` **88 通过 / 0 失败 / 0 跳过 / 0 警告**（用例数与 v1.23.0 相同）。
+
+### 最终构建验收（v1.24.0）
+
+| 项目 | 结果 |
+| --- | --- |
+| 单元测试 | `dotnet test -c Release`：88 通过 / 0 失败 / 0 跳过 / 0 警告 |
+| 发布 | 删除 `bin/obj` 与旧 `dist\BondWeather.exe` 后两次干净发布（`dotnet publish` 与 `build.ps1` 相同参数），结果一致 |
+| 产物 | `dist\BondWeather.exe` 63,402,841 字节，SHA-256 `9960006FE958E6B437BA51C53937373BA4F35D123C5398B925AB878754A0568E` |
+| 自动验收 | `--screenshots artifacts\qa_v1240` 退出码 0，无 `last-error.log`；`runner.log` 256 行（257 行含末尾空行）无非空 error；82 张 PNG + `runner.log` + `qa-drawdown.csv` 共 84 个文件 |
+| 红利读数 | 估值默认 H30269 75.4°（6/6）、SPCLLHCP 97.5°（6/6）、HSSCSOY 80.1°（6/6），六卡顺序 股息率 / PE / 股债利差 / PB / 估值位置 / 年线偏离率（25/25/20/20/5/5）；温度计综合 80.1°「过热 · 极度高估」，历史 2,789 点（最高 96.3° / 最低 3.6° / 均值 46.9°） |
+| 黄金页回归 | `score='51.1°'; components=11; historyPoints=2335; historyStats='区间最高 83.9°（2020-08-05）  ·  最低 20.9°（2022-10-20）  ·  均值 58.9°'`；寒冷刻度 40° → 30° → 40°；刷新 `valuationRows=11/11; temp='51.1°'; historyPoints=2335; error=''; notice=''`；窄屏 `actual=1240x820; valuationRows=11/11; temp='51.1°'; historyPoints=2335; coldThreshold='40°'` |
+| 截图更新 | `docs/screenshots` 共 93 张：本次刷新 82 张；新增 `12-dividend-valuation-detail-spread.png`（股债利差详情弹窗），删除已失效的 `12-dividend-valuation-detail-roe.png`；其余红利截图（估值 h30269 / spcllhcp / hsscsoy、温度计 composite / h30269 / spcllhcp / hsscsoy、历史区间、寒冷刻度、窄屏）已按六项新布局刷新 |
+
+### 已知说明（v1.24.0）
+
+- 本轮按用户指定权重重配六项并删除 ROE；方向、热度换算、缺失项重归一化、可用权重 40 门槛与综合温度算法不变。股息率与股债利差为“越高越冷”（100 − 分位）；PE 相对 10 年中位 ±30% 线性、年线偏离率 ±20% 线性、估值位置与 PB 取分位。
+- 红利估值与温度计默认截图为 H30269（75.4°）；SPCLLHCP 97.5°、HSSCSOY 80.1° 均为 6/6 项可用，不再出现缺项或“— / 样本不足”。
+- 页内刷新时 `notice='有 4 只红利指数未更新成功，已保留最近一次可用数据。'`：短时间多次运行触发中证 / 国债接口 403 限流，属已知数据源边界（`error=''`，估值与温度读数正常）。
+- 验收环境曾把 `%LOCALAPPDATA%\BondWeather\settings.json` 的 `DividendThermometerColdThreshold` 留为 30（上一轮末尾写入）；已修正为默认 40 并重跑 `--screenshots`，最终 `12-dividend-temperature.png` 与 `12-dividend-temperature-cold30.png` 分别为 40° 与 30°，验收后恢复 40°。
+- 本轮仅本地提交，未推送 GitHub（用户未要求推送）。
+
+---
+
+# 历史验收记录 · v1.23.0
 
 验收时间：2026-12-24（北京时间 10:29–10:30，盘中，估值数据截至 2026-12-23）
 验收构建：`dist\BondWeather.exe`，63,403,617 字节

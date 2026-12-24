@@ -6,12 +6,11 @@ namespace BondWeather.Core.Data;
 
 /// <summary>
 /// 易方达指数直通车 (www.etf.com.cn) public index-valuation files. The site publishes
-/// three static JSON files per covered index on its CDN:
+/// two static JSON files per covered index on its CDN:
 ///   index_valuation_percentile_{code}.json — daily PE(TTM) and PB(LF) series
 ///   index_dividend_ratio_{code}.json       — daily dividend yield (%) series
-///   index_financial_indicator_{code}.json  — quarterly ROE (%) series
 /// Coverage: h30269, 931446, 930955, 932422 and HSSCSOY. SPCLLHCP has no files
-/// (all three answer 404) and is served by <see cref="XushiluValuationClient"/>.
+/// (both answer 404) and is served by <see cref="XushiluValuationClient"/>.
 /// The source's own precomputed percentile columns are ignored: percentiles are
 /// recomputed in <c>DividendValuationAnalytics</c> from the raw series so every index
 /// and indicator follows the same 10-year window definition.
@@ -26,7 +25,7 @@ public sealed class EfIndexValuationClient
     public EfIndexValuationClient(HttpClient http) => _http = http;
 
     /// <summary>
-    /// Fetch the PE / PB / dividend-yield / ROE series for one index code. A missing
+    /// Fetch the PE / PB / dividend-yield series for one index code. A missing
     /// file (404) leaves just that series empty; network failures propagate so the
     /// session can keep the cached values and report a refresh failure.
     /// </summary>
@@ -36,8 +35,7 @@ public sealed class EfIndexValuationClient
         var c = Uri.EscapeDataString(code.Trim());
         var valuationTask = TryGetTextAsync($"index_valuation_percentile_{c}.json", ct);
         var dividendTask = TryGetTextAsync($"index_dividend_ratio_{c}.json", ct);
-        var roeTask = TryGetTextAsync($"index_financial_indicator_{c}.json", ct);
-        await Task.WhenAll(valuationTask, dividendTask, roeTask);
+        await Task.WhenAll(valuationTask, dividendTask);
 
         var (pe, pb) = valuationTask.Result is { } valuationJson
             ? ParseValuationPercentile(valuationJson)
@@ -45,16 +43,12 @@ public sealed class EfIndexValuationClient
         var dividendYield = dividendTask.Result is { } dividendJson
             ? ParseDividendRatio(dividendJson)
             : [];
-        var roe = roeTask.Result is { } roeJson
-            ? ParseFinancialIndicator(roeJson)
-            : [];
 
         return new DividendSeriesBundle
         {
             PeSeries = pe,
             PbSeries = pb,
             DividendYieldSeries = dividendYield,
-            RoeSeries = roe,
         };
     }
 
@@ -82,20 +76,6 @@ public sealed class EfIndexValuationClient
         {
             if (!TryGetDate(row, "trdDt", out var date)) continue;
             var value = PositiveOrNull(row, "dividendYield");
-            if (value is not null) points.Add(new DividendMetricPoint(date, value.Value));
-        }
-        return Normalize(points);
-    }
-
-    /// <summary>Parse the quarterly ROE file (rows: trdDt report period, rOE in percent).</summary>
-    public static IReadOnlyList<DividendMetricPoint> ParseFinancialIndicator(string json)
-    {
-        var points = new List<DividendMetricPoint>();
-        foreach (var row in EnumerateRows(json))
-        {
-            if (!TryGetDate(row, "trdDt", out var date)) continue;
-            // ROE can legitimately be negative (loss-making); keep every finite value.
-            var value = NumberOrNull(row, "rOE");
             if (value is not null) points.Add(new DividendMetricPoint(date, value.Value));
         }
         return Normalize(points);

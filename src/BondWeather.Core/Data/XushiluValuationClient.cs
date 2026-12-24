@@ -8,7 +8,7 @@ namespace BondWeather.Core.Data;
 /// 数息路 (xushilu.com) public index-valuation history API. It republishes the
 /// 平安指数 (Ping An Index) valuation series and is the only public source found
 /// for the S&amp;P China A-share large-cap dividend low-volatility 50 index
-/// (SPCLLHCP): PE(TTM), PB and dividend yield (TTM). No ROE series is offered.
+/// (SPCLLHCP): PE(TTM), PB and dividend yield (TTM).
 /// Endpoint:
 ///   GET https://xushilu.com/api/valuation/{code}/history?metric={metric}&amp;window=all
 ///   metric = pe_ttm | pb | dividend_yield_ttm

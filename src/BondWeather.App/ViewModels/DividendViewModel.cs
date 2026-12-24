@@ -158,11 +158,10 @@ public sealed class DividendViewModel : PageViewModelBase
     private bool _hasValuation;
     private string _valuationVerdictText = "红利估值载入中…";
     private string _valuationNote =
-        "按七项指标合成单只指数的红利估值读数与综合温度（权重合计 100%，指标卡按权重从高到低排列）：估值位置 20%、股息率 20%、股债利差 20%、" +
-        "年线偏离率 15%、PE 10%、PB 10%、ROE 5%。每项按近 10 年滚动分位（历史不足按全部可得数据）换算为 0–100° 热度" +
-        "（股息率、股债利差、ROE 为「越高越冷」，按 100 − 分位反向计分；年线偏离率按 ±20%、PE 按相对中位 ±30% 线性折算），" +
-        "缺失项自动剔除并重新归一化权重；SPCLLHCP、HSSCSOY 无 ROE，去掉 ROE 一项、指数权重仍按 100% 计。" +
-        "右上角切换查看不同指数，点击指标卡查看历史曲线。";
+        "按六项指标合成单只指数的红利估值读数与综合温度（权重合计 100%，指标卡按权重从高到低排列）：股息率 25%、PE 25%、股债利差 20%、" +
+        "PB 20%、估值位置 5%、年线偏离率 5%。每项按近 10 年滚动分位（历史不足按全部可得数据）换算为 0–100° 热度" +
+        "（股息率、股债利差为「越高越冷」，按 100 − 分位反向计分；年线偏离率按 ±20%、PE 按相对中位 ±30% 线性折算），" +
+        "缺失项自动剔除并重新归一化权重。右上角切换查看不同指数，点击指标卡查看历史曲线。";
     private string _valuationSourceText = "";
     private string _valuationDateText = "估值数据载入中…";
     private string _valuationFetchText = "估值更新  --";
@@ -183,7 +182,7 @@ public sealed class DividendViewModel : PageViewModelBase
     private string _temperatureScoreText = "--";
     private string _temperatureScoreLabel = "当前红利温度";
     private string _temperatureVerdictText = "红利温度计载入中…";
-    private string _temperatureComment = "红利温度由红利估值的七项指标加权得到：0° 代表便宜（低估），100° 代表昂贵（高估）。";
+    private string _temperatureComment = "红利温度由红利估值的六项指标加权得到：0° 代表便宜（低估），100° 代表昂贵（高估）。";
     private string _temperatureEmptyText = "正在载入红利估值指标…";
     private string _temperatureBadgeText = "载入中";
     private string _temperatureSourceLine = "";
@@ -959,7 +958,7 @@ public sealed class DividendViewModel : PageViewModelBase
         "ice" => ("冰点 · 极度低估", ZoneIce, "红利冰点 · 极度低估",
             "红利温度处于冰点：股息率与股债利差处于历史高位、估值与价格偏离整体偏低，红利资产相对便宜，可作为长期配置的观察窗口。"),
         "cold" => ("偏冷 · 低估", ZoneCold, "红利偏冷 · 低估",
-            "红利温度偏冷：股息率、股债利差与盈利质量等估值指标整体处于历史偏低区间，红利资产性价比较高。"),
+            "红利温度偏冷：股息率、股债利差等估值指标整体处于历史偏低区间，红利资产性价比较高。"),
         "neutral" => ("中性", ZoneNeutral, "红利中性 · 估值均衡",
             "红利温度处于历史中枢附近：估值位置、股息率、股债利差与价格趋势信号多空均衡，红利资产定价大致合理，适合均衡配置或定投。"),
         "warm" => ("偏热 · 高估", ZoneWarm, "红利偏热 · 高估",
@@ -975,45 +974,41 @@ public sealed class DividendViewModel : PageViewModelBase
 
     private static class IndicatorCatalog
     {
-        // Ordered by descending weight (20 / 20 / 20 / 15 / 10 / 10 / 5) so the card grid
-        // and thermometer component list read from the heaviest weight (ties keep the model order).
+        // Ordered by descending weight (25 / 25 / 20 / 20 / 5 / 5; ROE removed in v1.24.0)
+        // so the card grid and thermometer component list read from the heaviest weight
+        // (ties keep the model order).
         public static readonly IReadOnlyList<IndicatorMeta> All =
         [
-            new("valuation_position", "估值位置", "估值水平", "越高越热",
-                "正向计分（值越高温度越高：热度 = 分位）",
-                "PE(TTM) 处于近 10 年分位越高 → 估值越贵 → 温度越高",
-                "PE(TTM) 在近 10 年滚动窗口中的分位（曲线为 PE(TTM) 序列）",
-                DividendValuationAnalytics.WeightValuationPosition, "交易日"),
             new("dividend_yield", "股息率", "估值水平", "越高越冷",
                 "反向计分（值越高温度越低：热度 = 100 − 分位）",
                 "股息率越高 → 分红回报越厚、估值越冷 → 温度越低",
                 "股息率 = 近 12 个月现金分红 / 指数点位（%）",
                 DividendValuationAnalytics.WeightDividendYield, "交易日"),
-            new("spread", "股债利差", "估值水平", "越高越冷",
-                "反向计分（值越高温度越低：热度 = 100 − 分位）",
-                "股债利差越高 → 股票相对债券越便宜 → 温度越低",
-                "股债利差 = 盈利收益率（100 / PE）− 10 年期国债收益率（%）",
-                DividendValuationAnalytics.WeightSpread, "交易日"),
-            new("ma_deviation", "年线偏离率", "价格趋势", "越高越热",
-                "正向计分（偏离越高温度越高：热度按 ±20% 线性折算）",
-                "最新点位相对 250 日均线偏离越高 → 价格越过热 → 温度越高",
-                "年线偏离率 = 最新点位 / 250 日移动平均线 − 1（%）",
-                DividendValuationAnalytics.WeightMaDeviation, "交易日"),
             new("pe", "PE", "估值水平", "越高越热",
                 "正向计分（PE 越高温度越高：热度按相对中位 ±30% 线性折算）",
                 "市盈率 PE(TTM) 相对近 10 年中位越高 → 估值越贵 → 温度越高",
                 "市盈率 PE(TTM)；温度计按相对近 10 年中位数的偏离计分（±30% 对应 0–100°）",
                 DividendValuationAnalytics.WeightPe, "交易日"),
+            new("spread", "股债利差", "估值水平", "越高越冷",
+                "反向计分（值越高温度越低：热度 = 100 − 分位）",
+                "股债利差越高 → 股票相对债券越便宜 → 温度越低",
+                "股债利差 = 盈利收益率（100 / PE）− 10 年期国债收益率（%）",
+                DividendValuationAnalytics.WeightSpread, "交易日"),
             new("pb", "PB", "估值水平", "越高越热",
                 "正向计分（值越高温度越高：热度 = 分位）",
                 "市净率 PB(LF) 分位越高 → 估值越贵 → 温度越高",
                 "市净率 PB(LF)；分位越高代表估值越贵",
                 DividendValuationAnalytics.WeightPb, "交易日"),
-            new("roe", "ROE", "盈利质量", "越高越冷",
-                "反向计分（值越高温度越低：热度 = 100 − 分位）",
-                "ROE 处于历史高位 → 盈利质量越强、安全边际越足 → 温度越低",
-                "净资产收益率 ROE = 近四个报告期归母净利润 / 归母净资产（季度报告期值，%）",
-                DividendValuationAnalytics.WeightRoe, "报告期"),
+            new("valuation_position", "估值位置", "估值水平", "越高越热",
+                "正向计分（值越高温度越高：热度 = 分位）",
+                "PE(TTM) 处于近 10 年分位越高 → 估值越贵 → 温度越高",
+                "PE(TTM) 在近 10 年滚动窗口中的分位（曲线为 PE(TTM) 序列）",
+                DividendValuationAnalytics.WeightValuationPosition, "交易日"),
+            new("ma_deviation", "年线偏离率", "价格趋势", "越高越热",
+                "正向计分（偏离越高温度越高：热度按 ±20% 线性折算）",
+                "最新点位相对 250 日均线偏离越高 → 价格越过热 → 温度越高",
+                "年线偏离率 = 最新点位 / 250 日移动平均线 − 1（%）",
+                DividendValuationAnalytics.WeightMaDeviation, "交易日"),
         ];
     }
 
@@ -1027,7 +1022,6 @@ public sealed class DividendViewModel : PageViewModelBase
         "valuation_position" or "pe" => m.PeStats,
         "dividend_yield" => m.DividendYieldStats,
         "pb" => m.PbStats,
-        "roe" => m.RoeStats,
         "spread" => m.SpreadStats,
         _ => m.MaDeviationStats,
     };
@@ -1054,7 +1048,7 @@ public sealed class DividendViewModel : PageViewModelBase
 
     private static string FormatValue(string key, double value) => key switch
     {
-        "dividend_yield" or "spread" or "roe" => value.ToString("F2", Inv) + "%",
+        "dividend_yield" or "spread" => value.ToString("F2", Inv) + "%",
         "ma_deviation" => UiFormat.SignedPct(value, 2),
         _ => value.ToString("F2", Inv),
     };
@@ -1080,7 +1074,7 @@ public sealed class DividendViewModel : PageViewModelBase
 
     private static string HeatLabel(double? score) => score is null ? "" : $"热度 {score.Value.ToString("0", Inv)}°";
 
-    /// <summary>Sum of the base weights of the available indicators (95 when ROE is the only gap).</summary>
+    /// <summary>Sum of the base weights of the available indicators (100 when every indicator has data).</summary>
     private static double AvailableBaseWeight(DividendValuationMetrics m) =>
         m.Components.Where(c => c.Score is not null).Sum(c => c.Weight);
 
@@ -1125,10 +1119,10 @@ public sealed class DividendViewModel : PageViewModelBase
 
         ValuationFetchText = latestFetch is not null ? $"估值更新  {UiFormat.DateTimeText(latestFetch)}" : "估值更新  --";
         ValuationSourceText =
-            "数据来源：易方达指数直通车（H30269、931446、930955、932422、HSSCSOY 的 PE / PB / 股息率 / ROE）· " +
+            "数据来源：易方达指数直通车（H30269、931446、930955、932422、HSSCSOY 的 PE / PB / 股息率）· " +
             "数息路（SPCLLHCP 的 PE / PB / 股息率，平安指数口径）· 中证指数有限公司（日线）· CNBC（SPCLLHCP / HSSCSOY 日线）· 10 年期国债收益率（股债利差）。" +
-            "七项权重合计 100%（估值位置 20%、股息率 20%、股债利差 20%、年线偏离率 15%、PE 10%、PB 10%、ROE 5%），指标卡按权重从高到低排列；" +
-            "分位与中位按近 10 年滚动窗口（历史不足按全部可得数据）计算；SPCLLHCP、HSSCSOY 无 ROE，去掉 ROE 一项、指数权重仍按 100% 计；点击任意指标卡查看历史曲线。";
+            "六项权重合计 100%（股息率 25%、PE 25%、股债利差 20%、PB 20%、估值位置 5%、年线偏离率 5%），指标卡按权重从高到低排列；" +
+            "分位与中位按近 10 年滚动窗口（历史不足按全部可得数据）计算；点击任意指标卡查看历史曲线。";
 
         RebuildValuationView();
         RebuildTemperatureView();
@@ -1164,10 +1158,9 @@ public sealed class DividendViewModel : PageViewModelBase
         else
         {
             var (zoneLabel, _, _, _) = ZoneInfo(m.ZoneKey);
-            var roeGap = m.Components.FirstOrDefault(c => c.Key == "roe") is { Score: null };
             ValuationVerdictText =
                 $"{info.Name}（{info.Code}）综合温度 {m.Temperature.Value.ToString("F1", Inv)}° · {zoneLabel}" +
-                $"（{available}/{IndicatorCatalog.All.Count} 项指标可用{(roeGap ? "，无 ROE 按其余六项归一化" : "")}）";
+                $"（{available}/{IndicatorCatalog.All.Count} 项指标可用）";
         }
         ValuationDateText = m.ValuationDate is { } vd ? $"估值数据截至 {vd:yyyy-MM-dd}" : (IsBusy ? "估值数据载入中…" : "暂无估值数据");
     }
@@ -1188,7 +1181,7 @@ public sealed class DividendViewModel : PageViewModelBase
                 PercentileText = "样本不足",
                 HeatText = "",
                 HeatScore = 0,
-                Note = meta.Key == "roe" ? $"{sourceName} · 暂无公开 ROE 数据" : $"{sourceName} · 暂无公开数据",
+                Note = $"{sourceName} · 暂无公开数据",
                 Hint = meta.Hint,
                 Accent = UiPalette.Flat,
                 HasValue = false,
@@ -1343,7 +1336,7 @@ public sealed class DividendViewModel : PageViewModelBase
                 HeatText = $"热度 {temp.ToString("0", Inv)}°",
                 HeatScore = temp,
                 ContributionText = $"贡献 {(temp * share).ToString("0.0", Inv)}°",
-                Hint = $"{info.FullName} · {info.Market} · 七项指标合成单指数温度",
+                Hint = $"{info.FullName} · {info.Market} · 六项指标合成单指数温度",
                 Accent = zoneBrush,
                 Available = true,
             });
@@ -1423,9 +1416,9 @@ public sealed class DividendViewModel : PageViewModelBase
     private static string TemperatureSource(DateTime? asOf)
     {
         var asOfText = asOf is { } d && d != default ? $"  ·  截至 {d:yyyy-MM-dd}" : "";
-        return "数据来源：易方达指数直通车（H30269、931446、930955、932422、HSSCSOY 的 PE / PB / 股息率 / ROE）· " +
+        return "数据来源：易方达指数直通车（H30269、931446、930955、932422、HSSCSOY 的 PE / PB / 股息率）· " +
                "数息路（SPCLLHCP 的 PE / PB / 股息率）· 中证指数有限公司 / CNBC（指数日线）· 10 年期国债收益率（股债利差）" +
-               $"{asOfText}  ·  七项权重合计 100%（估值位置 20%、股息率 20%、股债利差 20%、年线偏离率 15%、PE 10%、PB 10%、ROE 5%）；" +
+               $"{asOfText}  ·  六项权重合计 100%（股息率 25%、PE 25%、股债利差 20%、PB 20%、估值位置 5%、年线偏离率 5%）；" +
                "分项按权重从高到低排列；温度按近 10 年滚动分位计算，观察区间只切换历史温度的展示范围；" +
                "曲线位于寒冷刻度线以下的部分以蓝色显示。";
     }

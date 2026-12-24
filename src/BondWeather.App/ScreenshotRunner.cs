@@ -346,7 +346,7 @@ public static class ScreenshotRunner
         var valuationCardButtons = FindAllButtons(window).Where(b => b.IsVisible && b.DataContext is DividendValuationIndicatorUi).ToList();
         app?.TraceQa($"QA dividend valuation visibleCards={valuationCardButtons.Count}; cardKeys='{string.Join(",", valuationCardButtons.Select(b => ((DividendValuationIndicatorUi)b.DataContext).Key))}'");
 
-        // Switch to SPCLLHCP (no ROE: six of seven indicators, ROE card shown as unavailable) and back via the command.
+        // Switch to SPCLLHCP and HSSCSOY (six indicators, weights 25 / 25 / 20 / 20 / 5 / 5) and back via the command.
         foreach (var id in new[] { "spcllhcp", "hsscsoy" })
         {
             dividend.SelectValuationIndexCommand.Execute(id);
@@ -381,25 +381,23 @@ public static class ScreenshotRunner
             if (key is "1y" or "3y" or "5y" or "10y")
                 Capture(window, Path.Combine(directory, $"12-dividend-valuation-detail-{key}.png"));
         }
-        // Open a second indicator (ROE) on the same index while the popup is open.
-        dividend.OpenValuationDetailCommand.Execute("roe");
+        // Open a second indicator (spread, reverse-scored) on the same index while the popup is open.
+        dividend.OpenValuationDetailCommand.Execute("spread");
         await Task.Delay(350);
         dividend.SelectValuationDetailRangeCommand.Execute("10y");
         await Task.Delay(300);
         window.UpdateLayout();
-        LogValuationDetail(dividend, app, "roe");
-        Capture(window, Path.Combine(directory, "12-dividend-valuation-detail-roe.png"));
+        LogValuationDetail(dividend, app, "spread");
+        Capture(window, Path.Combine(directory, "12-dividend-valuation-detail-spread.png"));
         dividend.CloseValuationDetailCommand.Execute(null);
         await Task.Delay(250);
         app?.TraceQa($"QA dividend valuation detail closed={!dividend.IsValuationDetailOpen}");
 
-        // SPCLLHCP has no ROE: attempting to open the ROE card must be rejected (detail stays closed).
-        dividend.SelectValuationIndexCommand.Execute("spcllhcp");
-        await Task.Delay(300);
+        // ROE has been removed from the model (v1.24.0): requesting its detail must be rejected.
         dividend.OpenValuationDetailCommand.Execute("roe");
         await Task.Delay(200);
         window.UpdateLayout();
-        LogValuationDetail(dividend, app, "spcllhcp-roe");
+        LogValuationDetail(dividend, app, "removed-roe");
         dividend.CloseValuationDetailCommand.Execute(null);
         dividend.SelectValuationIndexCommand.Execute("h30269");
         await Task.Delay(300);

@@ -10,7 +10,7 @@ public enum ChartKind
     Temperature,
     /// <summary>0-100° index temperature history: fixed 0-100 axis (0/50/100 ticks) and zone bands.</summary>
     DividendTemperature,
-    /// <summary>Generic dated valuation series (PE / PB / ROE / dividend yield / ...).</summary>
+    /// <summary>Generic dated valuation series (PE / PB / dividend yield / ...).</summary>
     Metric,
 }
 
