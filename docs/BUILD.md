@@ -1,4 +1,4 @@
-# 从源码重建 投资温度计（InvestmentThermometer，原 BondWeather）v1.29.0
+# 从源码重建 投资温度计（InvestmentThermometer，原 BondWeather）v1.29.1
 
 本文说明如何从本仓库重新编译出与发布版**完全一致**的完整 Windows 单文件 exe。
 
@@ -7,9 +7,9 @@
 | 项目 | 值 |
 | --- | --- |
 | 输出文件 | `dist\投资温度计.exe` |
-| 版本 | 1.29.0（FileVersion 1.29.0.0） |
-| 大小 | **63,437,959 字节** |
-| SHA-256 | `9F194338930475EC41E421234082AB459DEA03F081CD5800632ED4FFA8E654FF` |
+| 版本 | 1.29.1（FileVersion 1.29.1.0） |
+| 大小 | **63,437,942 字节** |
+| SHA-256 | `FC282AB4650E1926D69A2B49F463530C2778BAEF8AC40F5CAADA3092F387A51E` |
 | 运行环境 | Windows 10/11 x64；自包含，目标电脑无需安装 .NET |
 
 > 仓库不提交约 63 MB 的编译产物 exe；它由源码按固定 SDK 与固定发布参数可复现地生成。
@@ -65,7 +65,7 @@ dotnet publish .\src\BondWeather.App\BondWeather.App.csproj `
   -p:IncludeNativeLibrariesForSelfExtract=true `
   -p:EnableCompressionInSingleFile=true `
   -p:DebugType=None -p:DebugSymbols=false `
-  -p:Version=1.29.0 -p:FileVersion=1.29.0.0 `
+  -p:Version=1.29.1 -p:FileVersion=1.29.1.0 `
   -o .\dist --nologo -v minimal
 ```
 
@@ -81,11 +81,11 @@ Get-FileHash .\dist\投资温度计.exe -Algorithm SHA256
 应得到：
 
 ```text
-Length  63437959
-Hash    9F194338930475EC41E421234082AB459DEA03F081CD5800632ED4FFA8E654FF
+Length  63437942
+Hash    FC282AB4650E1926D69A2B49F463530C2778BAEF8AC40F5CAADA3092F387A51E
 ```
 
-v1.29.0 在 `build.ps1` 下运行 96 项测试全部通过，发布产物为 **63,437,959 字节**、SHA-256 `9F194338930475EC41E421234082AB459DEA03F081CD5800632ED4FFA8E654FF`（本轮为品牌更名：AssemblyName / AssemblyTitle / Product 改为“投资温度计”，窗口与提示文案同步；构建前已删除 `bin/obj` 并移除旧 `dist\BondWeather.exe`）。v1.28.0 历史记录：发布产物为 **63,437,927 字节**、SHA-256 `809764C6FBBAD548078BDA32F58F6303D86D4C3E2035795E31EAE9EF37FD03C2`；同一源码另行发布到独立目录（`dotnet publish` 同参数、不同输出目录）的 exe 大小与哈希与之逐字节一致。v1.27.0 历史记录：删除 `src`、`tests` 下的 `bin/obj` 与旧 `dist\BondWeather.exe` 后执行了一次干净构建（`build.ps1`，`dotnet test -c Release` 93 项全部通过），产物为 **63,430,456 字节**、SHA-256 `17244B90EBAA96A2B10F73CCBC6D0F61E749C1999E19DDFCC5FFEAB9C26BF72B`；此前改码后未删 `bin/obj` 的增量构建产物大小与哈希完全相同。构建前需关闭仍在运行的 `投资温度计.exe`，否则 `dist\投资温度计.exe` 被占用会导致 `MSB4018`。更早历史记录：v1.26.0 为 63,429,490 字节 / `4D01F94F922880CFD2EA5A8E20D0F34670334000F26FE639581D70BC17C8020B`（删除 `bin/obj` 后两次干净构建一致）；v1.25.0 为 63,429,269 字节 / `82142AF4A622EA1BAC0590BA9DD0DF7E422EA5BEE2E21A0531D7E35CB3A75317`；v1.24.0 为 63,402,841 字节 / `9960006FE958E6B437BA51C53937373BA4F35D123C5398B925AB878754A0568E`；v1.23.0 为 63,403,617 字节 / `699F382CE7284B7A81A73379BC128B9F46323C59AB0A1833BB1D9EE05BAC5AC8`；v1.22.0 为 63,403,477 字节 / `971A2402432AEC64ABFE2F9C8012AA5FBA6F2378E9B95C395024F6DF05BFE87B`；v1.21.0 为 63,403,474 字节 / `0335B2D457F4A2DC7ECCA510B3F354E275F3757212EA538559B8D18BE41D29DD`；v1.20.0 在清理 `bin/obj` 后两次干净构建均为 63,403,606 字节 / `C62075B7079E8B3911671664A2975BC087EB8734016E97B6F36FB3E94CEDD018`；v1.19.0 为增量构建 63,401,277 字节 / `6B743C2F00665708B38DBE1F3E6825B255E3D9E008EE615E08BA78C918F3CBB1`（未做两次干净构建复核）；v1.18.0 删除全部 `bin/obj` 后连续两次干净构建均为 63,308,843 字节 / `89841DB709CDA7C7CB33A0E9DD9275EE41F07C50656D910D1B80CAEB231D2A99`；v1.18.0 之前的各版本亦均为两次干净构建一致。如遇哈希不符，请先确认 `obj` 已删除、SDK 为 9.0.302、`global.json` 与 `Directory.Build.props` 未被改动。
+v1.29.1 在 `build.ps1` 下运行 96 项测试全部通过，发布产物为 **63,437,942 字节**、SHA-256 `FC282AB4650E1926D69A2B49F463530C2778BAEF8AC40F5CAADA3092F387A51E`（本轮仅将债券页标题 / 眉标改为“债券”，并同步版本号；构建前已删除 `src`、`tests` 下的 `bin/obj` 与旧 `dist\投资温度计.exe`）。v1.29.0 历史记录：运行 96 项测试全部通过，发布产物为 **63,437,959 字节**、SHA-256 `9F194338930475EC41E421234082AB459DEA03F081CD5800632ED4FFA8E654FF`（品牌更名：AssemblyName / AssemblyTitle / Product 改为“投资温度计”，窗口与提示文案同步）。v1.28.0 历史记录：发布产物为 **63,437,927 字节**、SHA-256 `809764C6FBBAD548078BDA32F58F6303D86D4C3E2035795E31EAE9EF37FD03C2`；同一源码另行发布到独立目录（`dotnet publish` 同参数、不同输出目录）的 exe 大小与哈希与之逐字节一致。v1.27.0 历史记录：删除 `src`、`tests` 下的 `bin/obj` 与旧 `dist\BondWeather.exe` 后执行了一次干净构建（`build.ps1`，`dotnet test -c Release` 93 项全部通过），产物为 **63,430,456 字节**、SHA-256 `17244B90EBAA96A2B10F73CCBC6D0F61E749C1999E19DDFCC5FFEAB9C26BF72B`；此前改码后未删 `bin/obj` 的增量构建产物大小与哈希完全相同。构建前需关闭仍在运行的 `投资温度计.exe`，否则 `dist\投资温度计.exe` 被占用会导致 `MSB4018`。更早历史记录：v1.26.0 为 63,429,490 字节 / `4D01F94F922880CFD2EA5A8E20D0F34670334000F26FE639581D70BC17C8020B`（删除 `bin/obj` 后两次干净构建一致）；v1.25.0 为 63,429,269 字节 / `82142AF4A622EA1BAC0590BA9DD0DF7E422EA5BEE2E21A0531D7E35CB3A75317`；v1.24.0 为 63,402,841 字节 / `9960006FE958E6B437BA51C53937373BA4F35D123C5398B925AB878754A0568E`；v1.23.0 为 63,403,617 字节 / `699F382CE7284B7A81A73379BC128B9F46323C59AB0A1833BB1D9EE05BAC5AC8`；v1.22.0 为 63,403,477 字节 / `971A2402432AEC64ABFE2F9C8012AA5FBA6F2378E9B95C395024F6DF05BFE87B`；v1.21.0 为 63,403,474 字节 / `0335B2D457F4A2DC7ECCA510B3F354E275F3757212EA538559B8D18BE41D29DD`；v1.20.0 在清理 `bin/obj` 后两次干净构建均为 63,403,606 字节 / `C62075B7079E8B3911671664A2975BC087EB8734016E97B6F36FB3E94CEDD018`；v1.19.0 为增量构建 63,401,277 字节 / `6B743C2F00665708B38DBE1F3E6825B255E3D9E008EE615E08BA78C918F3CBB1`（未做两次干净构建复核）；v1.18.0 删除全部 `bin/obj` 后连续两次干净构建均为 63,308,843 字节 / `89841DB709CDA7C7CB33A0E9DD9275EE41F07C50656D910D1B80CAEB231D2A99`；v1.18.0 之前的各版本亦均为两次干净构建一致。如遇哈希不符，请先确认 `obj` 已删除、SDK 为 9.0.302、`global.json` 与 `Directory.Build.props` 未被改动。
 
 > 注意：**同一目录在改过源码后直接增量重建，可能与全新构建的哈希不同**（旧 `obj` 中的中间产物被复用）。校验哈希前请先删除 `src`、`tests` 下的 `bin` 与 `obj`（或直接从干净的 Git 克隆构建）；`build.ps1` 在 git 克隆的干净目录中运行即等价于全新构建。
 
@@ -94,7 +94,7 @@ v1.29.0 在 `build.ps1` 下运行 96 项测试全部通过，发布产物为 **6
 - `global.json`：固定 SDK 9.0.302。
 - `Directory.Build.props`：`Deterministic=true`、`ContinuousIntegrationBuild=true`。
 - `Directory.Build.props`：`IncludeSourceRevisionInInformationalVersion=false`，不把本地 Git 提交号嵌入程序集；否则同一份源码在克隆仓库后构建会得到不同哈希。
-- 项目文件的版本号固定为 `1.29.0` / `1.29.0.0`（`build.ps1`、`BondWeather.App.csproj`、`MainWindow.xaml` 的侧栏版本行）。
+- 项目文件的版本号固定为 `1.29.1` / `1.29.1.0`（`build.ps1`、`BondWeather.App.csproj`、`MainWindow.xaml` 的侧栏版本行）。
 - 发布参数固定：`Release`、`win-x64`、`self-contained`、单文件、包含原生库自解压、压缩、`DebugType=None`、`DebugSymbols=false`。
 - `BondWeather.Core` 中 `ChinaMoneyClient` 的期限匹配正则使用普通 `static readonly Regex`，**不使用** `[GeneratedRegex]` 源生成器（后者的生成类型名会让不同构建的二进制不一致）。
 - 构建前不要手工编辑生成的 `obj`，并先删除 `src`、`tests` 下的 `bin`/`obj`；Git 克隆本身就是干净的（`bin/obj` 被 `.gitignore` 忽略）。增量重建（复用旧 `obj`）不保证与全新构建一致。

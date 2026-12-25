@@ -53,8 +53,8 @@ public sealed class MarketViewModel : PageViewModelBase
         History = history;
         Drawdown = drawdown;
         Valuation = valuation;
-        Eyebrow = "MARKET WEATHER  ·  实时";
-        Title = "债市晴雨表";
+        Eyebrow = "BOND  ·  债券";
+        Title = "债券";
         _session.Changed += (_, _) => OnSessionChanged();
 
         ToggleModeCommand = new RelayCommand(ToggleMode);

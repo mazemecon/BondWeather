@@ -15,8 +15,8 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <AssemblyTitle>投资温度计</AssemblyTitle>
     <Product>投资温度计</Product>
-    <Version>1.29.0</Version>
-    <FileVersion>1.29.0.0</FileVersion>
+    <Version>1.29.1</Version>
+    <FileVersion>1.29.1.0</FileVersion>
     <Copyright>仅供研究参考</Copyright>
   </PropertyGroup>
 
