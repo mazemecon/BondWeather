@@ -4,6 +4,6 @@
 artifacts/
 *.user
 *.suo
-dist/BondWeather.exe
+dist/*.exe
 dist/*.pdb
 .idea/

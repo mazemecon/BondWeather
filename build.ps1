@@ -8,7 +8,7 @@
     The test step needs NuGet access the first time packages are restored;
     publishing the application itself uses no third-party NuGet packages.
 
-    Output: dist\BondWeather.exe
+    Output: dist\<assembly name>.exe (the App csproj AssemblyName, currently the Chinese app name)
 #>
 [CmdletBinding()]
 param(
@@ -19,7 +19,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location -LiteralPath $root
 
-$version = '1.28.0'
+$version = '1.29.0'
 $surface = "$version.0"
 
 Write-Host "== SDK =="
@@ -43,11 +43,13 @@ dotnet publish .\src\BondWeather.App\BondWeather.App.csproj `
     -o .\dist --nologo -v minimal
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-$exe = Join-Path $root 'dist\BondWeather.exe'
-if (-not (Test-Path -LiteralPath $exe)) { throw 'Publish succeeded but dist\BondWeather.exe was not produced.' }
-$item = Get-Item -LiteralPath $exe
-$hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash
+$distDir = Join-Path $root 'dist'
+$exe = Get-ChildItem -LiteralPath $distDir -Filter '*.exe' -ErrorAction SilentlyContinue |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if ($null -eq $exe) { throw 'Publish succeeded but dist\*.exe was not produced.' }
+$item = Get-Item -LiteralPath $exe.FullName
+$hash = (Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash
 Write-Host ""
-Write-Host "Built: $exe"
+Write-Host "Built: $($item.FullName)"
 Write-Host "Size : $($item.Length) bytes"
 Write-Host "SHA256: $hash"

@@ -39,7 +39,7 @@ public partial class App : Application
                 Timeout = TimeSpan.FromSeconds(45),
             };
             http.DefaultRequestHeaders.UserAgent.ParseAdd(
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) BondWeather/1.0 (desktop research tool)");
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) InvestmentThermometer/1.0 (desktop research tool)");
 
             var settings = AppSettings.Load();
             var cache = new CacheService();
@@ -65,7 +65,7 @@ public partial class App : Application
         catch (Exception ex)
         {
             TryLogError(ex);
-            MessageBox.Show($"启动失败：{ex.Message}", "债市晴雨", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"启动失败：{ex.Message}", "投资温度计", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
     }
@@ -123,7 +123,7 @@ public partial class App : Application
         TraceQa("Dispatcher exception: " + e.Exception);
         TryLogError(e.Exception);
         MessageBox.Show($"程序遇到未预期的问题：{e.Exception.Message}\n\n可以重新启动程序；若仍出现，请查看 %LOCALAPPDATA%\\BondWeather\\last-error.log。",
-            "债市晴雨", MessageBoxButton.OK, MessageBoxImage.Warning);
+            "投资温度计", MessageBoxButton.OK, MessageBoxImage.Warning);
         e.Handled = true;
     }
 

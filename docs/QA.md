@@ -1,4 +1,36 @@
-# 验收记录 · BondWeather v1.28.0
+# 验收记录 · 投资温度计（InvestmentThermometer，原 BondWeather）v1.29.0
+
+验收时间：2026-12-25（北京时间 12:08–12:11）
+验收构建：`dist\投资温度计.exe`，63,437,959 字节
+SHA-256：`9F194338930475EC41E421234082AB459DEA03F081CD5800632ED4FFA8E654FF`
+环境：Windows x64，.NET 9 SDK 9.0.302；WPF Release 自包含单文件发布。
+
+## v1.29.0 本轮需求验收（软件更名为「投资温度计」）
+
+本轮用户原话：「帮我把这个软件的名字改为投资温度计」
+
+| 本次指令 | 实现与验证 |
+| --- | --- |
+| 1. 品牌可见名称 | `MainWindow.xaml` 窗口 `Title` 改为 `投资温度计`；侧栏品牌区 Logo 字 `债` → `投`、标题 `债市晴雨` → `投资温度计`、英文副标 `BOND WEATHER` → `INVESTMENT THERMOMETER`（8px，1240×820 窄屏下完整不截断，见 `01-market.png`、`09-narrow-1.png`）；`App.xaml.cs` 启动失败与未处理异常 `MessageBox` 标题改为 `投资温度计`；HTTP User-Agent 改为 `InvestmentThermometer/1.0 (desktop research tool)`。 |
+| 2. 程序集与产物文件名 | `BondWeather.App.csproj`：`AssemblyName` → `投资温度计`、`AssemblyTitle` → `投资温度计`、`Product` → `投资温度计`；`Version` 1.29.0、`FileVersion` 1.29.0.0；`build.ps1` 的 `$version` 1.29.0，产物检查由固定 `dist\BondWeather.exe` 改为在 `dist\*.exe` 中取最新生成文件（脚本保持纯 ASCII，避免 PowerShell 5.1 无 BOM 中文脚本解析问题）。`.gitignore` 的 `dist/BondWeather.exe` 改为 `dist/*.exe`。 |
+| 3. 兼容与不改动项 | 代码命名空间 / 解决方案 / 项目目录仍为 `BondWeather.*`；本机数据目录仍为 `%LOCALAPPDATA%\BondWeather\`（旧缓存、`settings.json` 与各寒冷刻度线原样沿用）；债券板块“债市晴雨表”作为页面 / 功能名称保留（`MarketViewModel.Title` 未改）；本轮无业务逻辑、算法、权重、数据源改动。 |
+| 4. 版本与界面 | 侧栏版本行 `v1.29.0  债券 · 红利 · 黄金 · 成长  ·  仅供研究参考`；`build.ps1`、`BondWeather.App.csproj`、`MainWindow.xaml` 三处版本一致。 |
+| 5. 文档 | `README.md`（标题改为“投资温度计 · InvestmentThermometer（原名：债市晴雨 · BondWeather）”、简介改为多资产估值温度计工具、当前版本 v1.29.0、新增 v1.29.0 更新要点、v1.28.0 标为历史版本记录、快速开始 / 构建 / 目录结构中的 exe 名改为 `投资温度计.exe`）、`docs/BUILD.md`（v1.29.0 产物名、大小、SHA-256、版本号、命令与 FAQ）、`docs/QA.md`（本节）、`dist\使用说明.txt` 标题与启动行同步更名。 |
+| 6. 测试 | `dotnet test -c Release` **96 通过 / 0 失败 / 0 跳过**（本轮仅更名与元数据，无新增用例）。 |
+| 7. 构建 | 先删除 `src`、`tests` 下 `bin/obj` 与旧 `dist\BondWeather.exe`，运行 `build.ps1`：`dist\投资温度计.exe` **63,437,959 字节**，SHA-256 `9F194338930475EC41E421234082AB459DEA03F081CD5800632ED4FFA8E654FF`。 |
+| 8. 自动界面验收 | `dist\投资温度计.exe --screenshots <输出目录>` 退出码 0；输出 87 张 PNG + `runner.log`（273 行）+ `qa-drawdown.csv` 共 89 文件；`docs/screenshots` 中 87 张 PNG、`docs/qa/runner.log`（首行输出路径改写为 `../artifacts/qa_v1290`）与 `docs/qa/qa-drawdown.csv` 已同步为本轮输出（`docs/screenshots` 共 98 张，另 11 张历史图未重出）。 |
+
+### 自动界面验收读数（v1.29.0，2026-12-25 12:08–12:11 北京时间盘中）
+
+- **债券**：债市温度计 `score=83.3°`、`zone='过热 · 高估'`、`components=4`、历史 2,500 点；股债性价比 `spread=6.11%`（近10年分位 85%）；月度晴雨 2026年12月 / 上月切换 `error=False`。
+- **红利**：六只卡 `withData=6/6`、`live=5/6`、`intradayCharts=5/6`、`error=''`；估值数据截至 2026-12-24，默认中证红利低波（H30269）`74.9° · 偏热 · 高估（6/6）`；红利温度计综合 `80.2° · 过热 · 极度高估`（历史 2,789 点），窄屏读数一致。`notice='有 4 只红利指数未更新成功，已保留最近一次可用数据。'`（外部行情源波动，非本轮改动）。
+- **黄金**：现货黄金 3,636.76 美元/盎司（+0.35%），分时 1,185 点；估值 11/11 项；金价温度计 `51.2°`、历史 2,335 点。
+- **成长**：四只卡 `withData=4/4`、`live=3/4`、`intradayCharts=4/4`、`error=''`；分时卡 中证A500 4699.43、创业板指 2204.08、科创50 1230.92、恒生互联网 1800.02。估值默认 000510 中证A500 `36.5° · 偏冷 · 低估（10/10）`、科创50 000688 `44.9° · 中性（10/10）`；成长温度计综合 `27.7° · 偏冷 · 低估`（历史 2,546 点，四只 36.5 / 17.1 / 44.9 / 8.6°），单指数恒生互联网 HSIII `8.6° · 冰点 · 极度低估`（8/10 项）。`notice='有 2 只成长指数未更新成功，已保留最近一次可用数据。'`（外部行情源波动，非本轮改动）；窄屏 1240×820 检查通过。
+- **更名核对**：`01-market.png`、`09-narrow-1.png` 可见侧栏“投 / 投资温度计 / INVESTMENT THERMOMETER”与底部 `v1.29.0`；截图目录 87 张 PNG 均由新 exe 重新渲染。
+
+---
+
+# 历史验收记录 · BondWeather v1.28.0
 
 验收时间：2026-12-24（北京时间 23:13–23:18，盘后）
 验收构建：`dist\BondWeather.exe`，63,437,927 字节
